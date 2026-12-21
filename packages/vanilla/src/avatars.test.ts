@@ -200,12 +200,14 @@ it('stops reporting a superseded block after a nested seek or destroy', () => {
         bot.seek(0, 0.25)
       }
     },
+
     onElapsedChange(seconds) {
       events.push(seconds)
       if (seconds === 0.5) {
         bot.destroy()
       }
     },
+
     onStateChange(state) {
       events.push(state)
     },
@@ -265,6 +267,7 @@ it('keeps a nested preview requested by a state callback', () => {
         bot.renderAt(0.5)
       }
     },
+
     layer(context, group) {
       group.setAttribute('data-time', String(context.time()))
     },

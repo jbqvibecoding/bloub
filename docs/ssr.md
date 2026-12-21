@@ -1,29 +1,42 @@
 # Server rendering
 
-`BloubBot` renders its SVG directly in the initial HTML. `PlushBot` renders an SVG placeholder by default and loads the textures after hydration. The bundled WebP files use `new URL(..., import.meta.url)`, which bundlers such as Vite resolve at build time.
+The first frame depends on the avatar style and where its textures are available.
+
+| Avatar                                   | Initial HTML                                                                                        | In the browser                                         |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `BloubBot`                               | Inline SVG with the selected pose.                                                                  | Playback starts when the avatar mounts.                |
+| `PlushBot` with a preset                 | SVG placeholder by default. Set [`assetBase`](#hosting-textures) to include the character’s images. | The browser loads the WebP files.                      |
+| `PlushBot` with a custom shape and color | SVG placeholder.                                                                                    | The browser tints the texture and displays the avatar. |
 
 ## Vanilla JavaScript
 
-In vanilla JavaScript, call `BloubBot.renderToString(options)` or `PlushBot.renderToString(options)` to produce static inline SVG without a DOM. Omit `target` and the browser-only `layer` callback. To animate the same avatar in the browser, remove the static SVG before mounting a new instance.
+Use `BloubBot.renderToString(options)` or `PlushBot.renderToString(options)` to produce static inline SVG. Omit `target` and the browser-only `layer` callback.
 
 ```js
-import { BloubBot } from '@meowsora/bloub'
+import { BloubBot, POSES } from '@meowsora/bloub'
 
-const svg = BloubBot.renderToString({ shape: 'ghost', state: 'wink', frozenAt: 0.5 })
+const svg = BloubBot.renderToString({
+  shape: 'cloud',
+  color: '#449bee',
+  state: 'wink',
+  frozenAt: POSES.wink,
+})
 ```
+
+Include the returned string in your HTML. For live playback, remove the static SVG before [mounting a new instance](../packages/vanilla/README.md#mount-an-avatar) in the same container.
 
 ## Frameworks
 
-Use the same initial props on the server and client.
+Use the same initial props on the server and client so the first frames match.
 
-- **React** can render both avatars in a Server Component. Use a Client Component for refs, `gaze`, `layer` and playback callbacks.
-- **Vue** uses `createSSRApp` for hydration. When rendering several independent Vue apps into one HTML document, set a distinct `app.config.idPrefix` for each app on both the server and client. This keeps SVG references unique even before hydration.
-- **SolidJS** uses `renderToString` and `hydrate` from `@solidjs/web`. For manual SSR, include the hydration script shown below.
+- **React** supports both avatars in Server Components. Use a Client Component for refs, `gaze`, `layer`, and playback callbacks.
+- **Vue** uses `createSSRApp` for hydration. For multiple apps on the same page, give each app a distinct `app.config.idPrefix` and reuse it on the client. This keeps SVG masks and gradients unique.
+- **SolidJS** uses `renderToString` and `hydrate` from `@solidjs/web`. For manual setup, include the hydration script below.
 - **Svelte** supports `render` from `svelte/server`. SvelteKit compiles the components for your app.
 
 ### Manual SolidJS hydration
 
-If your framework already includes Solid's hydration script, use its setup. When building the HTML yourself, include `generateHydrationScript()` once in the page head. It initializes Solid before the client calls `hydrate`.
+When building the HTML yourself, include `generateHydrationScript()` once in the page head. Skip this step if your framework already includes the script.
 
 ```tsx
 // Server
@@ -51,7 +64,10 @@ hydrate(() => <BloubBot size={96} />, document.getElementById('app')!)
 
 ## Hosting textures
 
-To include a plush preset in the initial HTML, serve the textures from the installed package at a public URL such as `/avatars/`. Pass that URL, including the trailing slash, to `assetBase`.
+For client-side loading, bundlers such as Vite resolve the packaged WebP files at build time. To show a plush character before hydration, make its textures available at a public URL.
+
+1. Copy the contents of the directory for your package to a public directory such as `/avatars/`.
+2. Set `assetBase` to that public URL, including the trailing slash, on both server and client.
 
 | Environment | Texture directory                                        |
 | ----------- | -------------------------------------------------------- |
@@ -71,6 +87,6 @@ function ServerAvatar() {
 export { ServerAvatar }
 ```
 
-For this example, the browser should be able to load `/avatars/nexo-body.webp`. Custom shapes still need the browser to tint their textures. If tinting fails, the avatar keeps its last loaded body or falls back to a flat silhouette on the first load.
+In this example, opening `/avatars/nexo-body.webp` should show Nexo’s body texture. Custom shapes still need the browser to apply their tint. See [texture loading](./plush.md#texture-loading) for fallback behavior.
 
-When hosting images on another origin, allow anonymous CORS requests for tinting and live `warp` transitions. A frozen preset uses ordinary SVG images even when `transition="warp"`.
+If another origin hosts your images, allow anonymous CORS requests for tinting and live `warp` transitions. A frozen preset uses ordinary SVG images even when `transition="warp"`.

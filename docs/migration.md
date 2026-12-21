@@ -1,21 +1,38 @@
-# Upgrading React from 2.x to 3.x
+# Upgrade a React app from Bloub 2.x to 3.0
 
-The vanilla JavaScript package now uses the name `@meowsora/bloub`. React components moved to `@meowsora/bloub-react`. Prop names, refs and playback methods are unchanged.
+The package name `@meowsora/bloub` now belongs to the vanilla JavaScript API. The React components moved to `@meowsora/bloub-react`. Keep your JSX, props, and playback refs as they are.
+
+## 1. Replace the dependency
 
 ```sh
 npm uninstall @meowsora/bloub
 npm install @meowsora/bloub-react
 ```
 
-Use React `^19.3.1`. Update component, preset and type imports together.
+## 2. Update imports
+
+Change the package name wherever you import components, presets, helpers, or TypeScript types. Keep the `/plush` suffix for textured avatars.
 
 ```diff
-- import { BloubBot } from '@meowsora/bloub'
+- import { BloubBot, makeBlock } from '@meowsora/bloub'
+- import type { BloubBotRef } from '@meowsora/bloub'
 - import { PlushBot } from '@meowsora/bloub/plush'
-+ import { BloubBot } from '@meowsora/bloub-react'
++ import { BloubBot, makeBlock } from '@meowsora/bloub-react'
++ import type { BloubBotRef } from '@meowsora/bloub-react'
 + import { PlushBot } from '@meowsora/bloub-react/plush'
 ```
 
-With `exactOptionalPropertyTypes` enabled, optional props now accept `undefined`. If you forward Bloub props to a component that requires a value whenever a prop is present, omit undefined values before passing them on.
+If you use TypeScript’s `exactOptionalPropertyTypes`, you can now pass `undefined` to optional avatar props. When forwarding those props to a component that requires a value for every key present, omit keys whose value is `undefined`.
 
-If you copy WebP files for [server rendering](./ssr.md), change the source to `node_modules/@meowsora/bloub-react/dist/plush/assets/`. Keep the public URL and `assetBase` unchanged.
+## 3. Update any texture copy step
+
+If your build copies WebP files for [server-rendered plush characters](./ssr.md#hosting-textures), change the source directory in that step.
+
+```diff
+- node_modules/@meowsora/bloub/dist/plush/assets/
++ node_modules/@meowsora/bloub-react/dist/plush/assets/
+```
+
+Keep the destination directory and `assetBase` unchanged. If your bundler handles the textures, you can skip this step.
+
+See the [React guide](../packages/react/README.md) for complete examples of both styles.

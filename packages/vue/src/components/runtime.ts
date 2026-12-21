@@ -80,7 +80,8 @@ function usePlayer<Props extends PlaybackOptions, Frame>(
   const frame = shallowRef<Frame>(player.frame())
   let stopObserving: (() => void) | undefined
   let unsubscribe: (() => void) | undefined
-  // The first elapsed event can dispose the app before player.mount returns.
+
+  // Use disconnect until mount returns its cleanup. The first elapsed event can unmount the app.
   let unmount = player.disconnect
   let disposed = false
 
@@ -94,9 +95,8 @@ function usePlayer<Props extends PlaybackOptions, Frame>(
     unsubscribe = player.subscribe(() => {
       frame.value = player.frame()
     })
-    unmount = player.mount(svg.value!)
 
-    // A playback event can synchronously unmount the app during mount.
+    unmount = player.mount(svg.value!)
     if (disposed) {
       unmount()
       return

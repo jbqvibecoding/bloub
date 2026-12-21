@@ -205,7 +205,7 @@ function blendPose(a: Pose, b: Pose, t: number, turnOffset: number): Pose {
  *
  * @example
  * ```ts
- * import { BotEngine } from '@meowsora/bloub'
+ * import { BotEngine } from '@meowsora/bloub-core'
  *
  * const engine = new BotEngine()
  * engine.setState('wink', 1)

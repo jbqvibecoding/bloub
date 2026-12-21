@@ -2,7 +2,7 @@
 
 ## Report a bug
 
-Try to reproduce the issue in the [playground](https://bloub.meowsora.com/), then [open an issue](https://github.com/meowsora/bloub/issues). Include the component and props you used, what you expected, and what happened. For visual issues, a screenshot or short recording and your browser version help others reproduce the behavior.
+Try to reproduce the issue in the [playground](https://bloub.meowsora.com/), then [open an issue](https://github.com/meowsora/bloub/issues). Include the package name, the component and options you used, what you expected, and what happened. For visual issues, a screenshot or short recording and your browser version help others reproduce the behavior.
 
 ## Run the playground locally
 
@@ -23,11 +23,17 @@ Open the URL printed by Vite. The React playground renders both styles side by s
 - `playground/` contains the interactive React demo.
 - Component and engine tests live alongside the source. Cross-package tests live in `tests/integration/` and shared test utilities in `tests/helpers/`. Run `pnpm build` to build the workspace in dependency order.
 
-Use `pnpm test:package vue` to build the Vue adapter and its dependencies, install the tarballs in an isolated project, and check types, server rendering and both browser bundles. The examples in `tests/consumers/` support five targets — `vanilla`, `react`, `vue`, `solid` and `svelte`. Set `BLOUB_BROWSER=1` to run the interactions in Chrome. Run `pnpm test:package` without arguments to verify all five consumers and generate the release manifest.
+## Test a package
 
-For public API changes, update the types, [README](./README.md), and [avatar reference](./docs/avatars.md) together. Add a focused regression test for a bug fix.
+Run `pnpm test:package vue` to build the Vue package and its dependencies, install the tarballs in an isolated project, and check types, server rendering, and both browser bundles. Replace `vue` with `vanilla`, `react`, `solid`, or `svelte` to check another package.
 
-Describe user-visible changes under `## Unreleased` in the [changelog](./CHANGELOG.md). Include any steps users need to take when upgrading.
+Set `BLOUB_BROWSER=1` to exercise the examples in `tests/consumers/` in Chrome. Run `pnpm test:package` without arguments to verify all five consumers and generate the release manifest.
+
+## Document a change
+
+For public API changes, update the types, [main README](./README.md), relevant package READMEs, and [avatar reference](./docs/avatars.md) together. Add a focused regression test for a bug fix.
+
+Describe user-visible changes under `## Unreleased` in the [changelog](./CHANGELOG.md). Compare with the last published release. Include upgrade steps and fixes for issues users could encounter in that release. Leave out issues introduced and fixed during development.
 
 ## Licensing
 
@@ -43,4 +49,6 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and w
 
 Set the same version in the root manifest and every publishable package manifest under `packages/`. Move the release notes under a heading that matches that version, such as `## 1.2.0` or `## 1.2.0-rc.1`. Use `###` for subsections. Keep `## Unreleased` at the top for future changes.
 
-Run `node tools/release-notes.ts` to preview the entry. When you push the matching tag (for example, `v1.2.0`), CI runs the full verification suite, packs each workspace with pnpm to resolve its local dependencies, then publishes the verified tarballs in dependency order. If publishing stops partway through, rerun the workflow for the same tag. It skips versions with matching integrity and stops on a conflict. The GitHub Release uses the same notes and links to the full diff.
+Preview the entry with `node tools/release-notes.ts`. After the changes land on `main`, push the matching tag (for example, `v1.2.0`) on the release commit. CI verifies the workspace and publishes the verified tarballs in dependency order. The GitHub Release uses the same notes and links to the full diff.
+
+If publishing stops partway through, rerun the workflow for the same tag. It skips versions with matching integrity and stops on a conflict.

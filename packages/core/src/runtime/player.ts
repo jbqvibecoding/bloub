@@ -45,8 +45,8 @@ function enterBlock(engine: BotEngine, state: StateId, start: number) {
 }
 
 /**
- * Create one playback clock per avatar. Mount in the browser and update after each commit.
- * Event-based adapters can check for a listener behind their forwarding callback.
+ * Create a player with its own clock. Mount it on the root SVG and update it when props change.
+ * Adapters that forward events can use `hasStateListener` to check whether the app listens for state changes.
  */
 function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   let props = settings(initial)
@@ -331,7 +331,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   function tick(ms: number) {
     const budget = props.fps && props.fps > 0 ? 1 / props.fps : 0
 
-    // Keep the latest timestamp so a backward step cannot be counted again on recovery.
+    // Keep the latest timestamp so the next frame counts only new time.
     const previous = last ?? ms
     last = Math.max(previous, ms)
     clock += Math.min((last - previous) / 1000, 0.064 + budget)
@@ -455,8 +455,8 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
     const resetPreview = changedCycle || changedState || changedFrozenAt
 
-    // Only a new selection supersedes a seek. Redraws and state echoes keep its notifications.
-    // Applying a different block advances the revision in apply().
+    // A new selection cancels pending seek notifications. Redraws and state echoes preserve them.
+    // apply() handles the revision change when selecting another block.
     if (leavingCycle || (changedState && engine.state !== selected)) {
       revision++
     }
@@ -543,6 +543,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     const active = revision
     const frozenAt = props.frozenAt
+
     if (
       frozenAt !== undefined &&
       (resetPreview || props.gaze !== previous.gaze || changedFace || changedShape || moved)
@@ -550,6 +551,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       // A frozen redraw invalidates a preview without superseding a seek in progress.
       lastReportedBlock = -1
       const frame = snapshot(props.state ?? engine.state, frozenAt)
+
       if (active === revision && frozenAt === props.frozenAt) {
         draw(frozenAt, frame)
       }

@@ -1,10 +1,16 @@
 # @meowsora/bloub-solid
 
-Animated SVG avatars for SolidJS 2.
+Animated SVG avatars for SolidJS. Drive the animation with a signal or use a ref to jump to a specific pose.
+
+[Playground](https://bloub.meowsora.com/) · [Avatar reference](https://github.com/meowsora/bloub/blob/main/docs/avatars.md) · [Server rendering](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) · [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE)
 
 ```sh
-npm install @meowsora/bloub-solid solid-js@^2 @solidjs/web@^2
+npm install @meowsora/bloub-solid
 ```
+
+## Animate an avatar
+
+Read the same signal in both avatars to keep them in sync. In the `thinking` state, the ghost turns into three dots and the octopus shows them above its head.
 
 ```tsx
 import { createSignal } from 'solid-js'
@@ -16,9 +22,24 @@ function Avatars() {
 
   return (
     <>
-      <button onClick={() => setThinking(!thinking())}>Toggle thinking</button>
-      <BloubBot shape="ghost" size={96} state={thinking() ? 'thinking' : 'idle'} follow />
-      <PlushBot character="nexo" size={96} />
+      <button type="button" onClick={() => setThinking(!thinking())}>
+        Toggle thinking
+      </button>
+      <BloubBot
+        shape="ghost"
+        color="#7561ee"
+        expression="curious"
+        size={96}
+        state={thinking() ? 'thinking' : 'idle'}
+        follow
+      />
+      <PlushBot
+        shape="octopus"
+        color="#17b49a"
+        expression="confused"
+        size={96}
+        state={thinking() ? 'thinking' : 'idle'}
+      />
     </>
   )
 }
@@ -26,9 +47,9 @@ function Avatars() {
 export { Avatars }
 ```
 
-## Playback
+## Control playback
 
-Use Solid 2 and the `@solidjs/web` JSX types. Pass a callback to `ref` on `BloubBot` to receive a `BloubBotRef` with `svg`, `seek` and `renderAt`. On `PlushBot`, the ref receives the SVG itself. For a browser-only custom flat layer, draw into the persistent group supplied to `layer(context, group)`.
+Set `playing` to loop the built-in sequence. A `ref` callback on `BloubBot` receives the root `svg` and the `seek` and `renderAt` methods. A `ref` callback on `PlushBot` receives the SVG element itself.
 
 ```tsx
 import { createSignal } from 'solid-js'
@@ -40,8 +61,10 @@ function Timeline() {
 
   return (
     <>
-      <BloubBot playing ref={setAvatar} />
-      <button onClick={() => avatar()?.seek(1)}>Jump to thinking</button>
+      <BloubBot size={96} playing ref={setAvatar} />
+      <button type="button" onClick={() => avatar()?.seek(1)}>
+        Jump to thinking
+      </button>
     </>
   )
 }
@@ -49,6 +72,6 @@ function Timeline() {
 export { Timeline }
 ```
 
-For manual SSR, include the output of `generateHydrationScript()` from `@solidjs/web` once in the page head before the client entry runs. Use the same initial props with `renderToString` and `hydrate`. If your framework already provides the hydration script, use its setup.
+For TypeScript, use the JSX types from `@solidjs/web`. For custom flat artwork, use `layer(context, group)` to draw into a persistent SVG group in the browser. For server-rendered apps, see [SolidJS hydration](https://github.com/meowsora/bloub/blob/main/docs/ssr.md#manual-solidjs-hydration).
 
-See the [API](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation controls](https://github.com/meowsora/bloub/blob/main/docs/animations.md), [server rendering guide](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) and [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE).
+Explore [shapes and expressions](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation states and cycles](https://github.com/meowsora/bloub/blob/main/docs/animations.md), and [plush characters](https://github.com/meowsora/bloub/blob/main/docs/plush.md).

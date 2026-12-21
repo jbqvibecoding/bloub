@@ -16,6 +16,7 @@ describe('animation continuity', () => {
 
   it('keeps the visible eye steady when the far eye crosses the horizon', () => {
     const engine = new BotEngine(100, 'idle', SHAPE_BY_ID.get('droplet')!.radii)
+
     function nearEye(yaw: number) {
       engine.setLook({ yaw: 0, pitch: 0, mix: 0, spin: REST_GAZE.yaw - yaw, wander: 0 }, 0, 0)
       return engine.sample(0).eyes[0]!.coefficients[4]

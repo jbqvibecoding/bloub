@@ -2,38 +2,33 @@
 
 ## Unreleased
 
-### React migration
+## 3.0.0
 
-The main package now targets vanilla JavaScript. Install `@meowsora/bloub-react` and update both React imports. Prop names, refs and playback methods are unchanged.
+Bloub now supports vanilla JavaScript, React, Vue, SolidJS, and Svelte. Each package includes flat and plush avatars, TypeScript definitions, and server rendering.
 
-```tsx
-import { BloubBot } from '@meowsora/bloub-react'
-import { PlushBot } from '@meowsora/bloub-react/plush'
+### Breaking change for React
+
+`@meowsora/bloub` now provides the vanilla JavaScript API. In React apps, replace it with `@meowsora/bloub-react` and update both import paths. Component names, props, and ref methods stay the same.
+
+```diff
+- import { BloubBot } from '@meowsora/bloub'
+- import { PlushBot } from '@meowsora/bloub/plush'
++ import { BloubBot } from '@meowsora/bloub-react'
++ import { PlushBot } from '@meowsora/bloub-react/plush'
 ```
 
-If you copy WebP files for server rendering, update the source directory to `node_modules/@meowsora/bloub-react/dist/plush/assets/`.
+For projects that copy WebP files during the build, change the source directory to `node_modules/@meowsora/bloub-react/dist/plush/assets/`. See the [React migration guide](https://github.com/meowsora/bloub/blob/main/docs/migration.md) for the full upgrade steps.
 
-### New environments
+### New ways to use Bloub
 
-- Mount flat and plush avatars with `new BloubBot({ target })` and `new PlushBot({ target })`. Use `update()` for changes, `destroy()` for cleanup and the static `renderToString()` methods for server rendering.
-- Use `createAvatars()` to initialize elements marked with `data-bloub`. The package includes browser modules for sites without a bundler.
-- Added support for Vue `^3.5.2` through `@meowsora/bloub-vue` and `@meowsora/bloub-vue/plush`, including server rendering, playback controls and the `layer` slot.
-- Added SolidJS 2 components in `@meowsora/bloub-solid` and `@meowsora/bloub-solid/plush` with reactive props, server rendering and playback refs.
-- Added Svelte 5.63 support in `@meowsora/bloub-svelte` and `@meowsora/bloub-svelte/plush`, including server rendering and `bind:this` playback controls.
-- All adapters share the same animation engine and texture playback through a pnpm workspace.
+- Mount avatars in vanilla JavaScript with `new BloubBot({ target })` or `new PlushBot({ target })`. Browser modules let you use Bloub directly in HTML and initialize flat avatars with `data-bloub`.
+- Control playback with Vue template refs in `@meowsora/bloub-vue`, SolidJS ref callbacks in `@meowsora/bloub-solid`, or Svelte’s `bind:this` in `@meowsora/bloub-svelte`.
+- Use the new `@meowsora/bloub-core` package to sample animation frames without installing a UI framework.
 
-### Playback
+### Playback fixes since 2.0.2
 
-`renderAt()` keeps the preview when a parent applies the state from `onStateChange`, even after a re-render. Without a listener, changing `state` shows the new pose at `frozenAt`.
-
-- If a frame timestamp moves backward, playback holds steady and resumes from the latest timestamp.
-- Changing the active block’s state wraps elapsed time within its new duration, even when playback resumes in the same update. An explicit `state` change in that update selects the displayed animation.
-- A paused avatar clears the previous `renderAt()` preview when an edit selects the live state again.
-- A seek, new preview or unmount inside `gaze` cancels the interrupted frame and its remaining notifications.
-- Echoing a selected state or freezing a frame during a seek preserves its elapsed and state notifications.
-- Unmounting during the first elapsed callback cancels the remaining state notification. Svelte ignores playback controls even when removed before its mount effect runs.
-- SolidJS and Svelte skip playback and initial notifications when the first `layer` callback unmounts the avatar.
-- Switching to a sleeping character or revealing hidden eyes during sleep shows closed eyes without loading open-eye textures.
+- Pending frames and timers no longer restart the animation loop after the last avatar unmounts.
+- A backward frame timestamp no longer rewinds playback or produces a negative elapsed time at the start of a block.
 
 ## 2.0.2
 

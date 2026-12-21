@@ -23,9 +23,11 @@ it('updates a mounted Solid SVG in place and removes it on disposal', () => {
         get state() {
           return state()
         },
+
         get size() {
           return size()
         },
+
         class: 'avatar',
         frozenAt: 0.5,
         ref: (avatar) => {
