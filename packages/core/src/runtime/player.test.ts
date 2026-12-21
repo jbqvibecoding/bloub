@@ -421,11 +421,14 @@ describe('playback and fixed frames', () => {
     expect(p.frame()).toEqual(settled)
   })
 
-  it.each([true, false])('accepts later state changes after a manual preview (frozen = %s)', (frozen) => {
-    const p = player({ state: 'idle', frozenAt: frozen ? 0 : undefined })
+  it.each([
+    { initial: {}, next: {} },
+    { initial: { frozenAt: 0 }, next: { frozenAt: 1 } },
+  ])('accepts state changes after a manual preview with $initial', ({ initial, next }) => {
+    const p = player({ state: 'idle', ...initial })
     p.renderAt(3)
     p.advance(30)
-    p.update({ state: 'thinking', frozenAt: frozen ? 1 : undefined })
+    p.update({ state: 'thinking', ...next })
     p.advance(60)
     expect(p.frame().dots).toHaveLength(2)
   })

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { definedOptions } from '@meowsora/bloub-core/runtime'
   import { createPlushDom } from '@meowsora/bloub-plush/dom'
+  import type { PlushOptions } from '@meowsora/bloub-plush/dom'
   import { ASSET_URLS } from '#textures'
   import type { PlushBotProps } from '../props.js'
   import { renderSvg } from './runtime.js'
@@ -11,7 +12,7 @@
 
   const options = $derived.by(() => {
     const { class: className, ...rest } = props
-    return definedOptions({ ...rest, className })
+    return definedOptions<PlushOptions>({ ...rest, className })
   })
 
   const initial = untrack(() => options)

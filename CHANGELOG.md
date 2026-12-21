@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Both avatars accept `undefined` for `frozenAt` to resume live playback when TypeScript's `exactOptionalPropertyTypes` is enabled.
+- All five adapters accept `undefined` for optional avatar props with TypeScript's `exactOptionalPropertyTypes` enabled. Vanilla `update()` still resets explicitly cleared options.
 
 ## 3.0.0
 

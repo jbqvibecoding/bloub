@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { definedOptions, snapshotCycle } from '@meowsora/bloub-core/runtime'
   import { createFlatDom } from '@meowsora/bloub-core/dom'
+  import type { FlatOptions } from '@meowsora/bloub-core/dom'
   import type { BloubBotProps } from '../props.js'
   import { renderSvg } from './runtime.js'
 
@@ -10,7 +11,7 @@
 
   const options = $derived.by(() => {
     const { class: className, cycle, ...rest } = props
-    return definedOptions({ ...rest, className, cycle: snapshotCycle(cycle) })
+    return definedOptions<FlatOptions>({ ...rest, className, cycle: snapshotCycle(cycle) })
   })
 
   const initial = untrack(() => options)

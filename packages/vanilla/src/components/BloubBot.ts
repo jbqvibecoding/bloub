@@ -1,11 +1,11 @@
 import { createFlatDom, uniqueId } from '@meowsora/bloub-core/dom'
 import type { FlatOptions, MountOptions } from '@meowsora/bloub-core/dom'
-import type { BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
+import { definedOptions } from '@meowsora/bloub-core/runtime'
+import type { BloubBotRef, BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
 import { mergeUpdates } from '../update.js'
-import type { Changes } from '../update.js'
 
 /** Appearance, playback and event handlers for the flat avatar. */
-type BloubBotProps = FlatOptions
+type BloubBotProps = InputProps<FlatOptions>
 
 /** A flat SVG avatar with a playback clock and optional pointer tracking. */
 class BloubBot implements BloubBotRef {
@@ -13,7 +13,7 @@ class BloubBot implements BloubBotRef {
   readonly svg: SVGSVGElement
 
   /** Merge changes without restarting the clock. Pass `undefined` to reset an option. */
-  readonly update: (changes: Changes<BloubBotProps>) => void
+  readonly update: (changes: BloubBotProps) => void
 
   /** Release subscriptions, event handlers and the mounted SVG. */
   readonly destroy: () => void
@@ -24,7 +24,8 @@ class BloubBot implements BloubBotRef {
   /** Sample a cycle time in seconds without advancing playback. */
   readonly renderAt: BloubBotRef['renderAt']
 
-  constructor({ target, ...props }: BloubBotProps & MountOptions) {
+  constructor({ target, ...input }: BloubBotProps & MountOptions) {
+    const props = definedOptions<FlatOptions>(input)
     const player = createFlatDom(props)
     const avatar = player.mount({ target })
 
@@ -45,7 +46,7 @@ class BloubBot implements BloubBotRef {
 
   /** Return inline SVG without mounting a player or accessing the DOM. */
   static renderToString(props: Omit<BloubBotProps, 'layer'> = {}) {
-    return createFlatDom(props, uniqueId('bloub-static')).renderToString()
+    return createFlatDom(definedOptions<FlatOptions>(props), uniqueId('bloub-static')).renderToString()
   }
 }
 

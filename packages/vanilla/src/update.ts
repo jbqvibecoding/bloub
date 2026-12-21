@@ -1,7 +1,5 @@
 import { definedOptions } from '@meowsora/bloub-core/runtime'
-
-// Omit a property to keep it, or pass undefined to restore its default.
-type Changes<Props> = { [Key in keyof Props]?: Props[Key] | undefined }
+import type { InputProps } from '@meowsora/bloub-core/runtime'
 
 function mergeUpdates<Props extends object>(
   initial: Partial<Props>,
@@ -9,8 +7,9 @@ function mergeUpdates<Props extends object>(
 ) {
   let props = initial
 
-  return (changes: Changes<Props>) => {
+  return (changes: InputProps<Props>) => {
     if (avatar.active()) {
+      // Merge first so an explicit undefined clears the previous value.
       props = definedOptions<Props>({ ...props, ...changes })
       avatar.update(props)
     }
@@ -18,4 +17,3 @@ function mergeUpdates<Props extends object>(
 }
 
 export { mergeUpdates }
-export type { Changes }

@@ -1,13 +1,12 @@
 'use client'
 
-import { createElement, useId, useImperativeHandle, useState } from 'react'
+import { createElement, useId, useImperativeHandle, useMemo, useState } from 'react'
 import type { CSSProperties, ReactElement, ReactNode, Ref } from 'react'
-import { createPlayer, renderAvatar } from '@meowsora/bloub-core/runtime'
-import type { AvatarProps, BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
+import { createPlayer, definedOptions, renderAvatar } from '@meowsora/bloub-core/runtime'
+import type { AvatarProps, BloubBotRef, BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
 import { usePlayer } from './runtime.js'
 
-/** Appearance, playback controls and event handlers for the React avatar. */
-interface BloubBotProps extends Omit<AvatarProps, 'cut'> {
+interface FlatOptions extends Omit<AvatarProps, 'cut'> {
   /** Replace the body, eyes, particles and badge. Orbit paths still surround this layer. */
   layer?: (context: BotLayerContext) => ReactNode
   /** Access the SVG element, `seek` and `renderAt` through a `BloubBotRef`. */
@@ -18,8 +17,12 @@ interface BloubBotProps extends Omit<AvatarProps, 'cut'> {
   style?: CSSProperties
 }
 
+/** Appearance, playback controls and event handlers for the React avatar. */
+type BloubBotProps = InputProps<FlatOptions>
+
 /** Renders an animated SVG avatar with a flat body or a custom layer. */
-function BloubBot(props: BloubBotProps): ReactElement {
+function BloubBot(input: BloubBotProps): ReactElement {
+  const props = useMemo(() => definedOptions<FlatOptions>(input), [input])
   const [player] = useState(() => createPlayer(props))
   const { element, attach, frame } = usePlayer(props, player)
   const uid = useId()

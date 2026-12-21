@@ -3,7 +3,12 @@ import type { ComputedRef, PropType, ShallowRef, VNode, VNodeChild } from 'vue'
 import type { BotExpression, ExpressionId, ShapeId } from '@meowsora/bloub-core'
 import { attributeName } from '@meowsora/bloub-core/dom'
 import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
-import type { Player } from '@meowsora/bloub-core/runtime'
+import type { InputProps, Player } from '@meowsora/bloub-core/runtime'
+
+// Vue infers both props and event listeners on $props. Keep its slots and exposed instance intact.
+type InputComponent<C extends new () => { $props: object }> = Pick<C, keyof C> & {
+  new (): Omit<InstanceType<C>, '$props'> & { $props: InputProps<InstanceType<C>['$props']> }
+}
 
 const commonProps = {
   size: Number,
@@ -11,7 +16,7 @@ const commonProps = {
   expression: [String, Object] as PropType<ExpressionId | BotExpression>,
   color: String,
   ariaLabel: String,
-  frozenAt: Number as PropType<PlaybackOptions['frozenAt']>,
+  frozenAt: Number,
   follow: Boolean,
   fps: Number,
   autoPause: {
@@ -86,3 +91,4 @@ function usePlayer<Props extends PlaybackOptions, Frame>(
 }
 
 export { commonProps, svgNode, usePlayer }
+export type { InputComponent }

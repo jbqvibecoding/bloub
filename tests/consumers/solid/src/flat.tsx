@@ -9,7 +9,14 @@ function FlatAvatar() {
 
   return (
     <>
-      <BloubBot ref={setAvatar} shape="ghost" size={96} follow onStateChange={setState} />
+      <BloubBot
+        ref={setAvatar}
+        shape="ghost"
+        size={96}
+        color={state() === 'thinking' ? 'purple' : undefined}
+        follow
+        onStateChange={setState}
+      />
       <button onClick={() => avatar()?.seek(state() === 'idle' ? 1 : 0)}>Toggle thinking</button>
       <output>{state()}</output>
     </>

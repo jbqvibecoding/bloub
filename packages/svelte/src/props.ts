@@ -1,19 +1,20 @@
 import type { Component } from 'svelte'
-import type { BloubBotRef } from '@meowsora/bloub-core/runtime'
+import type { BloubBotRef, InputProps } from '@meowsora/bloub-core/runtime'
 import type { FlatOptions } from '@meowsora/bloub-core/dom'
 import type { PlushOptions } from '@meowsora/bloub-plush/dom'
 
+type SvelteProps<Props> = InputProps<
+  Omit<Props, 'className'> & {
+    /** CSS classes applied to the root SVG. */
+    class?: string
+  }
+>
+
 /** Appearance, playback and callbacks for the Svelte flat avatar. */
-interface BloubBotProps extends Omit<FlatOptions, 'className'> {
-  /** CSS classes applied to the root SVG. */
-  class?: string
-}
+type BloubBotProps = SvelteProps<FlatOptions>
 
 /** Textures, transitions and callbacks for the Svelte plush avatar. */
-interface PlushBotProps extends Omit<PlushOptions, 'className'> {
-  /** CSS classes applied to the root SVG. */
-  class?: string
-}
+type PlushBotProps = SvelteProps<PlushOptions>
 
 /** Component signature including the controls exposed by bind:this. */
 type FlatComponent = Component<BloubBotProps, BloubBotRef, ''>

@@ -1,19 +1,19 @@
 import { computed, defineComponent, useId } from 'vue'
 import type { PropType, VNodeChild } from 'vue'
 import { definedOptions, renderAvatar } from '@meowsora/bloub-core/runtime'
-import type { BotLayerContext } from '@meowsora/bloub-core/runtime'
+import type { BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
 import { ASSET_URLS } from '#textures'
 import { createPlushPlayer } from '@meowsora/bloub-plush'
 import type { PlushProps, PlushCharacterId, PlushState, PlushTransition } from '@meowsora/bloub-plush'
 import { renderEye, renderLayer } from '@meowsora/bloub-plush/runtime'
 import { plushBody } from '../plush/body.js'
 import { commonProps, svgNode, usePlayer } from './runtime.js'
+import type { InputComponent } from './runtime.js'
 
 /** Appearance, texture loading and playback controls for a plush Vue avatar. */
-type PlushBotProps = PlushProps
+type PlushBotProps = InputProps<PlushProps>
 
-/** Renders a textured character preset or a custom shape and color. */
-const PlushBot = defineComponent({
+const Plush = defineComponent({
   name: 'PlushBot',
   props: {
     ...commonProps,
@@ -25,7 +25,7 @@ const PlushBot = defineComponent({
   },
   setup(props) {
     const uid = useId()
-    const options = computed(() => definedOptions<PlushBotProps>(props))
+    const options = computed(() => definedOptions<PlushProps>(props))
     const player = createPlushPlayer(options.value, ASSET_URLS)
     const { svg, frame } = usePlayer(options, player)
 
@@ -58,6 +58,9 @@ const PlushBot = defineComponent({
     }
   },
 })
+
+/** Renders a textured character preset or a custom shape and color. */
+const PlushBot: InputComponent<typeof Plush> = Plush
 
 export { PlushBot }
 export type { PlushBotProps }

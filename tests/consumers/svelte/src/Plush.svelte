@@ -5,5 +5,5 @@
   let character = $state<PlushCharacterId>('nexo')
 </script>
 
-<PlushBot {character} size={96} transition="warp" />
+<PlushBot {character} size={96} eyeScale={character === 'vita' ? 1.2 : undefined} transition="warp" />
 <button onclick={() => character = character === 'nexo' ? 'vita' : 'nexo'}>Switch character</button>

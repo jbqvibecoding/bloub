@@ -8,6 +8,8 @@ Use `expression` for the resting face and `state` for what the avatar is doing. 
 
 Without props, both components render a 320 × 320 px circle in `ink` with a `neutral` expression.
 
+All adapters accept `undefined` for optional props, even with TypeScript's `exactOptionalPropertyTypes` enabled. For example, `color={theme?.color}` uses the default color when the value is missing. In vanilla JavaScript, `update({ color: undefined })` resets the color. Omitting `color` from an update keeps its current value.
+
 | Prop                 | What it controls                                                                                                  |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `size`               | Width and height of the SVG in CSS pixels.                                                                        |

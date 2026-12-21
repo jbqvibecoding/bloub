@@ -1,9 +1,9 @@
 'use client'
 
-import { createElement, memo, useId, useState } from 'react'
+import { createElement, memo, useId, useMemo, useState } from 'react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
-import { equalContent, renderAvatar } from '@meowsora/bloub-core/runtime'
-import type { BotLayerContext } from '@meowsora/bloub-core/runtime'
+import { definedOptions, equalContent, renderAvatar } from '@meowsora/bloub-core/runtime'
+import type { BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
 import { ASSET_URLS } from '#textures'
 import { createPlushPlayer } from '@meowsora/bloub-plush'
 import type { PlushProps } from '@meowsora/bloub-plush'
@@ -12,20 +12,23 @@ import type { EyeProps } from '@meowsora/bloub-plush/runtime'
 import { PlushBody } from '../plush/body.js'
 import { usePlayer } from './runtime.js'
 
-/** Appearance, texture loading and playback controls for a plush React avatar. */
-interface PlushBotProps extends PlushProps {
+interface PlushOptions extends PlushProps {
   /** CSS class names applied to the root SVG. */
   className?: string
   /** Inline styles applied to the root SVG. */
   style?: CSSProperties
 }
 
+/** Appearance, texture loading and playback controls for a plush React avatar. */
+type PlushBotProps = InputProps<PlushOptions>
+
 const Eye = memo(function Eye(props: EyeProps) {
   return renderEye(createElement, props)
 }, equalContent)
 
 /** Renders a textured character preset or a custom shape and color. */
-function PlushBot(props: PlushBotProps) {
+function PlushBot(input: PlushBotProps) {
+  const props = useMemo(() => definedOptions<PlushOptions>(input), [input])
   const [player] = useState(() => createPlushPlayer(props, ASSET_URLS))
   const uid = useId()
   const {

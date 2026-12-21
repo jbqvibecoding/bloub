@@ -2,14 +2,14 @@ import { computed, defineComponent, useId } from 'vue'
 import type { PropType, SlotsType, VNodeChild } from 'vue'
 import type { Block, GazeScript, StateId } from '@meowsora/bloub-core'
 import { createPlayer, definedOptions, renderAvatar, snapshotCycle } from '@meowsora/bloub-core/runtime'
-import type { AvatarProps, BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
+import type { AvatarProps, BloubBotRef, BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
 import { commonProps, svgNode, usePlayer } from './runtime.js'
+import type { InputComponent } from './runtime.js'
 
 /** Playback and appearance of the flat Vue avatar. Use the layer slot for custom SVG. */
-type BloubBotProps = Omit<AvatarProps, 'cut'>
+type BloubBotProps = InputProps<Omit<AvatarProps, 'cut'>>
 
-/** Renders an animated SVG. Template refs expose the SVG, seek and renderAt. */
-const BloubBot = defineComponent({
+const Flat = defineComponent({
   name: 'BloubBot',
   props: {
     ...commonProps,
@@ -34,7 +34,7 @@ const BloubBot = defineComponent({
     const uid = useId()
 
     const options = computed(() =>
-      definedOptions<BloubBotProps>({
+      definedOptions<AvatarProps>({
         ...props,
         cycle: snapshotCycle(props.cycle),
         onBlockChange: (index) => emit('blockChange', index),
@@ -72,6 +72,9 @@ const BloubBot = defineComponent({
     return this.renderSvg()
   },
 })
+
+/** Renders an animated SVG. Template refs expose the SVG, seek and renderAt. */
+const BloubBot: InputComponent<typeof Flat> = Flat
 
 export { BloubBot }
 export type { BloubBotProps, BloubBotRef, BotLayerContext }
