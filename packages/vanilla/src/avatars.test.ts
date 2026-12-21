@@ -92,6 +92,76 @@ it('supports cycle methods and a persistent browser layer', () => {
   expect(onBlockChange).toHaveBeenCalledOnce()
 })
 
+it('keeps a frame frozen inside a live playback callback', () => {
+  const clock = manualClock()
+  const bot = new BloubBot({
+    target: document.createElement('div'),
+    playing: true,
+    cycle: [{ state: 'thinking', duration: 3 }],
+    onElapsedChange(seconds) {
+      if (seconds > 0) {
+        bot.update({ frozenAt: 1 })
+      }
+    },
+  })
+  onTestFinished(bot.destroy)
+
+  clock.tick(2)
+  const path = bot.svg.querySelector('mask path')!
+  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(1).bodyPath)
+  expect(clock.running).toBe(false)
+})
+
+it('stops reporting a superseded block after a nested seek or destroy', () => {
+  const events: (number | string)[] = []
+  const bot = new BloubBot({
+    target: document.createElement('div'),
+    frozenAt: 0,
+    onBlockChange(index) {
+      events.push(index)
+      if (index === 1) {
+        bot.seek(0, 0.25)
+      }
+    },
+    onElapsedChange(seconds) {
+      events.push(seconds)
+      if (seconds === 0.5) {
+        bot.destroy()
+      }
+    },
+    onStateChange(state) {
+      events.push(state)
+    },
+  })
+  onTestFinished(bot.destroy)
+
+  bot.seek(1)
+  expect(events).toEqual([1, 0, 0.25, 'idle'])
+  bot.seek(0, 0.5)
+  expect(events).toEqual([1, 0, 0.25, 'idle', 0.5])
+})
+
+it('keeps a nested preview requested by a state callback', () => {
+  const bot = new BloubBot({
+    target: document.createElement('div'),
+    frozenAt: 0,
+    onStateChange(state) {
+      if (state === 'thinking') {
+        bot.renderAt(0.5)
+      }
+    },
+    layer(context, group) {
+      group.setAttribute('data-time', String(context.time()))
+    },
+  })
+  onTestFinished(bot.destroy)
+
+  bot.renderAt(3)
+  expect(bot.svg.querySelector('[data-time]')?.getAttribute('data-time')).toBe('0.5')
+  bot.update({ block: 1 })
+  expect(bot.svg.querySelector('[data-time]')?.getAttribute('data-time')).toBe('0.5')
+})
+
 it('initializes marked descendants once with separate masks and allows remounting', () => {
   manualClock()
   const root = document.createElement('div')

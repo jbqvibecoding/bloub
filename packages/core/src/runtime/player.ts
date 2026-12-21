@@ -129,6 +129,7 @@ function createPlayer(initial: AvatarProps) {
   let blockStart = clock - elapsed
   let lastRenderedBlock = -1
   let manualState: StateId | undefined
+  let revision = 0
   let onscreen = true
   let stirring = true
   let heldUntil = -Infinity
@@ -159,14 +160,31 @@ function createPlayer(initial: AvatarProps) {
     sync()
   }
 
-  function apply(i: number, from = 0, notify = false) {
+  // A callback can synchronously move playback or unmount the avatar.
+  function report(state: StateId, moved = false) {
+    const active = revision
+
+    if (moved) {
+      props.onBlockChange?.(index)
+    }
+
+    if (active === revision) {
+      props.onElapsedChange?.(elapsed)
+    }
+
+    if (active === revision) {
+      props.onStateChange?.(state)
+    }
+  }
+
+  function apply(i: number, from = 0) {
     const block = props.cycle[i]
 
     if (!block || !Number.isFinite(from)) {
       return
     }
 
-    const moved = index !== i
+    revision++
     index = i
     elapsed = Math.max(0, from)
     blockStart = clock - elapsed
@@ -174,18 +192,17 @@ function createPlayer(initial: AvatarProps) {
     lastRenderedBlock = -1
 
     enterBlock(engine, block.state, blockStart)
-
-    if (notify && moved) {
-      props.onBlockChange?.(i)
-    }
-
-    props.onElapsedChange?.(elapsed)
-    props.onStateChange?.(block.state)
     hold(0)
+    return block.state
   }
 
   function seek(i: number, offset = 0) {
-    apply(i, offset, true)
+    const moved = index !== i
+    const state = apply(i, offset)
+
+    if (state) {
+      report(state, moved)
+    }
   }
 
   function renderAt(seconds: number) {
@@ -199,6 +216,7 @@ function createPlayer(initial: AvatarProps) {
     const state = blocks[position.index]!.state
     const time = offsetOf(blocks, position.index) + position.elapsed
     const frame = snapshot(state, time, position.index)
+    const preview = ++revision
 
     if (position.index !== lastRenderedBlock) {
       lastRenderedBlock = position.index
@@ -206,7 +224,9 @@ function createPlayer(initial: AvatarProps) {
       props.onStateChange?.(state)
     }
 
-    draw(seconds, frame)
+    if (preview === revision) {
+      draw(seconds, frame)
+    }
   }
 
   let pointer: { x: number; y: number } | null = null
@@ -292,6 +312,7 @@ function createPlayer(initial: AvatarProps) {
     const current = props.cycle[index]
 
     if (props.playing && !props.paused && current && current.duration > 0) {
+      const before = currentFrame
       elapsed = clock - blockStart
 
       if (elapsed + TIME_EPSILON >= current.duration) {
@@ -312,6 +333,11 @@ function createPlayer(initial: AvatarProps) {
         seek(position.index, position.elapsed)
       } else {
         props.onElapsedChange?.(elapsed)
+      }
+
+      // Keep a preview or frozen frame drawn by a playback callback until the next live tick.
+      if (!svg || currentFrame !== before) {
+        return
       }
     }
 
@@ -392,6 +418,10 @@ function createPlayer(initial: AvatarProps) {
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
     manualState = undefined
 
+    if (changedCycle || changedState || props.frozenAt !== previous.frozenAt) {
+      revision++
+    }
+
     if (changedCycle) {
       lastRenderedBlock = -1
     }
@@ -400,19 +430,23 @@ function createPlayer(initial: AvatarProps) {
     const resuming = props.playing && !props.paused && (!previous.playing || previous.paused)
     const offset = props.elapsed ?? elapsed
 
+    let clipped = false
+    let applied: StateId | undefined
+
     if (refilled || moved) {
-      apply(block ?? 0)
+      applied = apply(block ?? 0)
     } else if (changedCycle && blocks.length && index >= blocks.length) {
-      seek(blocks.length - 1)
+      clipped = true
+      applied = apply(blocks.length - 1)
     } else if (
       resuming &&
       current &&
       (offset !== elapsed || (!previous.playing && current.state !== engine.state))
     ) {
-      apply(index, offset)
+      applied = apply(index, offset)
     } else if (changedCycle && !props.standalone && current && current.state !== engine.state) {
       const duration = current.duration
-      apply(index, duration > 0 ? phase % duration : 0)
+      applied = apply(index, duration > 0 ? phase % duration : 0)
     } else if (changedState && engine.state !== selected) {
       if (props.frozenAt === undefined) {
         engine.setState(selected, clock)
@@ -421,11 +455,6 @@ function createPlayer(initial: AvatarProps) {
       }
 
       hold(0)
-    }
-
-    if (leavingCycle && !blocks.length && props.frozenAt === undefined) {
-      props.onElapsedChange?.(0)
-      props.onStateChange?.(selected)
     }
 
     // The clock keeps advancing while transitions settle, but block time stays put.
@@ -467,6 +496,7 @@ function createPlayer(initial: AvatarProps) {
         moved ||
         changedCycle)
     ) {
+      revision++
       lastRenderedBlock = -1
       draw(props.frozenAt, snapshot(props.state ?? engine.state, props.frozenAt))
     } else if (cut && props.frozenAt === undefined) {
@@ -474,6 +504,13 @@ function createPlayer(initial: AvatarProps) {
     }
 
     sync()
+
+    // Finish the update before a callback can replace its frame or start another update.
+    if (applied) {
+      report(applied, clipped)
+    } else if (leavingCycle && !blocks.length && props.frozenAt === undefined) {
+      report(selected)
+    }
   }
 
   function mount(element: SVGSVGElement) {
@@ -481,13 +518,13 @@ function createPlayer(initial: AvatarProps) {
     follow()
 
     if (props.frozenAt === undefined && (props.cycle !== defaultBlocks || props.playing || !props.state)) {
-      props.onElapsedChange?.(elapsed)
-      props.onStateChange?.(engine.state)
+      report(engine.state)
     }
 
     sync()
 
     return () => {
+      revision++
       svg = null
       halt()
       detach()
