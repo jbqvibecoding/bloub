@@ -133,6 +133,16 @@ async function checkConsumer(config: Consumer, adapter: Tarball, shared: Tarball
     }
   }
 
+  // Vue's DefineComponent type parameters can change between patch releases.
+  const vueRange = adapter.manifest.peerDependencies?.vue
+  if (vueRange) {
+    assert.match(vueRange, /^\^\d+\.\d+\.\d+$/)
+    const minimum = vueRange.slice(1)
+    console.log(`Checking types and SSR with Vue ${minimum}...`)
+    run(consumer, 'pnpm', 'add', '--ignore-scripts', '--save-exact', `vue@${minimum}`)
+    checkTypesAndSSR(consumer, config, fixture)
+  }
+
   console.log(`Verified ${framework} entries and ${images.length} WebP images.`)
 }
 

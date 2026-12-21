@@ -1,6 +1,6 @@
 # @meowsora/bloub-vue
 
-Animated SVG avatars for Vue 3.5 and later in the Vue 3 series.
+Animated SVG avatars for Vue 3.5.2 and later in the Vue 3 series.
 
 ```sh
 npm install @meowsora/bloub-vue

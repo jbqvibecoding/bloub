@@ -19,7 +19,7 @@ Install one package in your app. Each guide covers setup, playback and framework
 | ------------------------------------------ | ------------------------------------ | ---------------------------------------- |
 | [Vanilla JS](./packages/vanilla/README.md) | `npm install @meowsora/bloub`        | None                                     |
 | [React](./packages/react/README.md)        | `npm install @meowsora/bloub-react`  | `react ^19.3.1`                          |
-| [Vue](./packages/vue/README.md)            | `npm install @meowsora/bloub-vue`    | `vue ^3.5.0`                             |
+| [Vue](./packages/vue/README.md)            | `npm install @meowsora/bloub-vue`    | `vue ^3.5.2`                             |
 | [SolidJS](./packages/solid/README.md)      | `npm install @meowsora/bloub-solid`  | `solid-js ^2.0.0`, `@solidjs/web ^2.0.0` |
 | [Svelte](./packages/svelte/README.md)      | `npm install @meowsora/bloub-svelte` | `svelte ^5.63.0`                         |
 
