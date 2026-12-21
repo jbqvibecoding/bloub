@@ -4,7 +4,7 @@ import { defaultCycle, makeBlock, spinLook, BotEngine } from '../index.js'
 import { EXPRESSION_BY_ID, SHAPE_BY_ID } from '../internal.js'
 import { createPlayer } from './player.js'
 import type { AvatarProps } from './types.js'
-import { manualClock } from '../../../../tests/clock.js'
+import { manualClock } from '../../../../tests/helpers/clock.js'
 
 function advanceSecond(timer: ReturnType<typeof manualClock>, start = 0) {
   for (let frame = 1; frame <= 60; frame++) {

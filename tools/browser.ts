@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict'
-import type { Browser } from 'playwright-core'
+import type { Browser, Page } from 'playwright-core'
 import { preview } from 'vite'
+
+async function checkPlayback(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Toggle thinking' })
+  const state = page.locator('output')
+  await state.filter({ hasText: /^idle$/ }).waitFor()
+  await toggle.click()
+  await state.filter({ hasText: /^thinking$/ }).waitFor()
+  await toggle.click()
+  await state.filter({ hasText: /^idle$/ }).waitFor()
+}
+
+async function checkTexture(page: Page, character: string) {
+  const body = page.locator(`#app svg image[href*="/${character}-body-"]`)
+  await body.evaluate(async (image) => {
+    const texture = new Image()
+    texture.src = image.getAttribute('href')!
+    await texture.decode()
+  })
+}
 
 // Exercise the same production builds as the isolated package checks.
 async function checkRendering(browser: Browser, root: string, entry: 'flat' | 'plush') {
@@ -29,15 +48,15 @@ async function checkRendering(browser: Browser, root: string, entry: 'flat' | 'p
     const initial = await svg.innerHTML()
     await page.waitForFunction((html) => document.querySelector('#app svg')?.innerHTML !== html, initial)
 
-    if (entry === 'plush') {
-      await page
-        .locator('svg image')
-        .first()
-        .evaluate(async (image) => {
-          const texture = new Image()
-          texture.src = image.getAttribute('href')!
-          await texture.decode()
-        })
+    if (entry === 'flat') {
+      await checkPlayback(page)
+    } else {
+      const toggle = page.getByRole('button', { name: 'Switch character' })
+      await checkTexture(page, 'nexo')
+      await toggle.click()
+      await checkTexture(page, 'vita')
+      await toggle.click()
+      await checkTexture(page, 'nexo')
     }
 
     assert.deepEqual(errors, [])

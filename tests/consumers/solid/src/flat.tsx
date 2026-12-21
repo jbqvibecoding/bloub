@@ -3,17 +3,17 @@ import { render } from '@solidjs/web'
 import { BloubBot } from '@meowsora/bloub-solid'
 import type { BloubBotRef, StateId } from '@meowsora/bloub-solid'
 
-function Example() {
+function FlatAvatar() {
   const [state, setState] = createSignal<StateId>('idle')
   const [avatar, setAvatar] = createSignal<BloubBotRef>()
 
   return (
     <>
-      <button onClick={() => setState('thinking')}>Think</button>
-      <button onClick={() => avatar()?.seek(1)}>Seek</button>
-      <BloubBot ref={setAvatar} shape="ghost" state={state()} size={96} follow />
+      <BloubBot ref={setAvatar} shape="ghost" size={96} follow onStateChange={setState} />
+      <button onClick={() => avatar()?.seek(state() === 'idle' ? 1 : 0)}>Toggle thinking</button>
+      <output>{state()}</output>
     </>
   )
 }
 
-render(() => <Example />, document.getElementById('app')!)
+render(() => <FlatAvatar />, document.getElementById('app')!)

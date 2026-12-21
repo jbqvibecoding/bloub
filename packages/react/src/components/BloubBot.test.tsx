@@ -8,7 +8,7 @@ import { BloubBot } from './BloubBot.js'
 import type { BloubBotRef } from './BloubBot.js'
 import { defaultCycle, BotEngine } from '@meowsora/bloub-core'
 import type { BotFrame, StateId } from '@meowsora/bloub-core'
-import { manualClock } from '../../../../tests/clock.js'
+import { manualClock } from '../../../../tests/helpers/clock.js'
 
 function mount() {
   const host = document.createElement('div')

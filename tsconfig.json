@@ -23,5 +23,12 @@
       "@meowsora/bloub/plush": ["./packages/vanilla/src/plush/index.ts"]
     }
   },
-  "include": ["packages/*/src", "playground", "tools", "tests/*.test.ts", "vitest.config.ts"]
+  "include": [
+    "packages/*/src",
+    "playground",
+    "tools",
+    "tests/helpers",
+    "tests/integration",
+    "vitest.config.ts"
+  ]
 }

@@ -50,10 +50,12 @@ function checkBundledImages(files: string[]) {
   }
 }
 
-if (process.argv[2] === '--write') {
-  writeFileSync(manifest, renderManifest())
-} else if (process.argv[2] === '--check-playground') {
-  checkBundledImages(readdirSync(resolve(import.meta.dirname, '../playground/dist/assets')))
+if (import.meta.main) {
+  if (process.argv[2] === '--write') {
+    writeFileSync(manifest, renderManifest())
+  } else if (process.argv[2] === '--check-playground') {
+    checkBundledImages(readdirSync(resolve(import.meta.dirname, '../playground/dist/assets')))
+  }
 }
 
 export { checkBundledImages, distributeAssets, images }

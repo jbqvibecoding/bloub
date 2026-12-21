@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { plushExpression } from '../packages/plush/src/appearance.js'
+import { plushExpression } from '../../packages/plush/src/appearance.js'
 import {
+  BODY_RADIUS,
   BotEngine,
   EXPRESSIONS,
   blendExpression,
@@ -9,11 +10,11 @@ import {
   SHAPES,
   STATES,
 } from '@meowsora/bloub-core'
-import type { RenderedEye, StateId } from '@meowsora/bloub-core'
-import { eyeOffset } from '../packages/core/src/engine/eyeFit.js'
+import type { BotExpression, BotFrame, RenderedEye, StateId } from '@meowsora/bloub-core'
+import type { Point } from '../../packages/core/src/engine/contour.js'
+import { eyeOffset } from '../../packages/core/src/engine/eyeFit.js'
 import { EXPRESSION_BY_ID, SHAPE_BY_ID } from '@meowsora/bloub-core/internal'
 
-const R = 100
 const NEUTRAL = EXPRESSION_BY_ID.get('neutral')!
 const SCARED = EXPRESSION_BY_ID.get('scared')!
 const CAPSULE = SHAPE_BY_ID.get('capsule')!.radii
@@ -25,35 +26,39 @@ const REST = {
   wander: 1,
 }
 
-function bodyContour(d: string) {
-  const pts: Array<{ x: number; y: number }> = []
+const POINTER_OFFSETS = [-1, 0, 1]
+const POINTERS = POINTER_OFFSETS.flatMap((nx) =>
+  POINTER_OFFSETS.map((ny) => ({
+    label: `pointer (${nx}, ${ny})`,
+    look: lookTarget({ nx, ny, turnProgress: 1, pointer: true }),
+  })),
+)
 
-  for (const seg of d.slice(1).split('C')) {
-    const n = seg.match(/-?\d+\.?\d*/g)?.map(Number) ?? []
-
-    if (n.length >= 6) {
-      pts.push({ x: n[4]!, y: n[5]! })
-    } else if (n.length === 2) {
-      pts.push({ x: n[0]!, y: n[1]! })
+function bodyContour(path: string): Point[] {
+  // Both the initial move and each cubic curve end with a point on the outline.
+  return path.split('C').map((segment) => {
+    const coordinates = segment.match(/-?\d+\.?\d*/g)
+    if (!coordinates || coordinates.length < 2) {
+      throw new Error(`Missing endpoint in body segment: ${segment}`)
     }
-  }
 
-  return pts
+    return { x: Number(coordinates.at(-2)), y: Number(coordinates.at(-1)) }
+  })
 }
 
-function inside(poly: Array<{ x: number; y: number }>, x: number, y: number) {
-  let on = false
+function inside(polygon: Point[], { x, y }: Point) {
+  let contained = false
 
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i]!
-    const b = poly[j]!
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i]!
+    const b = polygon[j]!
 
     if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) {
-      on = !on
+      contained = !contained
     }
   }
 
-  return on
+  return contained
 }
 
 function eyeContour(eye: RenderedEye) {
@@ -61,7 +66,7 @@ function eyeContour(eye: RenderedEye) {
   const dx = eye.w / 2 - r
   const dy = eye.h / 2 - r
   const [a, b, c, d, e, f] = eye.coefficients
-  const out: Array<{ x: number; y: number }> = []
+  const out: Point[] = []
 
   // Each semicircle includes its two endpoints, where the straight edges begin.
   for (const sign of [-1, 1]) {
@@ -76,33 +81,46 @@ function eyeContour(eye: RenderedEye) {
   return out
 }
 
-const SAMPLE_TIMES = 60
-const STEP_SIZE = 1 / 20
+function expectEyesInside(frame: BotFrame, label: string) {
+  expect(frame.eyes, label).toHaveLength(2)
+  const body = bodyContour(frame.bodyPath)
+  const left = eyeContour(frame.eyes[0]!)
+  const right = eyeContour(frame.eyes[1]!)
+  expect(
+    [...left, ...right].every((point) => inside(body, point)),
+    `${label} outside`,
+  ).toBe(true)
 
-function overflow(state: StateId, radii: readonly number[], expr: (typeof EXPRESSIONS)[number] | null) {
-  const e = new BotEngine(R, state, radii, expr)
-  let maxChange = 0
+  return { left, right }
+}
 
-  for (let i = 0; i < SAMPLE_TIMES; i++) {
-    const f = e.sample(i * STEP_SIZE)
-    if (f.eyes.length !== 2) {
-      throw new Error(`Missing eye in ${state}/${expr?.id ?? 'pose'} at ${i * STEP_SIZE}s`)
+function overflow(state: StateId, radii: readonly number[], expression: BotExpression | null) {
+  const engine = new BotEngine(BODY_RADIUS, state, radii, expression)
+  const samples = 60
+  const step = 1 / 20
+  let maxDistance = 0
+
+  for (let i = 0; i < samples; i++) {
+    const frame = engine.sample(i * step)
+    if (frame.eyes.length !== 2) {
+      throw new Error(`Missing eye in ${state}/${expression?.id ?? 'pose'} at ${i * step}s`)
     }
 
-    const body = bodyContour(f.bodyPath)
+    const body = bodyContour(frame.bodyPath)
 
-    for (const eye of f.eyes) {
+    for (const eye of frame.eyes) {
       for (const p of eyeContour(eye)) {
-        if (inside(body, p.x, p.y)) {
+        if (inside(body, p)) {
           continue
         }
 
-        maxChange = Math.max(maxChange, Math.min(...body.map((q) => Math.hypot(q.x - p.x, q.y - p.y))))
+        const nearest = Math.min(...body.map((q) => Math.hypot(q.x - p.x, q.y - p.y)))
+        maxDistance = Math.max(maxDistance, nearest)
       }
     }
   }
 
-  return maxChange
+  return maxDistance
 }
 
 // Fixed poses only need one override to check that the supplied face is ignored.
@@ -131,8 +149,8 @@ describe('custom body shapes', () => {
 
     for (const { id: state, faces } of BASE_STATES) {
       for (const expr of faces) {
-        const customized = new BotEngine(R, state, circle, expr).sample(1)
-        const baseline = new BotEngine(R, state, null, expr).sample(1)
+        const customized = new BotEngine(BODY_RADIUS, state, circle, expr).sample(1)
+        const baseline = new BotEngine(BODY_RADIUS, state, null, expr).sample(1)
         expect(customized.eyes, `${state}/${expr?.id ?? 'pose'}`).toEqual(baseline.eyes)
       }
 
@@ -144,10 +162,10 @@ describe('custom body shapes', () => {
     expect(MEASURED_STATES).toEqual(expect.arrayContaining(['exclaim', 'alert', 'sleep', 'egg', 'hexagon']))
 
     for (const state of MEASURED_STATES) {
-      const baseline = new BotEngine(R, state).sample(1)
+      const baseline = new BotEngine(BODY_RADIUS, state).sample(1)
 
       for (const bodyShape of SHAPES) {
-        const custom = new BotEngine(R, state, bodyShape.radii, null).sample(1)
+        const custom = new BotEngine(BODY_RADIUS, state, bodyShape.radii, null).sample(1)
         expect(custom.eyes, `${state}/${bodyShape.id}`).toEqual(baseline.eyes)
         expect(custom.bodyPath).toBe(baseline.bodyPath)
       }
@@ -155,15 +173,16 @@ describe('custom body shapes', () => {
   })
 
   it('keep eye size independent of the shape', () => {
-    const sizes = new Set(
-      SHAPES.map((f) =>
-        new BotEngine(R, 'idle', f.radii, null)
-          .sample(1)
-          .eyes.map((y) => y.d)
-          .join('|'),
-      ),
-    )
-    expect(sizes.size).toBe(1)
+    const expected = new BotEngine().sample(1).eyes.map((eye) => eye.d)
+    expect(expected).toHaveLength(2)
+
+    for (const { id, radii } of SHAPES) {
+      const frame = new BotEngine(BODY_RADIUS, 'idle', radii).sample(1)
+      expect(
+        frame.eyes.map((eye) => eye.d),
+        id,
+      ).toEqual(expected)
+    }
   })
 
   it('avoid oscillating corrections', () => {
@@ -208,16 +227,15 @@ describe('custom body shapes', () => {
     const morph = reversals(new BotEngine()).count
 
     for (const { id, radii } of SHAPES) {
-      expect(reversals(new BotEngine(R, 'idle', radii), 3).count, `${id} drift`).toBeLessThanOrEqual(
-        rest + 1,
-      )
+      const drift = reversals(new BotEngine(BODY_RADIUS, 'idle', radii), 3)
+      expect(drift.count, `${id} drift`).toBeLessThanOrEqual(rest + 1)
 
       const engine = new BotEngine()
       engine.setShape(radii, 0)
       expect(reversals(engine).count, `morph to ${id}`).toBeLessThanOrEqual(morph + 1)
 
       for (const expression of EXPRESSIONS) {
-        const face = new BotEngine(R, 'idle', radii, NEUTRAL)
+        const face = new BotEngine(BODY_RADIUS, 'idle', radii, NEUTRAL)
         face.setExpression(expression, 0)
         const result = reversals(face)
         const label = `${id}/${expression.id}`
@@ -231,7 +249,7 @@ describe('custom body shapes', () => {
   })
 
   it('keeps flat and responsive plush eyes inside and apart at rest and when tracking a pointer', () => {
-    const failures: string[] = []
+    const directions = [{ label: 'rest', look: null }, ...POINTERS]
     const faces = new Set([
       ...EXPRESSIONS,
       ...[20, 32, 70, 96].flatMap((size) => EXPRESSIONS.map(({ id }) => plushExpression(null, id, size))),
@@ -239,72 +257,47 @@ describe('custom body shapes', () => {
 
     for (const shape of SHAPES) {
       for (const expr of faces) {
-        const engine = new BotEngine(R, 'idle', shape.radii, expr)
-
-        function check(label: string) {
-          const frame = engine.sample(8.2)
-          const body = bodyContour(frame.bodyPath)
-          const [left, right] = frame.eyes.map(eyeContour)
-
-          if (!left || !right || Math.max(...left.map((p) => p.x)) >= Math.min(...right.map((p) => p.x))) {
-            failures.push(`${shape.id}/${expr.id} w=${expr.eyes[0].w} ${label} missing or overlapping`)
-          } else if ([...left, ...right].some((p) => !inside(body, p.x, p.y))) {
-            failures.push(`${shape.id}/${expr.id} w=${expr.eyes[0].w} ${label} outside`)
-          }
-        }
-
-        check('rest')
-
-        for (const nx of [-1, 0, 1]) {
-          for (const ny of [-1, 0, 1]) {
-            engine.setLook(lookTarget({ nx, ny, turnProgress: 1, pointer: true }), 0)
-            check(`pointer (${nx}, ${ny})`)
-          }
+        const engine = new BotEngine(BODY_RADIUS, 'idle', shape.radii, expr)
+        for (const { look, label } of directions) {
+          engine.setLook(look, 0)
+          const context = `${shape.id}/${expr.id} w=${expr.eyes[0].w} ${label}`
+          const { left, right } = expectEyesInside(engine.sample(8.2), context)
+          const leftMax = Math.max(...left.map((point) => point.x))
+          const rightMin = Math.min(...right.map((point) => point.x))
+          expect(leftMax, `${context} overlapping`).toBeLessThan(rightMin)
         }
       }
     }
-
-    expect(failures).toEqual([])
   })
 
   it('keeps wide eyes inside each shape across gaze directions and blinks', () => {
     for (const shape of SHAPES) {
-      const engine = new BotEngine(R, 'wide', shape.radii)
+      const engine = new BotEngine(BODY_RADIUS, 'wide', shape.radii)
 
-      for (const nx of [-1, 0, 1]) {
-        for (const ny of [-1, 0, 1]) {
-          const look = lookTarget({ nx, ny, turnProgress: 1, pointer: true })
-          engine.setLook(look, 0, 0)
+      for (const { look, label } of POINTERS) {
+        engine.setLook(look, 0, 0)
 
-          for (const t of [1, 1.481, 1.58]) {
-            const frame = engine.sample(t)
-            const body = bodyContour(frame.bodyPath)
-            const fits = frame.eyes.flatMap(eyeContour).every((p) => inside(body, p.x, p.y))
-
-            expect(frame.eyes).toHaveLength(2)
-            expect(fits, `${shape.id} (${nx}, ${ny}) at ${t}s`).toBe(true)
-          }
+        for (const t of [1, 1.481, 1.58]) {
+          expectEyesInside(engine.sample(t), `${shape.id} ${label} at ${t}s`)
         }
       }
     }
   })
 
   it('leaves room for gaze drift on a tapered body', () => {
-    const engine = new BotEngine(R, 'wide', SHAPE_BY_ID.get('droplet')!.radii)
+    const engine = new BotEngine(BODY_RADIUS, 'wide', SHAPE_BY_ID.get('droplet')!.radii)
     engine.setLook(lookTarget({ nx: 1, ny: 1, turnProgress: 1, pointer: false }), 0, 0)
 
-    const frame = engine.sample(53.376)
-    const body = bodyContour(frame.bodyPath)
-    expect(frame.eyes.flatMap(eyeContour).every((p) => inside(body, p.x, p.y))).toBe(true)
+    expectEyesInside(engine.sample(53.376), 'droplet at 53.376s')
   })
 
   it('fits custom and blended expressions according to geometry even when their IDs match', () => {
-    const baseline = new BotEngine(R, 'idle', CAPSULE, NEUTRAL).sample(1)
-    const scared = new BotEngine(R, 'idle', CAPSULE, SCARED).sample(1)
+    const baseline = new BotEngine(BODY_RADIUS, 'idle', CAPSULE, NEUTRAL).sample(1)
+    const scared = new BotEngine(BODY_RADIUS, 'idle', CAPSULE, SCARED).sample(1)
     expect(scared.eyes).not.toEqual(baseline.eyes)
 
     for (const expr of [{ ...NEUTRAL, id: SCARED.id }, blendExpression(NEUTRAL, SCARED, 0)]) {
-      expect(new BotEngine(R, 'idle', CAPSULE, expr).sample(1).eyes).toEqual(baseline.eyes)
+      expect(new BotEngine(BODY_RADIUS, 'idle', CAPSULE, expr).sample(1).eyes).toEqual(baseline.eyes)
     }
   })
 

@@ -13,7 +13,6 @@ import { BloubBot as ReactFlat, POSES, STATES } from '@meowsora/bloub-react'
 import { PLUSH_STATES, PlushBot as ReactPlush } from '@meowsora/bloub-react/plush'
 import { BloubBot as VueFlat } from '@meowsora/bloub-vue'
 import { PlushBot as VuePlush } from '@meowsora/bloub-vue/plush'
-
 import { BloubBot as SolidFlat } from '@meowsora/bloub-solid'
 import { PlushBot as SolidPlush } from '@meowsora/bloub-solid/plush'
 import { BloubBot as SvelteFlat } from '@meowsora/bloub-svelte'
@@ -25,9 +24,15 @@ const { document } = new Window()
 function geometry(markup: string) {
   const host = document.createElement('div')
   host.innerHTML = markup
-  const ids = Array.from(host.querySelectorAll('[id]'), (node) => node.id)
+  expect(host.querySelectorAll(':scope > svg')).toHaveLength(1)
+  const nodes = Array.from(host.querySelectorAll('svg, svg *'))
+  expect(nodes.length).toBeGreaterThan(1)
 
-  return Array.from(host.querySelectorAll('svg, svg *'), (node) => {
+  const ids = nodes.filter((node) => node.id).map((node) => node.id)
+  const indices = new Map(ids.map((id, index) => [id, String(index)]))
+  expect(indices.size, 'Duplicate SVG ids').toBe(ids.length)
+
+  return nodes.map((node) => {
     const attributes: Record<string, string> = {}
 
     for (const attribute of node.attributes) {
@@ -38,19 +43,20 @@ function geometry(markup: string) {
       }
 
       if (name === 'id') {
-        attributes[name] = String(ids.indexOf(value))
+        attributes[name] = indices.get(value)!
       } else if (name === 'style') {
         attributes[name] = value.replaceAll(/\s|;$/g, '')
       } else if (value.startsWith('url(#')) {
-        const index = ids.indexOf(value.slice(5, -1))
-        expect(index).toBeGreaterThanOrEqual(0)
-        attributes[name] = String(index)
+        const index = indices.get(value.slice(5, -1))
+        expect(index, `Unresolved SVG reference: ${value}`).toBeDefined()
+        attributes[name] = index!
       } else {
         attributes[name] = value
       }
     }
 
-    return [node.tagName, attributes]
+    // Child counts preserve nesting in document order.
+    return [node.tagName, node.children.length, attributes]
   })
 }
 

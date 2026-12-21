@@ -3,15 +3,17 @@ import { render } from '@solidjs/web'
 import { PlushBot } from '@meowsora/bloub-solid/plush'
 import type { PlushCharacterId } from '@meowsora/bloub-solid/plush'
 
-function Example() {
+function PlushAvatar() {
   const [character, setCharacter] = createSignal<PlushCharacterId>('nexo')
 
   return (
     <>
-      <button onClick={() => setCharacter('vita')}>Switch</button>
       <PlushBot character={character()} size={96} transition="warp" />
+      <button onClick={() => setCharacter(character() === 'nexo' ? 'vita' : 'nexo')}>
+        Switch character
+      </button>
     </>
   )
 }
 
-render(() => <Example />, document.getElementById('app')!)
+render(() => <PlushAvatar />, document.getElementById('app')!)

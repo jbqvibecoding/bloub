@@ -21,7 +21,9 @@ Open the URL printed by Vite. The React playground renders both styles side by s
 - `packages/plush/` contains the textures, presets and transitions. Run `pnpm assets` after changing the WebP files or `tools/assets.ts`.
 - `packages/vanilla/`, `packages/react/`, `packages/vue/`, `packages/solid/` and `packages/svelte/` implement the public APIs for each environment.
 - `playground/` contains the interactive React demo.
-- Component and engine tests live alongside the source. Run `pnpm build` to build the workspace in dependency order. The examples in `tests/consumers/` exercise the packed adapters in isolated projects.
+- Component and engine tests live alongside the source. Cross-package tests live in `tests/integration/` and shared test utilities in `tests/helpers/`. Run `pnpm build` to build the workspace in dependency order.
+
+Use `pnpm test:package vue` to build the Vue adapter and its dependencies, install the tarballs in an isolated project, and check types, server rendering and both browser bundles. The examples in `tests/consumers/` support five targets — `vanilla`, `react`, `vue`, `solid` and `svelte`. Set `BLOUB_BROWSER=1` to run the interactions in Chrome. Run `pnpm test:package` without arguments to verify all five consumers and generate the release manifest.
 
 For public API changes, update the types, [README](./README.md), and [avatar reference](./docs/avatars.md) together. Add a focused regression test for a bug fix.
 
@@ -39,6 +41,6 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and w
 
 ## Prepare a release
 
-Set the same version in the root and all workspace manifests. Move the release notes under a heading that matches that version, such as `## 1.2.0` or `## 1.2.0-rc.1`. Use `###` for subsections. Keep `## Unreleased` at the top for future changes.
+Set the same version in the root manifest and every publishable package manifest under `packages/`. Move the release notes under a heading that matches that version, such as `## 1.2.0` or `## 1.2.0-rc.1`. Use `###` for subsections. Keep `## Unreleased` at the top for future changes.
 
 Run `node tools/release-notes.ts` to preview the entry. When you push the matching tag (for example, `v1.2.0`), CI runs the full verification suite, packs each workspace with pnpm to resolve its local dependencies, then publishes the verified tarballs in dependency order. If publishing stops partway through, rerun the workflow for the same tag. It skips versions with matching integrity and stops on a conflict. The GitHub Release uses the same notes and links to the full diff.

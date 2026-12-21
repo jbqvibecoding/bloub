@@ -6,6 +6,6 @@
   let state = $state<StateId>('idle')
 </script>
 
-<button onclick={() => state = 'thinking'}>Think</button>
-<button onclick={() => avatar.seek(1)}>Seek</button>
-<BloubBot bind:this={avatar} {state} shape="ghost" size={96} follow />
+<BloubBot bind:this={avatar} shape="ghost" size={96} follow onStateChange={(next) => state = next} />
+<button onclick={() => avatar.seek(state === 'idle' ? 1 : 0)}>Toggle thinking</button>
+<output>{state}</output>

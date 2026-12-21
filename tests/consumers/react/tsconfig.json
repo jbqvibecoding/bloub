@@ -4,6 +4,6 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
-    "types": ["react"]
+    "types": ["node", "react"]
   }
 }

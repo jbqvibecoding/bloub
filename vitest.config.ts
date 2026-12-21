@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vitest/config'
 
+const serverTests = ['tests/integration/rendering.test.ts']
+
 const config = defineConfig({
   plugins: [svelte({ configFile: false })],
   resolve: {
@@ -20,7 +22,7 @@ const config = defineConfig({
       {
         extends: true,
         test: {
-          include: ['tests/rendering.test.ts'],
+          include: serverTests,
         },
       },
       {
@@ -29,7 +31,7 @@ const config = defineConfig({
           conditions: ['browser', 'development', 'module'],
         },
         test: {
-          exclude: ['**/node_modules/**', 'tests/rendering.test.ts'],
+          exclude: ['**/node_modules/**', ...serverTests],
         },
       },
     ],
