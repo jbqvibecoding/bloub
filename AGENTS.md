@@ -71,18 +71,59 @@ Ship the MIT `LICENSE` and preserve upstream credits and copyright notices.
 is the last fully MIT-licensed upstream release. Implement later plush improvements independently.
 Do not import noncommercial code or artwork.
 
-## Git Commit
-
-Use Conventional Commits in English. Both commits and branches use one of
-`feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `style`, `build`, `chore` or `ci`.
-
-- Write `<type>[optional scope][!]: <description>`. Name the affected behavior and change.
-- Put the scope in parentheses and mark a breaking change with `!` immediately before the colon,
-  as in `refactor(api)!: remove internal helpers from public exports`.
-- Separate the optional body from the subject with a blank line. Use `- ` bullets for multiple items.
-- Omit attribution trailers, including AI credits, generated-by notices and `Co-Authored-By`.
-
 ## Git Branch
 
-Use `<type>/<short-description>` with a type from [Git Commit](#git-commit).
-Write a concise, specific description in lowercase English kebab-case, such as `fix/retain-playback-offset`.
+Use the following branch naming format:
+
+```text
+<type>/<short-description>
+```
+
+Allowed types:
+
+- `feat`: Introduces a new feature to the codebase.
+- `fix`: Patches a bug in the codebase.
+- `refactor`: Refactors code without fixing a bug or adding a feature.
+- `perf`: Improves code performance.
+- `docs`: Changes documentation.
+- `test`: Adds, removes, or modifies tests.
+- `style`: Changes code style without affecting its meaning, such as formatting or whitespace.
+- `build`: Changes the build system, dependencies, or external dependencies.
+- `chore`: Performs maintenance tasks that do not modify application behavior.
+- `ci`: Changes continuous integration configuration, scripts, or workflows.
+
+Requirements:
+
+- Write branch names in English.
+- Format the short description in lowercase kebab-case.
+- Keep the short description concise and specific.
+
+## Git Commit
+
+Use Conventional Commits:
+
+```text
+<type>[optional scope][!]: <description>
+
+[optional body]
+```
+
+Allowed types:
+
+- `feat`: Introduces a new feature to the codebase.
+- `fix`: Patches a bug in the codebase.
+- `refactor`: Refactors code without fixing a bug or adding a feature.
+- `perf`: Improves code performance.
+- `docs`: Changes documentation.
+- `test`: Adds, removes, or modifies tests.
+- `style`: Changes code style without affecting its meaning, such as formatting or whitespace.
+- `build`: Changes the build system, dependencies, or external dependencies.
+- `chore`: Performs maintenance tasks that do not modify application behavior.
+- `ci`: Changes continuous integration configuration, scripts, or workflows.
+
+Requirements:
+
+- Write commit messages in English.
+- The optional `!` indicates a breaking change and must appear immediately before `:`.
+- The commit body is optional and may provide additional context about the changes. Use `- ` bullets for multiple items.
+- Do not add `Co-Authored-By`, AI attribution, generated-by notices, or other attribution trailers.
