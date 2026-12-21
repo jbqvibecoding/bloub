@@ -1,4 +1,4 @@
-import { computed, defineComponent, useId } from 'vue'
+import { computed, defineComponent } from 'vue'
 import type { PropType, VNodeChild } from 'vue'
 import { definedOptions, renderAvatar } from '@meowsora/bloub-core/runtime'
 import type { BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
@@ -7,7 +7,7 @@ import { createPlushPlayer } from '@meowsora/bloub-plush'
 import type { PlushProps, PlushCharacterId, PlushState, PlushTransition } from '@meowsora/bloub-plush'
 import { renderEye, renderLayer } from '@meowsora/bloub-plush/runtime'
 import { plushBody } from '../plush/body.js'
-import { commonProps, svgNode, usePlayer } from './runtime.js'
+import { commonProps, svgNode, useAvatarId, usePlayer } from './runtime.js'
 import type { InputComponent } from './runtime.js'
 
 /** Appearance, texture loading and playback controls for a plush Vue avatar. */
@@ -24,7 +24,7 @@ const Plush = defineComponent({
     assetBase: String,
   },
   setup(props) {
-    const uid = useId()
+    const uid = useAvatarId()
     const options = computed(() => definedOptions<PlushProps>(props))
     const player = createPlushPlayer(options.value, ASSET_URLS)
     const { svg, frame } = usePlayer(options, player)
@@ -41,7 +41,7 @@ const Plush = defineComponent({
           svgNode,
           context,
           view,
-          (body) => plushBody(body, uid),
+          (body) => plushBody(body, uid.value),
           (eye) => renderEye(svgNode, eye),
         )
       }
@@ -51,7 +51,7 @@ const Plush = defineComponent({
         view.avatar,
         player,
         sample,
-        uid,
+        uid.value,
         { ref: svg },
         view.fallback ? undefined : layer,
       )

@@ -15,7 +15,7 @@ interface Player<Props, Frame> {
   observe(element: SVGSVGElement): () => void
 }
 
-/** Imperative controls available through the `BloubBot` ref. */
+/** Imperative controls available through the `BloubBot` ref. Calls after unmount have no effect. */
 interface BloubBotRef {
   /** The mounted root SVG element. */
   readonly svg: SVGSVGElement

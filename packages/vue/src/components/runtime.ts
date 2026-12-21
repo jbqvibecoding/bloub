@@ -1,7 +1,16 @@
-import { h, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import {
+  getCurrentInstance,
+  h,
+  onBeforeMount,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useId,
+  watch,
+} from 'vue'
 import type { ComputedRef, PropType, PublicProps, ShallowRef, VNode, VNodeChild } from 'vue'
 import type { BotExpression, ExpressionId, ShapeId } from '@meowsora/bloub-core'
-import { attributeName } from '@meowsora/bloub-core/dom'
+import { attributeName, uniqueId } from '@meowsora/bloub-core/dom'
 import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
 import type { InputProps, Player } from '@meowsora/bloub-core/runtime'
 
@@ -25,6 +34,29 @@ const commonProps = {
   },
   paused: Boolean,
   initialPhase: Number,
+}
+
+const mountedIds = new Set<string>()
+
+function useAvatarId(): ShallowRef<string> {
+  const base = useId()
+  const uid = shallowRef(base)
+  // Vue IDs are local to an app. Keep server IDs through hydration, then resolve any collisions.
+  const register = getCurrentInstance()!.vnode.el ? onMounted : onBeforeMount
+
+  register(() => {
+    while (mountedIds.has(uid.value)) {
+      uid.value = uniqueId(`${base}-bloub`)
+    }
+
+    mountedIds.add(uid.value)
+  })
+
+  onBeforeUnmount(() => {
+    mountedIds.delete(uid.value)
+  })
+
+  return uid
 }
 
 function svgNode(tag: string, attributes: Record<string, unknown>, ...children: VNodeChild[]): VNode {
@@ -90,5 +122,5 @@ function usePlayer<Props extends PlaybackOptions, Frame>(
   return { svg, frame }
 }
 
-export { commonProps, svgNode, usePlayer }
+export { commonProps, svgNode, useAvatarId, usePlayer }
 export type { InputComponent }

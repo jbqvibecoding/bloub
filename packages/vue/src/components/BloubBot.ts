@@ -1,9 +1,9 @@
-import { computed, defineComponent, getCurrentInstance, useId } from 'vue'
+import { computed, defineComponent, getCurrentInstance } from 'vue'
 import type { PropType, SlotsType, VNodeChild } from 'vue'
 import type { Block, GazeScript, StateId } from '@meowsora/bloub-core'
 import { createPlayer, definedOptions, renderAvatar, snapshotCycle } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps, BloubBotRef, BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
-import { commonProps, svgNode, usePlayer } from './runtime.js'
+import { commonProps, svgNode, useAvatarId, usePlayer } from './runtime.js'
 import type { InputComponent } from './runtime.js'
 
 /** Playback and appearance of the flat Vue avatar. Use the layer slot for custom SVG. */
@@ -31,7 +31,7 @@ const Flat = defineComponent({
   }>,
   expose: ['svg', 'seek', 'renderAt'],
   setup(props, { slots, emit }) {
-    const uid = useId()
+    const uid = useAvatarId()
     const instance = getCurrentInstance()!
     let onceFired = false
 
@@ -73,7 +73,7 @@ const Flat = defineComponent({
           options.value,
           player,
           frame.value,
-          uid,
+          uid.value,
           { ref: svg },
           slots.layer,
         )

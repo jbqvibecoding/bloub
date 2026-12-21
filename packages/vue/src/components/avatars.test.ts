@@ -276,3 +276,63 @@ it('keeps elapsed time through equal cycles and applies edited durations', async
   clock.tick()
   expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(1)
 })
+
+it.each(['mount', 'hydrate'])('isolates SVG references in independent Vue apps during %s', async (mode) => {
+  const errors = vi.spyOn(console, 'error')
+  const warnings = vi.spyOn(console, 'warn')
+  const hosts = [document.createElement('div'), document.createElement('div')]
+  const apps: App[] = []
+  const hydrate = mode === 'hydrate'
+  const shape = ['ghost', 'circle'] as const
+  stubImages()
+
+  try {
+    for (const [i, host] of hosts.entries()) {
+      const root = () =>
+        h('div', [
+          h(BloubBot, { shape: shape[i], frozenAt: 0 }),
+          h(BloubBot, { state: 'orbit', frozenAt: 1 }),
+          h(PlushBot, { character: 'nexo', assetBase: '/public/', frozenAt: 1.44 }),
+        ])
+      document.body.appendChild(host)
+      if (hydrate) {
+        host.innerHTML = await renderToString(createSSRApp(root))
+      }
+      const svg = host.querySelector('svg')
+      const instance = hydrate ? createSSRApp(root) : createApp(root)
+      instance.mount(host)
+      apps.push(instance)
+      if (hydrate) {
+        expect(host.querySelector('svg')).toBe(svg)
+        await nextTick()
+      }
+    }
+
+    const ids = hosts.flatMap((host) => [...host.querySelectorAll('[id]')].map((node) => node.id))
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const host of hosts) {
+      expect(host.querySelector('linearGradient')).toBeTruthy()
+      expect(host.querySelector('mask[id*="eyelid"]')).toBeTruthy()
+      for (const node of host.querySelectorAll('[mask], [stroke^="url("]')) {
+        const reference = node.getAttribute('mask') ?? node.getAttribute('stroke')!
+        const definition = document.getElementById(reference.slice(5, -1))
+        expect(host.contains(definition)).toBe(true)
+      }
+    }
+
+    const remaining = hosts[1]!.innerHTML
+    apps.shift()!.unmount()
+    await nextTick()
+    expect(hosts[1]!.innerHTML).toBe(remaining)
+    expect(errors).not.toHaveBeenCalled()
+    expect(warnings).not.toHaveBeenCalled()
+  } finally {
+    for (const instance of apps) {
+      instance.unmount()
+    }
+
+    for (const host of hosts) {
+      host.remove()
+    }
+  }
+})

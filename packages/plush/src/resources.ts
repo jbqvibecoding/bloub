@@ -85,10 +85,10 @@ function createResources(refresh: () => void) {
     )
   }
 
-  function loadBodies(before: string, after: string, warp: boolean) {
-    const urls = warp ? [before, after] : [after]
+  function loadBodies(after: string, warpFrom: string | null) {
+    const urls = warpFrom ? [warpFrom, after] : [after]
     return bodies.get(JSON.stringify(urls), () =>
-      Promise.all(urls.map((url) => loadImage(url, warp ? 'anonymous' : null))),
+      Promise.all(urls.map((url) => loadImage(url, warpFrom ? 'anonymous' : null))),
     )
   }
 

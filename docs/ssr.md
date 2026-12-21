@@ -17,7 +17,7 @@ const svg = BloubBot.renderToString({ shape: 'ghost', state: 'wink', frozenAt: 0
 Use the same initial props on the server and client.
 
 - **React** can render both avatars in a Server Component. Use a Client Component for refs, `gaze`, `layer` and playback callbacks.
-- **Vue** uses `createSSRApp` for hydration.
+- **Vue** uses `createSSRApp` for hydration. When rendering several independent Vue apps into one HTML document, set a distinct `app.config.idPrefix` for each app on both the server and client. This keeps SVG references unique even before hydration.
 - **SolidJS** uses `renderToString` and `hydrate` from `@solidjs/web`. For manual SSR, include the hydration script shown below.
 - **Svelte** supports `render` from `svelte/server`. SvelteKit compiles the components for your app.
 

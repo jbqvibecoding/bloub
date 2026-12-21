@@ -689,3 +689,58 @@ describe('plush freeze recovery', () => {
     expect(bot.host.innerHTML).toBe(sleep)
   })
 })
+
+describe('plush texture changes', () => {
+  it('avoids requesting eyes from the old character under the new asset base on a cut', async () => {
+    const bot = mountPlush()
+    await bot.render({
+      assetBase: '/one/',
+      character: 'nexo',
+    })
+    bot.clock.tick(60)
+    await bot.render({
+      assetBase: '/two/',
+      character: 'vita',
+      state: 'failed',
+      transition: 'cut',
+    })
+
+    expect(bot.body()?.getAttribute('href')).toBe('/two/vita-body.webp')
+    expect(bot.host.querySelector('image[href^="/two/vita-eye"]')).toBeTruthy()
+    expect(bot.host.querySelector('image[href^="/two/nexo-eye"]')).toBeNull()
+  })
+
+  it.each([
+    { pendingFile: 'vita-body.webp', eyeScale: 0 },
+    { pendingFile: 'vita-eye0-x.webp', eyeScale: 1 },
+  ])(
+    'keeps the fallback after a tint failure while $pendingFile loads',
+    async ({ pendingFile, eyeScale }) => {
+      const pending = pendingImage()
+      const bot = mountPlush(async (url) => {
+        if (url.endsWith(pendingFile)) {
+          await pending.promise
+        }
+      })
+      bot.load.mockRejectedValueOnce(new Error('missing tint'))
+      await bot.render({
+        shape: 'ghost',
+        frozenAt: 0,
+        eyeScale,
+      })
+      expect(bot.host.querySelector('mask path')).toBeTruthy()
+
+      await bot.render({
+        character: 'vita',
+        frozenAt: 0,
+        eyeScale,
+      })
+      expect(bot.host.querySelector('mask path')).toBeTruthy()
+
+      pending.resolve()
+      await setImmediate()
+      expect(bot.body()?.getAttribute('href')).toBe('/avatars/vita-body.webp')
+      expect(bot.host.querySelector('mask path')).toBeNull()
+    },
+  )
+})

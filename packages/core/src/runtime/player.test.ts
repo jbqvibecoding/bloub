@@ -62,24 +62,28 @@ describe('playback and scheduling', () => {
     expect(onBlockChange).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps reporting the active block when a callback appends a future block', () => {
-    const events: (string | number)[] = []
-    const cycle = [makeBlock('idle'), makeBlock('thinking')]
-    const props = {
-      cycle,
-      onBlockChange(index: number) {
-        events.push(index)
-        playback.update({ ...props, cycle: [...cycle, makeBlock('wink')] })
-      },
-      onElapsedChange: (elapsed: number) => events.push(elapsed),
-      onStateChange: (state: StateId) => events.push(state),
-    }
-    const playback = player(props)
-    events.length = 0
+  it.each([{}, { frozenAt: 0 }])(
+    'keeps seek notifications when a callback appends a block with %o',
+    (settings) => {
+      const events: (string | number)[] = []
+      const cycle = [makeBlock('idle'), makeBlock('thinking')]
+      const props = {
+        ...settings,
+        cycle,
+        onBlockChange(index: number) {
+          events.push(index)
+          playback.update({ ...props, cycle: [...cycle, makeBlock('wink')] })
+        },
+        onElapsedChange: (elapsed: number) => events.push(elapsed),
+        onStateChange: (state: StateId) => events.push(state),
+      }
+      const playback = player(props)
+      events.length = 0
 
-    playback.seek(1, 0.25)
-    expect(events).toEqual([1, 0.25, 'thinking'])
-  })
+      playback.seek(1, 0.25)
+      expect(events).toEqual([1, 0.25, 'thinking'])
+    },
+  )
 
   it.each([60, 30, 24, 15])('draws %i fps with rounded 60 Hz timestamps', (fps) => {
     const onElapsedChange = vi.fn()
@@ -528,4 +532,56 @@ describe('playback and fixed frames', () => {
     expect(p.frame().dots).toEqual(reference.sample(0.2).dots)
     expect(moved).toHaveBeenCalledExactlyOnceWith(1)
   })
+})
+
+describe('cycle edits during playback', () => {
+  it('keeps the selected state when only a future block changes', () => {
+    const onStateChange = vi.fn()
+    const cycle = [makeBlock('idle'), makeBlock('thinking')]
+    const props = {
+      state: 'thinking',
+      playing: false,
+      onStateChange,
+    } as const
+    const p = player({ ...props, cycle })
+    p.advance(60)
+    expect(p.frame().eyes).toHaveLength(0)
+    onStateChange.mockClear()
+
+    p.update({ ...props, cycle: [...cycle, makeBlock('notify')] })
+    p.advance(60)
+    expect(onStateChange).not.toHaveBeenCalled()
+    expect(p.frame().eyes).toHaveLength(0)
+  })
+
+  it.each([
+    { offset: 0.25, duration: 1.6, expected: 0.25 },
+    { offset: 0.25, duration: 0.2, expected: 0.05 },
+    { offset: 0.6, duration: 0.2, expected: 0 },
+  ])(
+    'wraps a seek to $offset seconds when the new state lasts $duration seconds',
+    ({ offset, duration, expected }) => {
+      const onElapsedChange = vi.fn()
+      const onStateChange = vi.fn()
+      const props = {
+        playing: true,
+        initialPhase: 1.2,
+        onElapsedChange,
+        onStateChange,
+      }
+      const cycle = [makeBlock('idle'), makeBlock('thinking')]
+      const p = player({ ...props, cycle })
+      p.seek(1, offset)
+      expect(onElapsedChange).toHaveBeenLastCalledWith(offset)
+
+      p.update({
+        ...props,
+        cycle: [cycle[0]!, { state: 'wink', duration }],
+      })
+      expect(onStateChange).toHaveBeenLastCalledWith('wink')
+      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(expected)
+      p.advance(2)
+      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(expected + 0.02)
+    },
+  )
 })

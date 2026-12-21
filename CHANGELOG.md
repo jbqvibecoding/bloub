@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-## 3.0.0
-
 ### React migration
 
 The main package now targets vanilla JavaScript. Install `@meowsora/bloub-react` and update both React imports. Prop names, refs and playback methods are unchanged.

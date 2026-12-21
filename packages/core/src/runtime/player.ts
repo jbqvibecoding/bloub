@@ -133,7 +133,8 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     }
   }
 
-  let svg: SVGSVGElement | null = null
+  // Allow controls before the first mount. A null root marks a disconnected player until remount.
+  let svg: SVGSVGElement | null | undefined
   let unsubscribe: (() => void) | undefined
   let last: number | undefined
   let clock = phase
@@ -206,6 +207,10 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   }
 
   function seek(i: number, offset = 0) {
+    if (svg === null) {
+      return
+    }
+
     const moved = index !== i
     const state = apply(i, offset)
 
@@ -217,7 +222,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   function renderAt(seconds: number) {
     const blocks = props.cycle
 
-    if (!blocks.length || !Number.isFinite(seconds)) {
+    if (svg === null || !blocks.length || !Number.isFinite(seconds)) {
       return
     }
 
@@ -462,9 +467,15 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       (offset !== elapsed || (!previous.playing && current.state !== engine.state))
     ) {
       applied = apply(index, offset)
-    } else if (changedCycle && !props.standalone && current && current.state !== engine.state) {
-      const duration = current.duration
-      applied = apply(index, duration > 0 ? phase % duration : 0)
+    } else if (
+      changedCycle &&
+      !props.standalone &&
+      current &&
+      current.state !== previous.cycle[index]?.state &&
+      current.state !== engine.state
+    ) {
+      // Wrap within the edited block using the same decimal boundaries as live playback.
+      applied = apply(index, blockAt([current], elapsed).elapsed)
     } else if (changedState && engine.state !== selected) {
       if (props.frozenAt === undefined) {
         engine.setState(selected, clock)
@@ -504,12 +515,12 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       hold(0)
     }
 
-    let active = revision
+    const active = revision
     if (
       props.frozenAt !== undefined &&
       (resetPreview || props.gaze !== previous.gaze || changedFace || changedShape || moved)
     ) {
-      active = ++revision
+      // A frozen redraw invalidates a preview without superseding a seek in progress.
       lastReportedBlock = -1
       draw(props.frozenAt, snapshot(props.state ?? engine.state, props.frozenAt))
     } else if (cut && props.frozenAt === undefined) {

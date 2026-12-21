@@ -96,6 +96,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let mounted = false
   let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
+  let padBodyKey = change.after.key
   let fallback: BodySpec | undefined
   let syncing = false
   let view = appearance()
@@ -207,14 +208,15 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       return
     }
 
-    if (!previous.url) {
+    if (!previous.url && !fallback) {
       change = settled(body, 'cut')
       return
     }
 
-    const mode = frozen || failed ? 'cut' : transition
+    // Keep the flat silhouette until both the replacement body and its visible eyes are ready.
+    const mode = frozen || failed || !previous.url ? 'cut' : transition
     const warp = mode === 'warp'
-    const images = resources.loadBodies(previous.url, body.url, warp)
+    const images = resources.loadBodies(body.url, warp ? previous.url : null)
 
     if (!images || !eyesReady) {
       return
@@ -253,6 +255,14 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
   function refresh() {
     const decorations = mounted ? prepare() : undefined
+
+    // Eye-pad fades belong to a single character and texture directory.
+    const key = current().key
+    if (key !== padBodyKey) {
+      padBodyKey = key
+      padFade = NO_PAD_FADE
+    }
+
     view = appearance(decorations)
 
     // A cut can synchronously emit a frame. Publish once after the player has settled.

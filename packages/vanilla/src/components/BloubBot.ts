@@ -32,16 +32,8 @@ class BloubBot implements BloubBotRef {
     this.svg = avatar.svg
     this.update = mergeUpdates(props, avatar)
     this.destroy = avatar.destroy
-    this.seek = (index, offset) => {
-      if (avatar.active()) {
-        player.seek(index, offset)
-      }
-    }
-    this.renderAt = (seconds) => {
-      if (avatar.active()) {
-        player.renderAt(seconds)
-      }
-    }
+    this.seek = player.seek
+    this.renderAt = player.renderAt
   }
 
   /** Return inline SVG without mounting a player or accessing the DOM. */

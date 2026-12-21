@@ -18,6 +18,8 @@ import { PlushBot } from '@meowsora/bloub-vue/plush'
 </template>
 ```
 
+Mounted avatars keep their SVG masks and gradients separate across Vue apps. For multiple server-rendered apps on one page, give each app a distinct `app.config.idPrefix` and use the same prefix when hydrating it.
+
 ## Playback and slots
 
 In templates, use `:frozen-at="1"`, `:eye-scale="0"` and other numeric bindings with `:` so Vue passes numbers. Listen to `@state-change`, `@block-change` or `@elapsed-change` for playback updates.
