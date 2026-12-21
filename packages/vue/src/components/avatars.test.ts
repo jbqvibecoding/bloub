@@ -88,6 +88,24 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
   expect(bot.value).toBeNull()
 })
 
+it('releases playback when the initial state handler unmounts the app', async () => {
+  const clock = manualClock()
+  const host = document.createElement('div')
+  const visible = shallowRef(false)
+  const detach = vi.spyOn(window, 'removeEventListener')
+
+  const root = createApp(() =>
+    visible.value ? h(BloubBot, { follow: true, onStateChange: () => root.unmount() }) : null,
+  )
+  root.mount(host)
+  visible.value = true
+  await nextTick()
+
+  expect(host.querySelector('svg')).toBeNull()
+  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
+  expect(clock.running).toBe(false)
+})
+
 it('renders the named layer slot between the orbit paths', async () => {
   const host = document.createElement('div')
   const frozenAt = shallowRef(0.25)

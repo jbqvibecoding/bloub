@@ -1,4 +1,4 @@
-import { createRawSnippet, onMount } from 'svelte'
+import { createRawSnippet, onDestroy, onMount } from 'svelte'
 import { renderRoot } from '#svg-root'
 
 interface Avatar<Props> {
@@ -9,6 +9,7 @@ interface Avatar<Props> {
 function renderSvg<Props>(avatar: Avatar<Props>, initial: Props) {
   let svg: SVGSVGElement
   let mounted: ReturnType<typeof avatar.mount> | undefined
+  let destroyed = false
 
   const root = createRawSnippet(() => ({
     render: () => renderRoot(avatar),
@@ -17,9 +18,17 @@ function renderSvg<Props>(avatar: Avatar<Props>, initial: Props) {
     },
   }))
 
+  // Register cleanup before the initial playback callback can unmount the component.
+  onDestroy(() => {
+    destroyed = true
+    mounted?.destroy()
+  })
+
   onMount(() => {
     mounted = avatar.mount({ svg })
-    return mounted.destroy
+    if (destroyed) {
+      mounted.destroy()
+    }
   })
 
   function update(next: Props) {

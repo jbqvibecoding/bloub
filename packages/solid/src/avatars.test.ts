@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { createComponent, createSignal, createStore, flush } from 'solid-js'
+import { createComponent, createSignal, createStore, flush, Show } from 'solid-js'
 import { isServer, render } from '@solidjs/web'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import { manualClock } from '../../../tests/helpers/clock.js'
 import { BloubBot, BotEngine, makeBlock } from './index.js'
 import type { BloubBotRef, BotLayerContext, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
@@ -54,6 +55,39 @@ it('updates a mounted Solid SVG in place and releases the pointer listener', () 
   flush()
   expect(target.querySelector('svg')).toBeNull()
   expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
+})
+
+it('releases playback when the initial state handler disposes the root', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const [visible, setVisible] = createSignal(false)
+  const detach = vi.spyOn(window, 'removeEventListener')
+  const ref = vi.fn()
+  const props = {
+    follow: true,
+    ref,
+    onStateChange: () => dispose(),
+  }
+
+  const dispose = render(
+    () =>
+      createComponent(Show, {
+        get when() {
+          return visible()
+        },
+
+        children: () => createComponent(BloubBot, props),
+      }),
+    target,
+  )
+  flush()
+  setVisible(true)
+  flush()
+
+  expect(target.querySelector('svg')).toBeNull()
+  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
+  expect(clock.running).toBe(false)
+  expect(ref).not.toHaveBeenCalled()
 })
 
 it('reacts to plush props and renders a hosted texture inside the root SVG', () => {

@@ -2,6 +2,7 @@
 import { flushSync, mount, unmount } from 'svelte'
 import { fromStore, writable } from 'svelte/store'
 import { afterEach, expect, it, vi } from 'vitest'
+import { manualClock } from '../../../tests/helpers/clock.js'
 import { BloubBot, BotEngine } from './index.js'
 import type { BotLayerContext, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
@@ -44,6 +45,26 @@ it('updates a Svelte avatar and exposes playback controls through the instance',
   await unmount(avatar)
   expect(target.querySelector('svg')).toBeNull()
   expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
+})
+
+it('releases playback when the initial state handler unmounts the avatar', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const detach = vi.spyOn(window, 'removeEventListener')
+  const avatar = mount(BloubBot, {
+    target,
+    props: {
+      follow: true,
+      onStateChange() {
+        void unmount(avatar)
+      },
+    },
+  })
+  flushSync()
+
+  expect(target.querySelector('svg')).toBeNull()
+  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
+  expect(clock.running).toBe(false)
 })
 
 it('preserves the texture on a reactive size change and cleans up when removed', async () => {

@@ -32,17 +32,29 @@ function renderSvg<Props>(
     return Svg({ ...attributes, innerHTML: content })
   }
 
-  onCleanup(() => mounted?.destroy())
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+    mounted?.destroy()
+  })
 
   return Svg({
     ref(svg: SVGSVGElement) {
       mounted = avatar.mount({ svg })
 
+      // The initial playback callback can dispose the owner before mount returns.
+      if (disposed) {
+        mounted.destroy()
+        return
+      }
+
       if (current !== undefined) {
         mounted.update(current)
       }
 
-      attach(svg)
+      if (!disposed) {
+        attach(svg)
+      }
     },
   })
 }

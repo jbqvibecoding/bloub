@@ -43,6 +43,7 @@ function usePlayer<Props extends { frozenAt?: number }, Frame>(
   let stopObserving: (() => void) | undefined
   let unsubscribe: (() => void) | undefined
   let unmount: (() => void) | undefined
+  let disposed = false
 
   function syncObserver() {
     stopObserving?.()
@@ -54,18 +55,26 @@ function usePlayer<Props extends { frozenAt?: number }, Frame>(
       frame.value = player.frame()
     })
     unmount = player.mount(svg.value!)
+
+    // A playback event can synchronously unmount the app during mount.
+    if (disposed) {
+      unmount()
+      return
+    }
+
     syncObserver()
   })
 
   watch(getProps, (next, previous) => {
     player.update(next)
 
-    if ((next.frozenAt === undefined) !== (previous.frozenAt === undefined)) {
+    if (!disposed && (next.frozenAt === undefined) !== (previous.frozenAt === undefined)) {
       syncObserver()
     }
   })
 
   onBeforeUnmount(() => {
+    disposed = true
     unsubscribe?.()
     stopObserving?.()
     unmount?.()
