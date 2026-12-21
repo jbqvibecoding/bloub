@@ -45,9 +45,12 @@ function PlushBot(props: PlushBotProps) {
       : null
   }
 
+  // A parent layout effect can read the SVG before the updated player snapshot is rendered.
+  const { size, ariaLabel = 'Animated plush Bloub avatar' } = props
+
   return renderAvatar<ReactNode, ReactElement>(
     createElement,
-    view.avatar,
+    { ...view.avatar, size, ariaLabel },
     player,
     frame,
     uid,

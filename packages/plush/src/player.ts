@@ -1,4 +1,4 @@
-import { createPlayer } from '@meowsora/bloub-core/runtime'
+import { createPlayer, equalContent } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps } from '@meowsora/bloub-core/runtime'
 import { BotEngine, inkColor } from '@meowsora/bloub-core'
 import type { Look, BotExpression, ExpressionId, GazeScript } from '@meowsora/bloub-core'
@@ -404,6 +404,10 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   }
 
   function update(next: PlushProps) {
+    if (equalContent(props, next)) {
+      return
+    }
+
     const previous = state
     const freeze = props.frozenAt === undefined && next.frozenAt !== undefined
     props = { ...next }
