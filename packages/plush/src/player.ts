@@ -120,6 +120,15 @@ function resource<T>(refresh: () => void) {
     result = undefined
   }
 
+  // Keep successful images for reuse and fade-out. Retry failures only on re-entry.
+  function deactivate() {
+    if (result == null) {
+      clear()
+    }
+
+    return result
+  }
+
   function get(id: string, load: () => Promise<T>) {
     if (id !== key) {
       key = id
@@ -141,7 +150,7 @@ function resource<T>(refresh: () => void) {
     return result
   }
 
-  return { get, clear, last: () => result }
+  return { get, clear, deactivate }
 }
 
 function describe(props: PlushProps, assets: Readonly<Record<string, string>>) {
@@ -233,8 +242,8 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       padHref: body.href,
       padFade: frozen ? NO_PAD_FADE : padFade,
       eyeScale: props.eyeScale,
-      dot: thinking ? dot.get(ink + ball, () => tinted(ball, ink, 'ball')) : dot.last(),
-      notif: notifying ? notif.get(ball, () => tinted(ball, NOTIF_BLUE, 'ball')) : notif.last(),
+      dot: thinking ? dot.get(ink + ball, () => tinted(ball, ink, 'ball')) : dot.deactivate(),
+      notif: notifying ? notif.get(ball, () => tinted(ball, NOTIF_BLUE, 'ball')) : notif.deactivate(),
       dots: frozen ? track(state === 'thinking') : dots,
       zs: frozen ? track(state === 'asleep') : zs,
       // Ignore an error from the outgoing texture or an already replaced avatar.
@@ -279,6 +288,15 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const transition = props.transition ?? DEFAULT_TRANSITION
     const frozen = props.frozenAt !== undefined
     const showEyes = state !== 'asleep' && props.eyeScale !== 0
+
+    if (!showEyes) {
+      eyes.deactivate()
+    }
+
+    if (character) {
+      tint.deactivate()
+    }
+
     const files = Array.from(new Set(body.pads.flatMap(({ images }) => [images.x, images.y])), body.href)
     const waiting =
       showEyes &&
@@ -289,15 +307,14 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const retry = failed === previous && previous.crossOrigin && (frozen || transition !== 'warp')
     const replacing = body.key !== previous.key || url !== previous.url || retry
 
-    if (!replacing) {
-      // Release decoded images after a handoff. A later request can retry a failed load.
+    if (!replacing || !url) {
       bodies.clear()
 
-      if (!change.switched && waiting) {
+      if (!replacing && !change.switched && waiting) {
         // Eyes may be enabled while a flip is in flight. Keep the last complete avatar.
         change = settled(change.before, change.transition)
       }
-    } else if (url) {
+    } else {
       const mode = frozen || failed === previous || !previous.url ? 'cut' : transition
       const warp = mode === 'warp'
       const urls = warp && previous.url ? [previous.url, url] : [url]

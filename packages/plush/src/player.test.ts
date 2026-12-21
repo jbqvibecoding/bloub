@@ -415,6 +415,77 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
   })
 
+  it('retries a failed tint when the user returns to the same custom shape', async () => {
+    const bot = mountPlush()
+    const preset = { character: 'nexo', frozenAt: 0 } as const
+    const custom = { shape: 'ghost', color: 'red', frozenAt: 0 } as const
+    await bot.render(preset)
+    bot.load.mockRejectedValueOnce(new Error('image unavailable'))
+    await bot.render(custom)
+    await bot.render({ ...custom, size: 64 })
+    expect(bot.load).toHaveBeenCalledOnce()
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+
+    await bot.render(preset)
+    await bot.render(custom)
+    expect(bot.load).toHaveBeenCalledTimes(2)
+    expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
+  })
+
+  it('retries eye textures after they were hidden during a failed replacement', async () => {
+    let fail = true
+    const bot = mountPlush(async (url) => {
+      if (fail && url.endsWith('vita-eye0-x.webp')) {
+        throw new Error('missing eye')
+      }
+    })
+    const preset = { character: 'nexo', frozenAt: 0 } as const
+    const replacement = { character: 'vita', frozenAt: 0 } as const
+    await bot.render(preset)
+    await bot.render(replacement)
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+
+    await bot.render({ ...preset, eyeScale: 0 })
+    fail = false
+    await bot.render(replacement)
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+  })
+
+  it('retries a failed body after switching to a pending tint', async () => {
+    let fail = true
+    const bot = mountPlush(async (url) => {
+      if (fail && url.endsWith('vita-body.webp')) {
+        throw new Error('missing body')
+      }
+    })
+    const replacement = { character: 'vita', frozenAt: 0 } as const
+    await bot.render({ character: 'nexo', frozenAt: 0 })
+    await bot.render(replacement)
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+
+    const pending = pendingImage<string>()
+    bot.load.mockReturnValueOnce(pending.promise)
+    await bot.render({ shape: 'ghost', frozenAt: 0 })
+    fail = false
+    await bot.render(replacement)
+    pending.resolve('/outdated.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+  })
+
+  it.each(['thinking', 'notify'] as const)('retries a failed %s decoration on re-entry', async (state) => {
+    const bot = mountPlush()
+    const preset = { character: 'vita', frozenAt: 1 } as const
+    bot.load.mockRejectedValueOnce(new Error('missing decoration'))
+    await bot.render({ ...preset, state })
+    expect(bot.host.querySelector('image[href*="ball.webp"]')).toBeNull()
+
+    await bot.render(preset)
+    await bot.render({ ...preset, state })
+    expect(bot.load).toHaveBeenCalledTimes(2)
+    expect(bot.host.querySelector('image[href*="ball.webp"]')).toBeTruthy()
+  })
+
   it('falls back to the flat silhouette on initial tint failure', async () => {
     const bot = mountPlush()
     bot.load.mockRejectedValueOnce(new Error('no canvas'))
