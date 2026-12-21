@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defaultCycle, makeBlock, spinLook, BotEngine } from '../index.js'
+import type { StateId } from '../index.js'
 import { EXPRESSION_BY_ID, SHAPE_BY_ID } from '../internal.js'
 import { createPlayer } from './player.js'
 import type { AvatarProps } from './types.js'
@@ -59,6 +60,25 @@ describe('playback and scheduling', () => {
     p.renderAt(3)
     expect(onStateChange.mock.calls).toEqual([['idle'], ['thinking']])
     expect(onBlockChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps reporting the active block when a callback appends a future block', () => {
+    const events: (string | number)[] = []
+    const cycle = [makeBlock('idle'), makeBlock('thinking')]
+    const props = {
+      cycle,
+      onBlockChange(index: number) {
+        events.push(index)
+        playback.update({ ...props, cycle: [...cycle, makeBlock('wink')] })
+      },
+      onElapsedChange: (elapsed: number) => events.push(elapsed),
+      onStateChange: (state: StateId) => events.push(state),
+    }
+    const playback = player(props)
+    events.length = 0
+
+    playback.seek(1, 0.25)
+    expect(events).toEqual([1, 0.25, 'thinking'])
   })
 
   it.each([60, 30, 24, 15])('draws %i fps with rounded 60 Hz timestamps', (fps) => {

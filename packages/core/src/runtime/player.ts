@@ -233,7 +233,7 @@ function createPlayer(initial: AvatarProps) {
       props.onStateChange?.(state)
     }
 
-    if (preview === revision) {
+    if (preview === revision && lastRenderedBlock === position.index) {
       draw(seconds, frame)
     }
   }
@@ -427,7 +427,9 @@ function createPlayer(initial: AvatarProps) {
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
     manualState = undefined
 
-    if (changedCycle || changedState || props.frozenAt !== previous.frozenAt) {
+    // Editing a future block invalidates previews but leaves the current block's callbacks valid.
+    // Applying a different block advances the revision in apply().
+    if (changedState || props.frozenAt !== previous.frozenAt) {
       revision++
     }
 
