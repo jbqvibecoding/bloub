@@ -1,6 +1,6 @@
 {
   "name": "@meowsora/bloub",
-  "version": "3.0.0-rc.1",
+  "version": "3.0.0-rc.2",
   "description": "Animated SVG avatars for vanilla JavaScript with flat and plush styles, customizable expressions and pointer tracking.",
   "keywords": [
     "animation",

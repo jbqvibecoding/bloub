@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.0-rc.2
+
+All seven Bloub packages now use npm trusted publishing through GitHub Actions. The code, TypeScript declarations, and artwork are unchanged from [RC1](https://github.com/meowsora/bloub/releases/tag/v3.0.0-rc.1).
+
 ## 3.0.0-rc.1
 
 Bloub now supports vanilla JavaScript, React, Vue, SolidJS, and Svelte. Each package includes flat and plush avatars, TypeScript definitions, and server rendering.

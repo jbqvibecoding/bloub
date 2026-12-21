@@ -1,6 +1,6 @@
 {
   "name": "@meowsora/bloub-core",
-  "version": "3.0.0-rc.1",
+  "version": "3.0.0-rc.2",
   "description": "Bloub animation engine and browser playback runtime.",
   "homepage": "https://bloub.meowsora.com/",
   "bugs": {
