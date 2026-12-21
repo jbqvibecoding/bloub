@@ -331,9 +331,10 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   function tick(ms: number) {
     const budget = props.fps && props.fps > 0 ? 1 / props.fps : 0
 
-    const dt = last !== undefined ? Math.min((ms - last) / 1000, 0.064 + budget) : 0
-    last = ms
-    clock += dt
+    // Keep the latest timestamp so a backward step cannot be counted again on recovery.
+    const previous = last ?? ms
+    last = Math.max(previous, ms)
+    clock += Math.min((last - previous) / 1000, 0.064 + budget)
 
     const current = props.cycle[index]
 

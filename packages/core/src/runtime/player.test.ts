@@ -161,6 +161,28 @@ describe('playback and scheduling', () => {
     expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(2)
   })
 
+  it('avoids rewinding or double-counting time after a backward timestamp', () => {
+    const onElapsedChange = vi.fn()
+    const p = player({
+      playing: true,
+      cycle: [{ state: 'idle', duration: 0.02 }, makeBlock('thinking')],
+      onElapsedChange,
+    })
+    p.timer.advance(80)
+    p.timer.advance(100)
+    expect(p.clock()).toBe(0.02)
+    onElapsedChange.mockClear()
+
+    // A 0.2 ms step back falls within the scheduler's tolerance just as the new block starts.
+    p.timer.advance(99.8)
+    expect(onElapsedChange).toHaveBeenCalledExactlyOnceWith(0)
+    expect(p.clock()).toBe(0.02)
+
+    p.timer.advance(120)
+    expect(onElapsedChange).toHaveBeenLastCalledWith(0.02)
+    expect(p.clock()).toBe(0.04)
+  })
+
   it('suspends offscreen avatars and resumes them on entry', () => {
     const timer = manualClock()
     let observed: ((entries: { isIntersecting: boolean }[]) => void) | undefined

@@ -26,6 +26,7 @@ If you copy WebP files for server rendering, update the source directory to `nod
 
 `renderAt()` keeps the preview when a parent applies the state from `onStateChange`, even after a re-render. Without a listener, changing `state` shows the new pose at `frozenAt`.
 
+- If a frame timestamp moves backward, playback holds steady and resumes from the latest timestamp.
 - Changing the active block’s state wraps elapsed time within its new duration, even when playback resumes in the same update. An explicit `state` change in that update selects the displayed animation.
 - A paused avatar clears the previous `renderAt()` preview when an edit selects the live state again.
 - A seek, new preview or unmount inside `gaze` cancels the interrupted frame and its remaining notifications.
