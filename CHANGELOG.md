@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-## 3.0.0
+## 3.0.0-rc.1
 
 Bloub now supports vanilla JavaScript, React, Vue, SolidJS, and Svelte. Each package includes flat and plush avatars, TypeScript definitions, and server rendering.
+
+Install the release candidate with `npm install @meowsora/bloub@next` for vanilla JavaScript or `npm install @meowsora/bloub-react@next` for React. Use the `next` tag for the other frameworks as well.
 
 ### Breaking change for React
 

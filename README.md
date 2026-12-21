@@ -20,13 +20,13 @@ Both styles support server rendering and include TypeScript definitions. [See th
 
 Each package exports `BloubBot` from its main entry and `PlushBot` from `/plush`. Importing just `BloubBot` keeps plush textures and rendering code out of your bundle.
 
-| Guide                                              | Install                              |
-| -------------------------------------------------- | ------------------------------------ |
-| [Vanilla JavaScript](./packages/vanilla/README.md) | `npm install @meowsora/bloub`        |
-| [React](./packages/react/README.md)                | `npm install @meowsora/bloub-react`  |
-| [Vue](./packages/vue/README.md)                    | `npm install @meowsora/bloub-vue`    |
-| [SolidJS](./packages/solid/README.md)              | `npm install @meowsora/bloub-solid`  |
-| [Svelte](./packages/svelte/README.md)              | `npm install @meowsora/bloub-svelte` |
+| Guide                                              | Install                                   |
+| -------------------------------------------------- | ----------------------------------------- |
+| [Vanilla JavaScript](./packages/vanilla/README.md) | `npm install @meowsora/bloub@next`        |
+| [React](./packages/react/README.md)                | `npm install @meowsora/bloub-react@next`  |
+| [Vue](./packages/vue/README.md)                    | `npm install @meowsora/bloub-vue@next`    |
+| [SolidJS](./packages/solid/README.md)              | `npm install @meowsora/bloub-solid@next`  |
+| [Svelte](./packages/svelte/README.md)              | `npm install @meowsora/bloub-svelte@next` |
 
 **Upgrading from Bloub 2.x?** React components moved to `@meowsora/bloub-react`. [Update your imports and texture paths](./docs/migration.md).
 

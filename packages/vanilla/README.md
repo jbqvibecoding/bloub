@@ -9,7 +9,7 @@ Animated SVG avatars for vanilla JavaScript. Mount an avatar in a container, cha
 ## Mount an avatar
 
 ```sh
-npm install @meowsora/bloub
+npm install @meowsora/bloub@next
 ```
 
 Add `<div id="avatar"></div>` to the page. Run this module after the container exists.

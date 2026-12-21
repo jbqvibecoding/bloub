@@ -5,7 +5,7 @@ Animated SVG avatars for Svelte. Bind an animation to local state or use `bind:t
 [Playground](https://bloub.meowsora.com/) · [Avatar reference](https://github.com/meowsora/bloub/blob/main/docs/avatars.md) · [Server rendering](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) · [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE)
 
 ```sh
-npm install @meowsora/bloub-svelte
+npm install @meowsora/bloub-svelte@next
 ```
 
 ## Animate an avatar

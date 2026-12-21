@@ -5,7 +5,7 @@ Animated SVG avatars for React. Use props to match an avatar’s expression and 
 [Playground](https://bloub.meowsora.com/) · [Avatar reference](https://github.com/meowsora/bloub/blob/main/docs/avatars.md) · [Server rendering](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) · [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE)
 
 ```sh
-npm install @meowsora/bloub-react
+npm install @meowsora/bloub-react@next
 ```
 
 Upgrading from Bloub 2.x? [Switch your React imports](https://github.com/meowsora/bloub/blob/main/docs/migration.md) to `@meowsora/bloub-react` and `@meowsora/bloub-react/plush`.

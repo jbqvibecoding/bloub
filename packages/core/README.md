@@ -3,7 +3,7 @@
 Sample Bloub animations at any time in JavaScript or TypeScript. The engine returns geometry for a custom renderer and runs in both browsers and Node.js.
 
 ```sh
-npm install @meowsora/bloub-core
+npm install @meowsora/bloub-core@next
 ```
 
 ## Sample a frame

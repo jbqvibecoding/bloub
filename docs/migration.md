@@ -6,7 +6,7 @@ The package name `@meowsora/bloub` now belongs to the vanilla JavaScript API. Th
 
 ```sh
 npm uninstall @meowsora/bloub
-npm install @meowsora/bloub-react
+npm install @meowsora/bloub-react@next
 ```
 
 ## 2. Update imports

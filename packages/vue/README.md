@@ -5,7 +5,7 @@ Animated SVG avatars for Vue. Bind an animation to a reactive value or use a tem
 [Playground](https://bloub.meowsora.com/) · [Avatar reference](https://github.com/meowsora/bloub/blob/main/docs/avatars.md) · [Server rendering](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) · [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE)
 
 ```sh
-npm install @meowsora/bloub-vue
+npm install @meowsora/bloub-vue@next
 ```
 
 ## Animate an avatar

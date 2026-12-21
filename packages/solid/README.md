@@ -5,7 +5,7 @@ Animated SVG avatars for SolidJS. Drive the animation with a signal or use a ref
 [Playground](https://bloub.meowsora.com/) · [Avatar reference](https://github.com/meowsora/bloub/blob/main/docs/avatars.md) · [Server rendering](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) · [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE)
 
 ```sh
-npm install @meowsora/bloub-solid
+npm install @meowsora/bloub-solid@next
 ```
 
 ## Animate an avatar
