@@ -30,13 +30,9 @@ jobs:
       - uses: pnpm/setup@v3
         with:
           require-lockfile: true
-      - name: Publish package
-        run: |
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            npm publish --tag next
-          else
-            npm publish
-          fi
+      - run: pnpm verify
+      - name: Publish verified packages in dependency order
+        run: node tools/publish.ts
 
   release:
     needs: publish

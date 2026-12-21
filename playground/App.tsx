@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { BloubBot, COLORS, EXPRESSIONS, POSES, SEQUENCE, SHAPES } from '../src'
-import type { ExpressionId, StateId } from '../src'
+import { BloubBot, COLORS, EXPRESSIONS, POSES, SEQUENCE, SHAPES } from '@meowsora/bloub-react'
+import type { ExpressionId, StateId } from '@meowsora/bloub-react'
 import {
   DEFAULT_TRANSITION,
   PLUSH_CHARACTERS,
   PLUSH_STATES,
   PLUSH_TRANSITIONS,
   PlushBot,
-} from '../src/plush'
-import type { PlushCharacterId, PlushShapeId, PlushState, PlushTransition } from '../src/plush'
+} from '@meowsora/bloub-react/plush'
+import type {
+  PlushCharacterId,
+  PlushShapeId,
+  PlushState,
+  PlushTransition,
+} from '@meowsora/bloub-react/plush'
 
 type Motion = StateId | PlushState
 

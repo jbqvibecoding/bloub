@@ -1,0 +1,65 @@
+{
+  "name": "@meowsora/bloub-svelte",
+  "version": "3.0.0",
+  "description": "Animated SVG avatars for Svelte 5 with flat and plush styles, customizable expressions, and pointer tracking.",
+  "keywords": [
+    "animation",
+    "avatar",
+    "morphing",
+    "plush",
+    "svelte",
+    "svg"
+  ],
+  "homepage": "https://bloub.meowsora.com/",
+  "bugs": {
+    "url": "https://github.com/meowsora/bloub/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meowsora/bloub.git",
+    "directory": "packages/svelte"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "imports": {
+    "#textures": "./dist/plush/assets.js",
+    "#svg-root": {
+      "browser": "./dist/components/root.client.js",
+      "default": "./dist/components/root.server.js"
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.server.js"
+    },
+    "./plush": {
+      "types": "./dist/plush/index.d.ts",
+      "svelte": "./dist/plush/index.js",
+      "default": "./dist/plush/index.server.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../tools/build.ts",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@meowsora/bloub-core": "workspace:*",
+    "@meowsora/bloub-plush": "workspace:*"
+  },
+  "devDependencies": {
+    "svelte": "5.63.0"
+  },
+  "peerDependencies": {
+    "svelte": "^5.63.0"
+  }
+}

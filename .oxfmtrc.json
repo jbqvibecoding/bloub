@@ -3,5 +3,5 @@
   "semi": false,
   "singleQuote": true,
   "printWidth": 108,
-  "ignorePatterns": ["src/plush/assets.ts"]
+  "ignorePatterns": ["packages/plush/src/assets.js"]
 }

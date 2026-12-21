@@ -22,3 +22,5 @@ jobs:
         with:
           require-lockfile: true
       - run: pnpm verify
+        env:
+          BLOUB_BROWSER: '1'

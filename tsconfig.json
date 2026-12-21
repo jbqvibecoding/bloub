@@ -1,21 +1,35 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "Preserve",
-    "moduleDetection": "force",
-    "jsx": "react-jsx",
-    "types": ["node", "vite/client"],
-    "verbatimModuleSyntax": true,
-    "erasableSyntaxOnly": true,
-    "rewriteRelativeImportExtensions": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "paths": {
+      "#svg-root": ["./packages/svelte/src/components/root.server.ts"],
+      "#textures": ["./packages/plush/src/assets"],
+      "@meowsora/bloub": ["./packages/vanilla/src/index.ts"],
+      "@meowsora/bloub-core": ["./packages/core/src/index.ts"],
+      "@meowsora/bloub-core/dom": ["./packages/core/src/dom/index.ts"],
+      "@meowsora/bloub-core/internal": ["./packages/core/src/internal.ts"],
+      "@meowsora/bloub-core/runtime": ["./packages/core/src/runtime/index.ts"],
+      "@meowsora/bloub-plush": ["./packages/plush/src/index.ts"],
+      "@meowsora/bloub-plush/dom": ["./packages/plush/src/dom.ts"],
+      "@meowsora/bloub-plush/presets": ["./packages/plush/src/presets.ts"],
+      "@meowsora/bloub-plush/runtime": ["./packages/plush/src/runtime.ts"],
+      "@meowsora/bloub-react": ["./packages/react/src/index.ts"],
+      "@meowsora/bloub-react/plush": ["./packages/react/src/plush/index.ts"],
+      "@meowsora/bloub-solid": ["./packages/solid/src/index.ts"],
+      "@meowsora/bloub-solid/plush": ["./packages/solid/src/plush/index.ts"],
+      "@meowsora/bloub-svelte": ["./packages/svelte/src/index.ts"],
+      "@meowsora/bloub-svelte/plush": ["./packages/svelte/src/plush/index.ts"],
+      "@meowsora/bloub-vue": ["./packages/vue/src/index.ts"],
+      "@meowsora/bloub-vue/plush": ["./packages/vue/src/plush/index.ts"],
+      "@meowsora/bloub/plush": ["./packages/vanilla/src/plush/index.ts"]
+    }
   },
-  "include": ["src", "playground", "tools"]
+  "include": [
+    "packages/*/src",
+    "playground",
+    "tools",
+    "tests/helpers",
+    "tests/integration",
+    "vitest.config.ts"
+  ]
 }

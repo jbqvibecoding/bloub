@@ -1,0 +1,55 @@
+{
+  "name": "@meowsora/bloub-solid",
+  "version": "3.0.0",
+  "description": "Animated SVG avatars for SolidJS 2 with flat and plush styles, customizable expressions, and pointer tracking.",
+  "keywords": [
+    "animation",
+    "avatar",
+    "morphing",
+    "plush",
+    "solid-js",
+    "svg"
+  ],
+  "homepage": "https://bloub.meowsora.com/",
+  "bugs": {
+    "url": "https://github.com/meowsora/bloub/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meowsora/bloub.git",
+    "directory": "packages/solid"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "imports": {
+    "#textures": "./dist/plush/assets.js"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./plush": "./dist/plush/index.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../tools/build.ts",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@meowsora/bloub-core": "workspace:*",
+    "@meowsora/bloub-plush": "workspace:*"
+  },
+  "devDependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
+  }
+}

@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+## 3.0.0
+
+Bloub now supports vanilla JavaScript, React, Vue, SolidJS, and Svelte. Each package includes flat and plush avatars, TypeScript definitions, and server rendering.
+
+### Breaking change for React
+
+`@meowsora/bloub` now provides the vanilla JavaScript API. In React apps, replace it with `@meowsora/bloub-react` and update both import paths. Component names, props, and ref methods stay the same.
+
+```diff
+- import { BloubBot } from '@meowsora/bloub'
+- import { PlushBot } from '@meowsora/bloub/plush'
++ import { BloubBot } from '@meowsora/bloub-react'
++ import { PlushBot } from '@meowsora/bloub-react/plush'
+```
+
+For projects that copy WebP files during the build, change the source directory to `node_modules/@meowsora/bloub-react/dist/plush/assets/`. See the [React migration guide](https://github.com/meowsora/bloub/blob/main/docs/migration.md) for the full upgrade steps.
+
+### New ways to use Bloub
+
+- Mount avatars in vanilla JavaScript with `new BloubBot({ target })` or `new PlushBot({ target })`. Browser modules let you use Bloub directly in HTML and initialize flat avatars with `data-bloub`.
+- Control playback with Vue template refs in `@meowsora/bloub-vue`, SolidJS ref callbacks in `@meowsora/bloub-solid`, or Svelte’s `bind:this` in `@meowsora/bloub-svelte`.
+- Use the new `@meowsora/bloub-core` package to sample animation frames without installing a UI framework.
+
+### Playback fixes since 2.0.2
+
+- Pending frames and timers no longer restart the animation loop after the last avatar unmounts.
+- A backward frame timestamp no longer rewinds playback or produces a negative elapsed time at the start of a block.
+
 ## 2.0.2
 
 ### License

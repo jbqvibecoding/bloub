@@ -1,0 +1,37 @@
+{
+  "name": "@meowsora/bloub-plush",
+  "version": "3.0.0",
+  "description": "Shared Bloub texture loading, transitions and plush rendering.",
+  "homepage": "https://bloub.meowsora.com/",
+  "bugs": {
+    "url": "https://github.com/meowsora/bloub/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meowsora/bloub.git",
+    "directory": "packages/plush"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./presets": "./dist/presets.js",
+    "./runtime": "./dist/runtime.js",
+    "./dom": "./dist/dom.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../tools/build.ts",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@meowsora/bloub-core": "workspace:*"
+  }
+}

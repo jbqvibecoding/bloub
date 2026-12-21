@@ -1,0 +1,5 @@
+export { bodyImage, renderBody, warpCanvas } from './body.js'
+export { createWarp } from './warp.js'
+export { renderEye, renderLayer } from './layer.js'
+export type { PlushBodyProps } from './body.js'
+export type { EyeProps } from './layer.js'

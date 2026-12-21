@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+  # vue-tsc 3.4.3 loads typescript/lib/tsc, which TypeScript 7 no longer exports.
+  - tests/consumers/vue
+minimumReleaseAgeExclude:
+  - svelte@5.63.0

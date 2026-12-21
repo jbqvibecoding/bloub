@@ -1,13 +1,10 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "NodeNext",
     "types": [],
     "noEmit": false,
     "noEmitOnError": true,
-    "declaration": true,
-    "rootDir": "src",
-    "outDir": "dist"
-  },
-  "include": ["src/index.ts", "src/plush/index.ts"]
+    "declaration": true
+  }
 }
