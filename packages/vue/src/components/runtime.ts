@@ -1,13 +1,13 @@
 import { h, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import type { ComputedRef, PropType, ShallowRef, VNode, VNodeChild } from 'vue'
+import type { ComputedRef, PropType, PublicProps, ShallowRef, VNode, VNodeChild } from 'vue'
 import type { BotExpression, ExpressionId, ShapeId } from '@meowsora/bloub-core'
 import { attributeName } from '@meowsora/bloub-core/dom'
 import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
 import type { InputProps, Player } from '@meowsora/bloub-core/runtime'
 
-// Vue infers both props and event listeners on $props. Keep its slots and exposed instance intact.
+// Allow undefined for avatar props and listeners. Preserve Vue's own key and ref types.
 type InputComponent<C extends new () => { $props: object }> = Pick<C, keyof C> & {
-  new (): Omit<InstanceType<C>, '$props'> & { $props: InputProps<InstanceType<C>['$props']> }
+  new (): Omit<InstanceType<C>, '$props'> & { $props: InputProps<InstanceType<C>['$props']> & PublicProps }
 }
 
 const commonProps = {

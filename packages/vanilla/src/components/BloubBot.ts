@@ -25,7 +25,7 @@ class BloubBot implements BloubBotRef {
   readonly renderAt: BloubBotRef['renderAt']
 
   constructor({ target, ...input }: BloubBotProps & MountOptions) {
-    const props = definedOptions<FlatOptions>(input)
+    const props = definedOptions(input)
     const player = createFlatDom(props)
     const avatar = player.mount({ target })
 
@@ -46,7 +46,7 @@ class BloubBot implements BloubBotRef {
 
   /** Return inline SVG without mounting a player or accessing the DOM. */
   static renderToString(props: Omit<BloubBotProps, 'layer'> = {}) {
-    return createFlatDom(definedOptions<FlatOptions>(props), uniqueId('bloub-static')).renderToString()
+    return createFlatDom(definedOptions(props), uniqueId('bloub-static')).renderToString()
   }
 }
 

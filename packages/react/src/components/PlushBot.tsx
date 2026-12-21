@@ -28,7 +28,7 @@ const Eye = memo(function Eye(props: EyeProps) {
 
 /** Renders a textured character preset or a custom shape and color. */
 function PlushBot(input: PlushBotProps) {
-  const props = useMemo(() => definedOptions<PlushOptions>(input), [input])
+  const props = useMemo(() => definedOptions(input), [input])
   const [player] = useState(() => createPlushPlayer(props, ASSET_URLS))
   const uid = useId()
   const {

@@ -22,7 +22,7 @@ type BloubBotProps = InputProps<FlatOptions>
 
 /** Renders an animated SVG avatar with a flat body or a custom layer. */
 function BloubBot(input: BloubBotProps): ReactElement {
-  const props = useMemo(() => definedOptions<FlatOptions>(input), [input])
+  const props = useMemo(() => definedOptions(input), [input])
   const [player] = useState(() => createPlayer(props))
   const { element, attach, frame } = usePlayer(props, player)
   const uid = useId()

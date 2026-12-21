@@ -2,13 +2,11 @@
 
 ## Unreleased
 
-- All five adapters accept `undefined` for optional avatar props with TypeScript's `exactOptionalPropertyTypes` enabled. Vanilla `update()` still resets explicitly cleared options.
-
 ## 3.0.0
 
 ### React migration
 
-The main package now targets vanilla JavaScript. Install `@meowsora/bloub-react` and update both React imports. Props, refs and playback methods are unchanged.
+The main package now targets vanilla JavaScript. Install `@meowsora/bloub-react` and update both React imports. Prop names, refs and playback methods are unchanged.
 
 ```tsx
 import { BloubBot } from '@meowsora/bloub-react'

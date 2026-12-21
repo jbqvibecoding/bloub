@@ -22,7 +22,7 @@ class PlushBot {
   readonly destroy: () => void
 
   constructor({ target, ...input }: PlushBotProps & MountOptions) {
-    const props = definedOptions<PlushOptions>(input)
+    const props = definedOptions(input)
     const avatar = createPlushDom(props, ASSET_URLS).mount({ target })
 
     this.svg = avatar.svg
@@ -32,7 +32,7 @@ class PlushBot {
 
   /** Render an SVG placeholder or a preset with a public assetBase, without a DOM. */
   static renderToString(props: PlushBotProps = {}) {
-    const options = definedOptions<PlushOptions>(props)
+    const options = definedOptions(props)
     return createPlushDom(options, ASSET_URLS, uniqueId('bloub-static')).renderToString()
   }
 }
