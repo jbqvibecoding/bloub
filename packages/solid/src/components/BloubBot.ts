@@ -1,4 +1,5 @@
 import { createUniqueId, untrack } from 'solid-js'
+import { snapshotCycle } from '@meowsora/bloub-core/runtime'
 import { createFlatDom } from '@meowsora/bloub-core/dom'
 import type { FlatOptions } from '@meowsora/bloub-core/dom'
 import type { BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
@@ -15,7 +16,8 @@ interface BloubBotProps extends Omit<FlatOptions, 'className'> {
 /** Render a reactive flat avatar with Solid 2. */
 function BloubBot(props: BloubBotProps) {
   function options(): FlatOptions {
-    return { ...props, className: props.class }
+    const { class: className, cycle, ...rest } = props
+    return { ...rest, className, cycle: snapshotCycle(cycle) }
   }
 
   const avatar = createFlatDom(untrack(options), 'solid-' + createUniqueId())

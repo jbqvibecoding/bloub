@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { createApp, createSSRApp, h, nextTick, shallowRef } from 'vue'
+import { createApp, createSSRApp, h, nextTick, reactive, shallowRef } from 'vue'
 import type { App } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { BloubBot, BotEngine } from '../index.js'
+import { BloubBot, BotEngine, makeBlock } from '../index.js'
 import type { BloubBotProps, BloubBotRef, BotLayerContext } from '../index.js'
 import { PlushBot } from '../plush/index.js'
 import type { PlushBotProps } from '../plush/index.js'
@@ -188,4 +188,46 @@ it('freezes the incoming face and body together during a flip', async () => {
   expect(host.querySelector('image')?.getAttribute('href')).toContain('vita-body')
   expect(host.querySelector('svg svg image')?.getAttribute('href')).toContain('vita-eye')
   expect(clock.running).toBe(false)
+})
+
+it('tracks edits and removals in a reactive cycle', async () => {
+  const host = document.createElement('div')
+  const cycle = reactive([makeBlock('idle')])
+  app = createApp(() => h(BloubBot, { cycle, frozenAt: 0.5 }))
+  app.mount(host)
+  const path = host.querySelector('mask path')!
+
+  cycle[0]!.state = 'thinking'
+  await nextTick()
+  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+
+  cycle.splice(0)
+  await nextTick()
+  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'idle').sample(0.5).bodyPath)
+
+  cycle.push(makeBlock('wink'))
+  await nextTick()
+  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'wink').sample(0.5).bodyPath)
+})
+
+it('keeps elapsed time through equal cycles and applies edited durations', async () => {
+  const clock = manualClock()
+  const host = document.createElement('div')
+  const cycle = reactive([makeBlock('idle'), makeBlock('thinking')])
+  const onBlockChange = vi.fn()
+  const onElapsedChange = vi.fn()
+  app = createApp(() => h(BloubBot, { cycle, playing: true, onBlockChange, onElapsedChange }))
+  app.mount(host)
+  clock.tick(3)
+  expect(onElapsedChange).toHaveBeenLastCalledWith(0.04)
+
+  cycle[0] = makeBlock('idle')
+  await nextTick()
+  clock.tick()
+  expect(onElapsedChange).toHaveBeenLastCalledWith(0.06)
+
+  cycle[0]!.duration = 0.08
+  await nextTick()
+  clock.tick()
+  expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(1)
 })

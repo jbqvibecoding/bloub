@@ -71,3 +71,24 @@ it('preserves the texture on a reactive size change and cleans up when removed',
   await unmount(plush)
   expect(target.childElementCount).toBe(0)
 })
+
+it('tracks a reactive block in the same cycle array', async () => {
+  const target = document.createElement('div')
+  const state = fromStore(writable<StateId>('idle'))
+  const cycle = [
+    {
+      get state() {
+        return state.current
+      },
+      duration: 2,
+    },
+  ]
+  const avatar = mount(BloubBot, { target, props: { cycle, frozenAt: 0.5 } })
+  flushSync()
+  const path = avatar.svg.querySelector('mask path')!
+
+  state.current = 'thinking'
+  flushSync()
+  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+  await unmount(avatar)
+})

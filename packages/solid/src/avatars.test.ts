@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { createComponent, createSignal, flush } from 'solid-js'
+import { createComponent, createSignal, createStore, flush } from 'solid-js'
 import { isServer, render } from '@solidjs/web'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import { BloubBot, BotEngine } from './index.js'
+import { BloubBot, BotEngine, makeBlock } from './index.js'
 import type { BloubBotRef, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
 
@@ -84,4 +84,19 @@ it('reacts to plush props and renders a hosted texture inside the root SVG', () 
   flush()
   expect(svg.getAttribute('width')).toBe('96')
   expect(svg.querySelector('image')).toBe(image)
+})
+
+it('tracks edits to a cycle in a Solid store', () => {
+  const target = document.createElement('div')
+  const [cycle, setCycle] = createStore([makeBlock('idle')])
+  const dispose = render(() => createComponent(BloubBot, { cycle, frozenAt: 0.5 }), target)
+  onTestFinished(dispose)
+  flush()
+  const path = target.querySelector('mask path')!
+
+  setCycle((blocks) => {
+    blocks[0]!.state = 'thinking'
+  })
+  flush()
+  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
 })

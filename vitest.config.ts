@@ -14,6 +14,9 @@ const config = defineConfig({
       '@meowsora/bloub-core/dom': fileURLToPath(
         new URL('./packages/core/src/dom/index.ts', import.meta.url),
       ),
+      '@meowsora/bloub-core/runtime': fileURLToPath(
+        new URL('./packages/core/src/runtime/index.ts', import.meta.url),
+      ),
       '@meowsora/bloub-plush/dom': fileURLToPath(new URL('./packages/plush/src/dom.ts', import.meta.url)),
     },
   },

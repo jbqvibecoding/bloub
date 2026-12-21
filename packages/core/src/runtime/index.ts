@@ -1,4 +1,4 @@
-export { createPlayer } from './player.js'
+export { createPlayer, snapshotCycle } from './player.js'
 export { renderAvatar } from './render.js'
 export { equalContent } from './equal.js'
 export type { Player, AvatarProps, BotLayerContext, BloubBotRef } from './types.js'

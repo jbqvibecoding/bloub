@@ -1,7 +1,7 @@
 import { defineComponent, useId } from 'vue'
 import type { PropType, SlotsType, VNodeChild } from 'vue'
 import type { Block, GazeScript, StateId } from '@meowsora/bloub-core'
-import { createPlayer, renderAvatar } from '@meowsora/bloub-core/runtime'
+import { createPlayer, renderAvatar, snapshotCycle } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps, BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
 import { commonProps, svgNode, usePlayer } from './runtime.js'
 
@@ -33,8 +33,11 @@ const BloubBot = defineComponent({
     const uid = useId()
 
     function options(): BloubBotProps {
+      const { cycle, ...rest } = props
+
       return {
-        ...props,
+        ...rest,
+        cycle: snapshotCycle(cycle),
         onBlockChange: (index) => emit('blockChange', index),
         onStateChange: (state) => emit('stateChange', state),
         onElapsedChange: (seconds) => emit('elapsedChange', seconds),

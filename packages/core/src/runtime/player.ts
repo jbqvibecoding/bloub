@@ -5,6 +5,7 @@ import { clamp, easings } from '../engine/math.js'
 import { lookTarget, TURN_TIME } from '../engine/gaze.js'
 import { DEFAULT_EXPRESSION, EXPRESSION_BY_ID } from '../engine/expressions.js'
 import { DEFAULT_SHAPE, SHAPE_BY_ID } from '../engine/shapes.js'
+import type { Block } from '../engine/cycles.js'
 import { blockAt, defaultCycle, offsetOf, TIME_EPSILON } from '../engine/cycles.js'
 import { HALF_VIEWBOX, BODY_RADIUS } from '../engine/geometry.js'
 import { STATE_BY_ID } from '../engine/states.js'
@@ -14,6 +15,14 @@ import { subscribeFrames } from './scheduler.js'
 import { PIXEL_TOLERANCE, observeWidth, stabilizeEyes } from './subpixel.js'
 
 const defaultBlocks = defaultCycle().blocks
+
+/**
+ * Read each block inside the adapter's reactive scope. Copy the fields so later
+ * edits to a proxy cannot change the player's previous cycle before comparison.
+ */
+function snapshotCycle(cycle: readonly Block[] | undefined) {
+  return cycle?.map(({ state, duration }) => ({ state, duration }))
+}
 
 function settings(props: AvatarProps) {
   const value = props.expression ?? DEFAULT_EXPRESSION
@@ -595,4 +604,4 @@ function createPlayer(initial: AvatarProps) {
   }
 }
 
-export { createPlayer }
+export { createPlayer, snapshotCycle }

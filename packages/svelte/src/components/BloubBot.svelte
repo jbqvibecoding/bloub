@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
+  import { snapshotCycle } from '@meowsora/bloub-core/runtime'
   import { createFlatDom } from '@meowsora/bloub-core/dom'
   import type { BloubBotProps } from '../props.js'
 
@@ -7,7 +8,8 @@
   const id = $props.id()
 
   function options() {
-    return { ...props, className: props.class }
+    const { class: className, cycle, ...rest } = props
+    return { ...rest, className, cycle: snapshotCycle(cycle) }
   }
 
   const avatar = createFlatDom(untrack(options), 'svelte-' + id)
