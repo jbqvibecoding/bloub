@@ -218,6 +218,44 @@ it('stops reporting a superseded block after a nested seek or destroy', () => {
   expect(events).toEqual([1, 0, 0.25, 'idle', 0.5])
 })
 
+it.each([
+  ['seek', [2, 0.25, 'notify']],
+  ['update', [0, 'notify']],
+  ['destroy', []],
+  ['resize', [0, 'thinking']],
+] as const)(
+  'reports only the active block after a layer calls %s during a frozen update',
+  (action, expected) => {
+    const events: (number | string)[] = []
+    const bot = new BloubBot({
+      target: document.createElement('div'),
+      frozenAt: 0,
+      cycle: [
+        { state: 'idle', duration: 1 },
+        { state: 'thinking', duration: 1 },
+        { state: 'notify', duration: 1 },
+      ],
+      onBlockChange: (index) => events.push(index),
+      onElapsedChange: (seconds) => events.push(seconds),
+      onStateChange: (state) => events.push(state),
+    })
+    onTestFinished(bot.destroy)
+
+    const actions = {
+      seek: () => bot.seek(2, 0.25),
+      update: () => bot.update({ block: 2 }),
+      destroy: bot.destroy,
+      resize: () => bot.update({ size: 64 }),
+    }
+
+    bot.update({
+      block: 1,
+      layer: vi.fn().mockImplementationOnce(actions[action]),
+    })
+    expect(events).toEqual(expected)
+  },
+)
+
 it('keeps a nested preview requested by a state callback', () => {
   const bot = new BloubBot({
     target: document.createElement('div'),

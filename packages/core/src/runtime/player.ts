@@ -495,6 +495,7 @@ function createPlayer(initial: AvatarProps) {
       hold(0)
     }
 
+    let active = revision
     if (
       props.frozenAt !== undefined &&
       (props.frozenAt !== previous.frozenAt ||
@@ -505,7 +506,7 @@ function createPlayer(initial: AvatarProps) {
         moved ||
         changedCycle)
     ) {
-      revision++
+      active = ++revision
       lastRenderedBlock = -1
       draw(props.frozenAt, snapshot(props.state ?? engine.state, props.frozenAt))
     } else if (cut && props.frozenAt === undefined) {
@@ -514,7 +515,11 @@ function createPlayer(initial: AvatarProps) {
 
     sync()
 
-    // Finish the update before a callback can replace its frame or start another update.
+    // A layer can synchronously change playback or destroy the avatar during draw.
+    if (active !== revision) {
+      return
+    }
+
     if (applied) {
       report(applied, clipped)
     } else if (leavingCycle && !blocks.length && props.frozenAt === undefined) {
