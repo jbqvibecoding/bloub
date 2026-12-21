@@ -10,7 +10,9 @@ On `PlushBot`, a `character` supplies the artwork and default face, overriding `
 | `eyeScale`   | Override [automatic sizing](#small-plush-avatars) with a multiplier for eye size and spacing.                                                   |
 | `transition` | Animation when changing the character, shape, or color. Choose `flip` (default), `pop`, `warp`, or `dissolve`. Use `cut` to skip the animation. |
 
-The current avatar stays visible until the new body and eye textures are ready. If a replacement fails to load, the current avatar stays in place. Only `warp` uses WebGL 2. If WebGL initialization fails, the avatar switches without animating.
+The current textured avatar stays visible until the replacement body and eyes are ready. If a texture fails to load, select another avatar and switch back to retry. When the first tint fails, a flat silhouette follows the requested shape and color until a texture loads.
+
+Only `warp` uses WebGL 2. If WebGL initialization fails, the avatar switches without animating.
 
 The plush entry exports `PLUSH_CHARACTERS` with each preset's details. `PLUSH_SHAPES`, `PLUSH_TRANSITIONS`, and `PLUSH_STATES` are arrays of IDs.
 

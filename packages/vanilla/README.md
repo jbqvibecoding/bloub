@@ -33,7 +33,7 @@ bot.update({ state: 'thinking' })
 plush.update({ character: 'vita', transition: 'pop' })
 ```
 
-Call `bot.destroy()` and `plush.destroy()` when you remove the avatars.
+Call `bot.destroy()` and `plush.destroy()` to stop playback, release listeners and remove each SVG. Image requests already in flight may finish. The destroyed avatar ignores their results.
 
 ## HTML without a bundler
 
@@ -68,7 +68,7 @@ bot.update({ frozenAt: undefined })
 bot.seek(1, 0.5)
 ```
 
-For a custom flat avatar, pass `layer(context, group)`. Bloub calls it on each frame with a `BotLayerContext` and a persistent SVG `<g>`. Create your child elements once, then update their attributes. Call `destroy()` to stop animation, release listeners and remove the instance's SVG.
+For a custom flat avatar, pass `layer(context, group)`. Bloub calls it on each frame with a `BotLayerContext` and a persistent SVG `<g>`. Create your child elements once, then update their attributes.
 
 For HTML initialization, `createAvatars()` reads the shape from `data-bloub`. It also accepts `data-color`, `data-expression`, `data-state`, `data-size`, `data-follow` and `aria-label`. Omit `data-follow` or set it to `"false"` to disable pointer tracking.
 

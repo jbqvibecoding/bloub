@@ -18,8 +18,36 @@ Use the same initial props on the server and client.
 
 - **React** can render both avatars in a Server Component. Use a Client Component for refs, `gaze`, `layer` and playback callbacks.
 - **Vue** uses `createSSRApp` for hydration.
-- **SolidJS** uses `renderToString` and `hydrate` from `@solidjs/web`.
+- **SolidJS** uses `renderToString` and `hydrate` from `@solidjs/web`. For manual SSR, include the hydration script shown below.
 - **Svelte** supports `render` from `svelte/server`. SvelteKit compiles the components for your app.
+
+### Manual SolidJS hydration
+
+If your framework already includes Solid's hydration script, use its setup. When building the HTML yourself, include `generateHydrationScript()` once in the page head. It initializes Solid before the client calls `hydrate`.
+
+```tsx
+// Server
+import { generateHydrationScript, renderToString } from '@solidjs/web'
+import { BloubBot } from '@meowsora/bloub-solid'
+
+const avatar = renderToString(() => <BloubBot size={96} />)
+const html = `<!doctype html>
+<html>
+  <head>${generateHydrationScript()}</head>
+  <body>
+    <div id="app">${avatar}</div>
+    <script type="module" src="/client.js"></script>
+  </body>
+</html>`
+```
+
+```tsx
+// Client
+import { hydrate } from '@solidjs/web'
+import { BloubBot } from '@meowsora/bloub-solid'
+
+hydrate(() => <BloubBot size={96} />, document.getElementById('app')!)
+```
 
 ## Hosting textures
 

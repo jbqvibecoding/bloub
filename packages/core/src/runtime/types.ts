@@ -63,7 +63,7 @@ interface AvatarProps {
   ariaLabel?: string
   /**
    * Sample the current state at a fixed time in seconds and stop the animation loop.
-   * To select a block by cycle time, use the ref's `renderAt` method.
+   * Use `renderAt` to select a block by cycle time.
    */
   frozenAt?: number
   /** Ordered playback blocks. Defaults to `defaultCycle().blocks`. An empty cycle uses `state` or `idle`. */
@@ -88,13 +88,13 @@ interface AvatarProps {
   paused?: boolean
   /** Starting offset in seconds, read once on mount and ignored when `frozenAt` is set. */
   initialPhase?: number
-  /** Receives the new block index when `seek` or automatic playback moves to a different block. */
+  /** Reports index changes from seeking, advancing playback or shortening the cycle. */
   onBlockChange?: (value: number) => void
-  /** Receives the block's state when a block is applied or `renderAt` enters a different block. */
+  /** Receives the state on block entry and when `renderAt` first previews a block or changes blocks. */
   onStateChange?: (value: StateId) => void
-  /** Receives elapsed seconds within the block when it is applied and on each playback tick. */
+  /** Receives elapsed seconds on block entry and on each tick while the cycle advances. */
   onElapsedChange?: (value: number) => void
-  /** Switch the face immediately when a texture changes. */
+  /** Texture key for an immediate face change. A new key skips the shape and expression morph. */
   cut?: string
 }
 

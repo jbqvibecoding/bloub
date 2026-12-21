@@ -64,6 +64,8 @@ export { LoopingAvatar }
 
 `defaultCycle().blocks` returns the built-in blocks in `SEQUENCE` order. You can add `swirl` to a custom cycle.
 
+In React and vanilla JavaScript, pass a new array with new objects for the blocks you edit. Vue, Solid and Svelte also track edits to a reactive block’s `state` and `duration`. Replacing a cycle with identical values preserves playback progress.
+
 Passing `cycle={[]}` resets progress to zero and displays the selected `state`, which defaults to `idle`. When you supply blocks again, playback starts at the selected `block` or the first block if the index is missing or invalid.
 
 ### Playback controls
@@ -79,6 +81,8 @@ Passing `cycle={[]}` resets progress to zero and displays the selected `state`, 
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `seek(index, offset)` | Move live playback to a block and an optional offset in seconds. The offset defaults to 0.                 |
 | `renderAt(seconds)`   | Preview a frame at a time in the cycle without moving the clock. The next live frame replaces the preview. |
+
+When a seek or automatic playback moves to a different block, `onBlockChange` runs first, followed by `onElapsedChange` and `onStateChange`. A seek within the current block reports only the elapsed time and state. Calling `seek()` or `destroy()` synchronously inside a callback stops the remaining notifications for the old block.
 
 ### Custom gaze and rendering
 

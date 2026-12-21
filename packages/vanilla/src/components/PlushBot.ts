@@ -14,10 +14,10 @@ class PlushBot {
   /** The SVG appended to the target. */
   readonly svg: SVGSVGElement
 
-  /** Merge changes while the next texture loads. Pass undefined to clear an option. */
+  /** Merge changes and keep the current avatar visible while textures load. Pass `undefined` to reset an option. */
   readonly update: (changes: Changes<PlushBotProps>) => void
 
-  /** Stop animation and release listeners, pending texture requests and WebGL resources. */
+  /** Stop playback, remove the SVG, release listeners and WebGL resources, and ignore late texture results. */
   readonly destroy: () => void
 
   constructor({ target, ...props }: PlushBotProps & MountOptions) {

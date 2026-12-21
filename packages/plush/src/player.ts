@@ -281,6 +281,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   function updateMotion(previous?: PlushState) {
     const frozen = props.frozenAt !== undefined
     const time = player.clock()
+
     if (frozen) {
       lastLook = lookOf(state)
       gaze = () => lastLook

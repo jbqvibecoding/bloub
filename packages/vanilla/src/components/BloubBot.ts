@@ -12,7 +12,7 @@ class BloubBot implements BloubBotRef {
   /** The SVG appended to the target. */
   readonly svg: SVGSVGElement
 
-  /** Merge changes without restarting the clock. Pass undefined to clear an option. */
+  /** Merge changes without restarting the clock. Pass `undefined` to reset an option. */
   readonly update: (changes: Changes<BloubBotProps>) => void
 
   /** Release subscriptions, event handlers and the mounted SVG. */
