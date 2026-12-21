@@ -28,3 +28,30 @@ it('shares request ID zero and starts a fresh cadence after the last subscriber 
     vi.unstubAllGlobals()
   }
 })
+
+it('shares the uncapped cadence for non-finite fps and ignores stale callbacks after stop', () => {
+  const request = vi.fn<(cb: FrameRequestCallback) => number>().mockReturnValue(1)
+  const cancel = vi.fn()
+  vi.stubGlobal('requestAnimationFrame', request)
+  vi.stubGlobal('cancelAnimationFrame', cancel)
+
+  try {
+    const a = vi.fn()
+    const b = vi.fn()
+    const stopA = subscribeFrames(undefined, a)
+    const stopB = subscribeFrames(Number.POSITIVE_INFINITY, b)
+    expect(request).toHaveBeenCalledTimes(1)
+
+    const stale = request.mock.calls[0]![0]
+    stopA()
+    stopB()
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(1)
+
+    stale(200)
+    expect(a).not.toHaveBeenCalled()
+    expect(b).not.toHaveBeenCalled()
+    expect(request).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
