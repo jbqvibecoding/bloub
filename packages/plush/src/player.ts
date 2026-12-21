@@ -193,7 +193,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let mounted = false
   let failed: BodySpec | undefined
   let change = settled(describe(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
-  let fallback = false
+  let fallback: BodySpec | undefined
   let syncing = false
   let view = appearance()
   const player = createPlayer(view.avatar)
@@ -211,8 +211,8 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const avatar: AvatarProps = {
       cut: change.transition === 'cut' ? body.key : undefined,
       size: props.size,
-      shape: body.shape,
-      color: body.ink,
+      shape: fallback?.shape ?? body.shape,
+      color: fallback?.ink ?? body.ink,
       expression: faceOf(state, base) ?? plushExpression(body.face, props.expression, autoSize),
       state: fallback && state === 'thinking' ? state : engineState(state),
       fps: props.fps,
@@ -235,7 +235,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       ready: mounted || !!props.assetBase,
       // Replace server images whose error event may have preceded hydration.
       layerKey: mounted && body.url ? body.key : undefined,
-      fallback,
+      fallback: !!fallback,
       change,
       frozen,
       pads: state === 'failed' ? failedPads(body.pads, base) : body.pads,
@@ -341,7 +341,9 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       }
     }
 
-    fallback = failed === change.after || (url === null && !change.after.url)
+    // Keep the silhouette through subsequent tint requests until a texture is ready.
+    const missing = !change.after.url && (url === null || !!fallback)
+    fallback = failed === change.after || missing ? body : undefined
   }
 
   function refresh() {

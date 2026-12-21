@@ -497,6 +497,31 @@ describe('plush asset changes', () => {
     expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#8b5cf6')
   })
 
+  it('updates a flat fallback when another custom tint fails', async () => {
+    const bot = mountPlush()
+    bot.load.mockRejectedValue(new Error('no canvas'))
+    await bot.render({ shape: 'circle', color: 'purple', frozenAt: 0 })
+    const circle = bot.host.querySelector('mask path')!.getAttribute('d')
+
+    await bot.render({ shape: 'ghost', color: 'red', frozenAt: 0 })
+    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#e8483f')
+    expect(bot.host.querySelector('mask path')!.getAttribute('d')).not.toBe(circle)
+  })
+
+  it('keeps a flat fallback visible while the next tint is pending', async () => {
+    const bot = mountPlush()
+    bot.load.mockRejectedValueOnce(new Error('missing texture'))
+    await bot.render({ shape: 'circle', frozenAt: 0 })
+    const pending = pendingImage<string>()
+    bot.load.mockReturnValueOnce(pending.promise)
+    await bot.render({ shape: 'ghost', color: 'red', frozenAt: 0 })
+    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#e8483f')
+
+    pending.resolve('/ghost.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toBe('/ghost.webp')
+  })
+
   it.each(['image[href$="nexo-body.webp"]', 'svg svg image'])(
     'falls back on %s failure and recovers',
     async (selector) => {
