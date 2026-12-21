@@ -121,7 +121,6 @@ export {
   POP,
   SHRINK_TIME,
   DURATION,
-  INITIAL_FRAME,
   FINAL_FRAME,
   transitionFrame,
 }

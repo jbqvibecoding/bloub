@@ -51,4 +51,3 @@ function r4(value: number) {
 }
 
 export { TAU, clamp, lerp, easings, loopNoise, createRng, r2, r4 }
-export type { Easing }

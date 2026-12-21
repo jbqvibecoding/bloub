@@ -99,7 +99,7 @@ function renderLayer<Node>(
   const clock = context.clock()
   const step = props.frozen ? FINAL_FRAME : transitionFrame(transition, clock - change.startTime)
   const { sx, sy } = step
-  const fade = padFade ? padFadeLevel(padFade, clock) : 1
+  const fade = padFadeLevel(padFade, clock)
   const sleep = dotsVisibility(props.zs, t)
 
   const recoil =

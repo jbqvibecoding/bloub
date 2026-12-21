@@ -11,12 +11,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('updates a mounted Solid SVG in place and releases the pointer listener', () => {
+it('updates a mounted Solid SVG in place and removes it on disposal', () => {
   expect(isServer).toBe(false)
   const target = document.createElement('div')
   const [state, setState] = createSignal<StateId>('idle')
   const [size, setSize] = createSignal(45)
-  const detach = vi.spyOn(window, 'removeEventListener')
   let controls!: BloubBotRef
   const dispose = render(
     () =>
@@ -28,7 +27,6 @@ it('updates a mounted Solid SVG in place and releases the pointer listener', () 
           return size()
         },
         class: 'avatar',
-        follow: true,
         frozenAt: 0.5,
         ref: (avatar) => {
           controls = avatar
@@ -54,7 +52,6 @@ it('updates a mounted Solid SVG in place and releases the pointer listener', () 
   dispose()
   flush()
   expect(target.querySelector('svg')).toBeNull()
-  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
 })
 
 it('releases playback when the initial state handler disposes the root', () => {

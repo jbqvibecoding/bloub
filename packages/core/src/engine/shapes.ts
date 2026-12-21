@@ -245,5 +245,5 @@ function inkColor(value: string = DEFAULT_COLOR): string {
   )
 }
 
-export { SHAPES, SHAPE_BY_ID, DEFAULT_SHAPE, COLORS, COLOR_BY_ID, DEFAULT_COLOR, inkColor }
+export { SHAPES, SHAPE_BY_ID, DEFAULT_SHAPE, COLORS, DEFAULT_COLOR, inkColor }
 export type { ShapeId, BotShape, ColorId, BotColor }

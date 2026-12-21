@@ -159,4 +159,4 @@ function blinkScale(lid: number): number {
 }
 
 export { EYE_SPLIT, EYE_W, EYE_H, REST_GAZE, eyePoses, liveliness, blinkScale }
-export type { EyePose, HeadGaze, Liveliness, LivelinessOptions }
+export type { EyePose, HeadGaze }

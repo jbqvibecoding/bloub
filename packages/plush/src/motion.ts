@@ -461,7 +461,6 @@ export {
   ASLEEP_FACE,
   FAILED_ASPECT,
   openEye,
-  failedFace,
   failedPads,
   NO_PAD_FADE,
   padFadeLevel,
@@ -470,14 +469,10 @@ export {
   LID_FRINGE,
   LID_SOFT,
   LID_BANDS,
-  LID_MARGIN,
   unsquash,
   restCapsule,
   lidMask,
   faceOf,
-  THINK_X,
-  THINK_Y,
-  THINK_SCALE,
   EMERGE,
   NO_DOTS,
   dotsVisibility,
@@ -486,4 +481,4 @@ export {
   Z_LIFE,
   sleepZs,
 }
-export type { PadFade, LidMask, DotsTrack, PlushDot, PlushZ }
+export type { PadFade, DotsTrack }

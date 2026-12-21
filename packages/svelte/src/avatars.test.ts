@@ -14,7 +14,6 @@ afterEach(() => {
 it('updates a Svelte avatar and exposes playback controls through the instance', async () => {
   const target = document.createElement('div')
   const state = fromStore(writable<StateId>('idle'))
-  const detach = vi.spyOn(window, 'removeEventListener')
   const onBlockChange = vi.fn()
   const avatar = mount(BloubBot, {
     target,
@@ -24,7 +23,6 @@ it('updates a Svelte avatar and exposes playback controls through the instance',
       },
       onBlockChange,
       frozenAt: 0.5,
-      follow: true,
       class: 'assistant',
       size: 72,
     },
@@ -44,7 +42,6 @@ it('updates a Svelte avatar and exposes playback controls through the instance',
   avatar.renderAt(0.4)
   await unmount(avatar)
   expect(target.querySelector('svg')).toBeNull()
-  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
 })
 
 it('releases playback when the initial state handler unmounts the avatar', () => {

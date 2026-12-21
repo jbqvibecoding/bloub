@@ -122,4 +122,4 @@ function warpCanvas<Node>(h: SvgFactory<Node>, ref: unknown, size?: number) {
 }
 
 export { renderBody, bodyImage, warpCanvas }
-export type { PlushBodyView, BodyChange, PlushBodyProps }
+export type { BodyChange, PlushBodyProps }

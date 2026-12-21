@@ -110,4 +110,3 @@ function subscribeFrames(fps: number | undefined, callback: FrameListener): () =
 }
 
 export { subscribeFrames }
-export type { FrameListener }
