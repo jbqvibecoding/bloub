@@ -3,6 +3,7 @@ import { uniqueId } from '@meowsora/bloub-core/dom'
 import { createPlushDom } from '@meowsora/bloub-plush/dom'
 import type { PlushOptions } from '@meowsora/bloub-plush/dom'
 import { ASSET_URLS } from '#textures'
+import type { Changes } from '../update.js'
 
 /** Texture, animation and root SVG options for the vanilla avatar. */
 type PlushBotProps = PlushOptions
@@ -12,8 +13,8 @@ class PlushBot {
   /** The SVG appended to the target. */
   readonly svg: SVGSVGElement
 
-  /** Merge changes, keeping the current avatar visible until its replacement loads. */
-  readonly update: (changes: PlushBotProps) => void
+  /** Merge changes while the next texture loads. Pass undefined to clear an option. */
+  readonly update: (changes: Changes<PlushBotProps>) => void
 
   /** Stop animation and release listeners, pending texture requests and WebGL resources. */
   readonly destroy: () => void

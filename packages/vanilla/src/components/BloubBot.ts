@@ -1,6 +1,7 @@
 import { createFlatDom, uniqueId } from '@meowsora/bloub-core/dom'
 import type { FlatOptions, MountOptions } from '@meowsora/bloub-core/dom'
 import type { BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
+import type { Changes } from '../update.js'
 
 /** Appearance, playback and event handlers for the flat avatar. */
 type BloubBotProps = FlatOptions
@@ -10,8 +11,8 @@ class BloubBot implements BloubBotRef {
   /** The SVG appended to the target. */
   readonly svg: SVGSVGElement
 
-  /** Merge changed properties without restarting the clock. */
-  readonly update: (changes: BloubBotProps) => void
+  /** Merge changes without restarting the clock. Pass undefined to clear an option. */
+  readonly update: (changes: Changes<BloubBotProps>) => void
 
   /** Release subscriptions, event handlers and the mounted SVG. */
   readonly destroy: () => void
