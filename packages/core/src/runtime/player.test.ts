@@ -421,6 +421,19 @@ describe('playback and fixed frames', () => {
     expect(p.frame()).toEqual(settled)
   })
 
+  it('keeps a frozen preview when a parent renders before echoing its state', () => {
+    const onStateChange = vi.fn()
+    const props = { state: 'idle', frozenAt: 0, onStateChange } as const
+    const p = player(props)
+    const preview = p.renderAt(3)
+    expect(onStateChange).toHaveBeenCalledExactlyOnceWith('thinking')
+
+    p.update(props)
+    p.update({ ...props, state: 'thinking' })
+    expect(p.time()).toBe(3)
+    expect(p.frame()).toBe(preview)
+  })
+
   it.each([
     { initial: {}, next: {} },
     { initial: { frozenAt: 0 }, next: { frozenAt: 1 } },

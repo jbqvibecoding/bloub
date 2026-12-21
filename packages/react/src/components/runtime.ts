@@ -16,7 +16,7 @@ function usePlayer<Props extends PlaybackOptions, Frame>(props: Props, player: P
   const frame = useSyncExternalStore(player.subscribe, player.frame, player.frame)
   const frozen = props.frozenAt !== undefined
 
-  // Keep props stable across frames. An extra update can clear a pending preview before its state is echoed.
+  // Stable props keep frame notifications from triggering redundant player updates.
   useLayoutEffect(() => player.update(props), [player, props])
 
   useLayoutEffect(() => player.mount(element.current!), [player, element])

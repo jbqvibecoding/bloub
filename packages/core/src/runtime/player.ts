@@ -119,7 +119,6 @@ function createPlayer(initial: AvatarProps) {
     const next = still ?? engine.sample(seconds)
 
     if (!still) {
-      manualState = undefined
       lastRenderedBlock = -1
       next.eyes = stabilizeEyes(currentFrame.eyes, next.eyes, unitsPerPixel * PIXEL_TOLERANCE)
     }
@@ -137,7 +136,6 @@ function createPlayer(initial: AvatarProps) {
   let clock = phase
   let blockStart = clock - elapsed
   let lastRenderedBlock = -1
-  let manualState: StateId | undefined
   let revision = 0
   let onscreen = true
   let stirring = true
@@ -197,7 +195,6 @@ function createPlayer(initial: AvatarProps) {
     index = i
     elapsed = Math.max(0, from)
     blockStart = clock - elapsed
-    manualState = undefined
     lastRenderedBlock = -1
 
     enterBlock(engine, block.state, blockStart)
@@ -229,7 +226,6 @@ function createPlayer(initial: AvatarProps) {
 
     if (position.index !== lastRenderedBlock) {
       lastRenderedBlock = position.index
-      manualState = state
       props.onStateChange?.(state)
     }
 
@@ -402,7 +398,9 @@ function createPlayer(initial: AvatarProps) {
       updateGaze()
     }
 
-    if (props.follow !== previous.follow || props.frozenAt !== previous.frozenAt) {
+    const changedFrozenAt = props.frozenAt !== previous.frozenAt
+
+    if (props.follow !== previous.follow || changedFrozenAt) {
       follow()
     }
 
@@ -422,18 +420,20 @@ function createPlayer(initial: AvatarProps) {
 
     const current = blocks[index]
     const selected = props.state ?? current?.state ?? 'idle'
-    const echoed =
-      manualState !== undefined && props.state === manualState && props.frozenAt === previous.frozenAt
+
+    // A parent can render with its old state before echoing the preview from renderAt().
+    const preview = blocks[lastRenderedBlock]
+    const echoed = preview && !changedCycle && !changedFrozenAt && props.state === preview.state
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
-    manualState = undefined
+    const resetPreview = changedCycle || changedState || changedFrozenAt
 
     // Editing a future block invalidates previews but leaves the current block's callbacks valid.
     // Applying a different block advances the revision in apply().
-    if (changedState || props.frozenAt !== previous.frozenAt) {
+    if (changedState || changedFrozenAt) {
       revision++
     }
 
-    if (changedCycle) {
+    if (resetPreview) {
       lastRenderedBlock = -1
     }
 
@@ -500,13 +500,7 @@ function createPlayer(initial: AvatarProps) {
     let active = revision
     if (
       props.frozenAt !== undefined &&
-      (props.frozenAt !== previous.frozenAt ||
-        changedState ||
-        props.gaze !== previous.gaze ||
-        changedFace ||
-        changedShape ||
-        moved ||
-        changedCycle)
+      (resetPreview || props.gaze !== previous.gaze || changedFace || changedShape || moved)
     ) {
       active = ++revision
       lastRenderedBlock = -1

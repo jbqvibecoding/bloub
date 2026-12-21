@@ -24,6 +24,10 @@ If you copy WebP files for server rendering, update the source directory to `nod
 - Added Svelte 5.63 support in `@meowsora/bloub-svelte` and `@meowsora/bloub-svelte/plush`, including server rendering and `bind:this` playback controls.
 - All adapters share the same animation engine and texture playback through a pnpm workspace.
 
+### Playback
+
+`renderAt()` previews no longer jump back to `frozenAt` if the parent re-renders before applying the state from `onStateChange`.
+
 ## 2.0.2
 
 ### License
