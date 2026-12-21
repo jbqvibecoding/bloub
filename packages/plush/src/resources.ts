@@ -1,5 +1,6 @@
 import { NOTIF_BLUE } from '@meowsora/bloub-core/internal'
-import type { PlushPad, PlushState } from './catalogue.js'
+import type { BodySpec } from './appearance.js'
+import type { PlushState } from './catalogue.js'
 import { loadImage } from './image.js'
 import { tinted } from './tintImage.js'
 
@@ -25,8 +26,8 @@ function resource<T>(refresh: () => void) {
     return result
   }
 
-  function get(id: string, load: () => Promise<T>) {
-    if (id !== key) {
+  function get(id: string, load: () => Promise<T>, retryFailed = false) {
+    if (id !== key || (retryFailed && result === null)) {
       key = id
       result = undefined
       const request = load()
@@ -55,6 +56,7 @@ function createResources(refresh: () => void) {
   const bodies = resource<HTMLImageElement[]>(refresh)
   const dot = resource<string>(refresh)
   const notif = resource<string>(refresh)
+  let eyeBodyKey: string | undefined
 
   function bodyUrl(key: string, source: string, ink?: string) {
     if (ink === undefined) {
@@ -65,15 +67,22 @@ function createResources(refresh: () => void) {
     return tint.get(key, () => tinted(source, ink, 'body'))
   }
 
-  function eyesReady(pads: readonly PlushPad[], href: (file: string) => string, visible: boolean) {
+  function eyesReady({ key, pads, href }: BodySpec, visible: boolean) {
     if (!visible) {
       eyes.deactivate()
       return true
     }
 
+    // Custom bodies share eye files. A new selection retries only failed requests.
+    const changedBody = key !== eyeBodyKey
+    eyeBodyKey = key
     const names = new Set(pads.flatMap(({ images }) => [images.x, images.y]))
     const files = Array.from(names, href)
-    return !!eyes.get(JSON.stringify(files), () => Promise.all(files.map((file) => loadImage(file, null))))
+    return !!eyes.get(
+      JSON.stringify(files),
+      () => Promise.all(files.map((file) => loadImage(file, null))),
+      changedBody,
+    )
   }
 
   function loadBodies(before: string, after: string, warp: boolean) {

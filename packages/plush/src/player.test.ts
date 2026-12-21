@@ -451,6 +451,46 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('vita-body')
   })
 
+  it('retries failed shared eyes when selecting another custom shape', async () => {
+    let offline = true
+    const bot = mountPlush(async (url) => {
+      if (offline && url.endsWith('fred-eye0-x.webp')) {
+        throw new Error('missing eye')
+      }
+    })
+    const circle = { shape: 'circle', frozenAt: 0 } as const
+    await bot.render({ character: 'nexo', frozenAt: 0 })
+    await bot.render(circle)
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+
+    offline = false
+    await bot.render({ ...circle, size: 64 })
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+    await bot.render({ shape: 'ghost', frozenAt: 0 })
+    expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
+    await bot.render(circle)
+    expect(bot.body()?.getAttribute('href')).toContain('shape-circle')
+    expect(bot.images.filter((url) => url.endsWith('fred-eye0-x.webp'))).toHaveLength(2)
+  })
+
+  it('shares pending eye requests across custom shapes', async () => {
+    const pending = pendingImage()
+    const bot = mountPlush(async (url) => {
+      if (url.endsWith('fred-eye0-x.webp')) {
+        await pending.promise
+      }
+    })
+    await bot.render({ character: 'nexo', frozenAt: 0 })
+    await bot.render({ shape: 'circle', frozenAt: 0 })
+    await bot.render({ shape: 'ghost', frozenAt: 0 })
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+
+    pending.resolve()
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
+    expect(bot.images.filter((url) => url.endsWith('fred-eye0-x.webp'))).toHaveLength(1)
+  })
+
   it('retries the original body on re-entry even when its replacement also failed', async () => {
     const bot = mountPlush(async (url) => {
       if (url.endsWith('vita-body.webp')) {

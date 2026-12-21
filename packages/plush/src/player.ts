@@ -238,7 +238,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   function prepare() {
     const { body, source, character } = describeBody(props, assets)
     const showEyes = state !== 'asleep' && props.eyeScale !== 0
-    const eyesReady = resources.eyesReady(body.pads, body.href, showEyes)
+    const eyesReady = resources.eyesReady(body, showEyes)
     const url = resources.bodyUrl(body.key, source, character ? undefined : body.ink)
     body.url = url ?? null
     replaceBody(body, eyesReady)
