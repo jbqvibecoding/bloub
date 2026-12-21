@@ -1,7 +1,62 @@
-import { DEFAULT_EXPRESSION, EXPRESSIONS } from '@meowsora/bloub-core'
-import { EXPRESSION_BY_ID } from '@meowsora/bloub-core/internal'
+import { DEFAULT_EXPRESSION, EXPRESSIONS, inkColor } from '@meowsora/bloub-core'
+import { EXPRESSION_BY_ID, SHAPE_BY_ID } from '@meowsora/bloub-core/internal'
 import type { BotExpression, ExpressionId, EyeCfg } from '@meowsora/bloub-core'
+import { GENERIC_PAD, PLUSH_CHARACTER_BY_ID, shapeBody } from './catalogue.js'
+import type { PlushCharacterId, PlushPad, PlushShapeId, PlushState } from './catalogue.js'
+import type { PlushTransition } from './transition.js'
 
+/** Appearance, texture loading and playback controls for `PlushBot`. */
+interface PlushProps {
+  /** Preset that overrides `shape` and `color` and supplies the default face. */
+  character?: PlushCharacterId
+  /** Body shape when no character is selected. Defaults to `circle`. */
+  shape?: PlushShapeId
+  /** Tint for a custom shape as a palette name or `#RRGGBB`. Defaults to `ink`. */
+  color?: string
+  /** Plush animation to display. Defaults to `idle`. */
+  state?: PlushState
+  /** Preset ID or custom face for `idle` and `thinking`. Other states supply their own expressions. */
+  expression?: ExpressionId | BotExpression
+  /** How to switch characters, shapes or colors. Defaults to `flip`. Use `cut` to skip the animation. */
+  transition?: PlushTransition
+  /** Set eye size and spacing manually. Omit to adapt narrow eyes to size, use 1 for no widening or 0 to hide. */
+  eyeScale?: number
+  /** Width and height of the SVG in CSS pixels. Defaults to 320. */
+  size?: number
+  /** Maximum frames per second. Omit or pass zero to use the browser's refresh rate. */
+  fps?: number
+  /** Suspend playback offscreen or in a hidden tab. Defaults to `true`. */
+  autoPause?: boolean
+  /** Stop at rest after transitions settle. Active pointer tracking keeps the clock running. */
+  paused?: boolean
+  /** Sample at a fixed time in seconds. Body changes skip their transition while frozen. */
+  frozenAt?: number
+  /** Follow a non-touch pointer while `idle`. Other states keep their own gaze. */
+  follow?: boolean
+  /** Starting offset in seconds, read once on mount and ignored when `frozenAt` is set. */
+  initialPhase?: number
+  /**
+   * Public URL prefix for the WebP files. Include the trailing slash, as in `/images/`.
+   * This lets the server render preset character images. Custom colors still require browser tinting.
+   */
+  assetBase?: string
+  /** Accessible name for the SVG. Defaults to "Animated plush Bloub avatar". */
+  ariaLabel?: string
+}
+
+interface BodySpec {
+  url: string | null
+  crossOrigin?: 'anonymous'
+  radii: readonly number[]
+  key: string
+  ink: string
+  href: (file: string) => string
+  shape: PlushShapeId
+  pads: readonly [PlushPad, PlushPad]
+  face: BotExpression | null
+}
+
+const genericPads = [GENERIC_PAD, GENERIC_PAD] as const
 const NEUTRAL = EXPRESSION_BY_ID.get(DEFAULT_EXPRESSION)!
 
 function widen(eye: EyeCfg, gain: number): EyeCfg {
@@ -47,4 +102,26 @@ function plushExpression(
   return size <= 20 ? face.tiny : size <= 32 ? face.small : face.medium
 }
 
-export { NEUTRAL, plushExpression }
+function describeBody(props: PlushProps, assets: Readonly<Record<string, string>>) {
+  const character = props.character ? PLUSH_CHARACTER_BY_ID.get(props.character) : undefined
+  const shape = character?.shape ?? props.shape ?? 'circle'
+  const ink = character?.ink ?? inkColor(props.color).toLowerCase()
+  const base = props.assetBase
+  const href = (file: string) => (base ? `${base}${file}` : (assets[file] ?? ''))
+  const source = href(character?.body ?? shapeBody(shape))
+  const body: BodySpec = {
+    key: `${ink}|${source}`,
+    ink,
+    href,
+    url: character ? source : null,
+    shape,
+    radii: SHAPE_BY_ID.get(shape)?.radii ?? [],
+    pads: character?.pads ?? genericPads,
+    face: character?.face ?? null,
+  }
+
+  return { body, source, character }
+}
+
+export { NEUTRAL, describeBody, plushExpression }
+export type { BodySpec, PlushProps }

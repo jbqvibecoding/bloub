@@ -1,14 +1,11 @@
 import { HALF_VIEWBOX } from '@meowsora/bloub-core'
 import type { SvgFactory } from '@meowsora/bloub-core/runtime'
+import type { BodySpec } from './appearance.js'
 import type { PlushTransition, TransitionFrame } from './transition.js'
 import { VIEWBOX_SIZE } from './warp.js'
 import type { WarpTextures } from './warp.js'
 
-interface PlushBodyView {
-  url: string | null
-  crossOrigin?: 'anonymous'
-  radii: readonly number[]
-}
+type PlushBodyView = Pick<BodySpec, 'url' | 'crossOrigin' | 'radii'>
 
 interface BodyChange {
   before: PlushBodyView

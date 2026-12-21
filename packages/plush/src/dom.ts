@@ -1,15 +1,14 @@
+import { attributes, createDom, node, uniqueId } from '@meowsora/bloub-core/dom'
+import type { Appearance, Child, SvgNode } from '@meowsora/bloub-core/dom'
 import { renderAvatar } from '@meowsora/bloub-core/runtime'
 import type { BotLayerContext } from '@meowsora/bloub-core/runtime'
 import { createPlushPlayer } from './player.js'
-import type { PlushProps } from './player.js'
+import type { PlushFrame, PlushProps } from './player.js'
 import { renderBody, bodyImage, warpCanvas } from './body.js'
 import type { PlushBodyProps } from './body.js'
 import { renderLayer, renderEye } from './layer.js'
 import { createWarp } from './warp.js'
 import type { Warp } from './warp.js'
-
-import { attributes, createDom, node, uniqueId } from '@meowsora/bloub-core/dom'
-import type { Appearance, Child, SvgNode } from '@meowsora/bloub-core/dom'
 
 /** Texture, animation and root SVG options for the DOM renderer. */
 type PlushOptions = PlushProps & Appearance
@@ -45,7 +44,7 @@ function createRenderer(player: PlushPlayer) {
     )
   }
 
-  function render(props: PlushOptions, { view, frame }: ReturnType<PlushPlayer['frame']>, uid: string) {
+  function render(props: PlushOptions, { view, frame }: PlushFrame, uid: string) {
     pending = undefined
     canvas = undefined
 
