@@ -143,7 +143,7 @@ function patch(parent: Element, tree: SvgNode, previous?: SvgNode, root?: SVGSVG
     }
   }
 
-  // Match siblings in draw order. Keep the DOM, decoded images and canvas across ticks.
+  // Match siblings by position. A key change replaces the node in that slot, never reorders it.
   const before = previous?.children ?? []
 
   for (let i = 0; i < children.length; i++) {

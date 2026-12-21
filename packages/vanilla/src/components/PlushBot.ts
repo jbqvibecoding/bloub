@@ -3,6 +3,7 @@ import { uniqueId } from '@meowsora/bloub-core/dom'
 import { createPlushDom } from '@meowsora/bloub-plush/dom'
 import type { PlushOptions } from '@meowsora/bloub-plush/dom'
 import { ASSET_URLS } from '#textures'
+import { mergeUpdates } from '../update.js'
 import type { Changes } from '../update.js'
 
 /** Texture, animation and root SVG options for the vanilla avatar. */
@@ -23,7 +24,7 @@ class PlushBot {
     const avatar = createPlushDom(props, ASSET_URLS).mount({ target })
 
     this.svg = avatar.svg
-    this.update = avatar.update
+    this.update = mergeUpdates(props, avatar)
     this.destroy = avatar.destroy
   }
 

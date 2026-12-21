@@ -1,6 +1,7 @@
 import { createFlatDom, uniqueId } from '@meowsora/bloub-core/dom'
 import type { FlatOptions, MountOptions } from '@meowsora/bloub-core/dom'
 import type { BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
+import { mergeUpdates } from '../update.js'
 import type { Changes } from '../update.js'
 
 /** Appearance, playback and event handlers for the flat avatar. */
@@ -28,7 +29,7 @@ class BloubBot implements BloubBotRef {
     const avatar = player.mount({ target })
 
     this.svg = avatar.svg
-    this.update = avatar.update
+    this.update = mergeUpdates(props, avatar)
     this.destroy = avatar.destroy
     this.seek = (index, offset) => {
       if (avatar.active()) {

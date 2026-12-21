@@ -40,7 +40,26 @@ function attributes(props: Appearance) {
   }
 }
 
-/** Attach the same player to a framework-owned SVG or a new vanilla SVG. */
+function mountSvg(root: Root, tree: SvgNode) {
+  const target = 'svg' in root ? root.svg : root.target
+
+  if (!target || target.nodeType !== 1) {
+    throw new TypeError('Bloub requires a target element')
+  }
+
+  if ('svg' in root) {
+    // The framework keeps the root across hydration and teardown.
+    root.svg.replaceChildren()
+    patch(root.svg, tree, undefined, root.svg)
+    return root.svg
+  }
+
+  const svg = patch(target, tree) as SVGSVGElement
+  target.appendChild(svg)
+  return svg
+}
+
+/** Attach the same player to an existing SVG or a new SVG inside a container. */
 function createDom<Props extends { frozenAt?: number }, Frame>(
   initial: Props,
   player: Player<Props, Frame>,
@@ -57,27 +76,9 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
   }
 
   function mount(root: Root) {
-    const owned = 'target' in root
-    const target = owned ? root.target : root.svg
-
-    if (!target || target.nodeType !== 1) {
-      throw new TypeError('Bloub requires a target element')
-    }
-
     let props = initial
     let tree = render()
-
-    // A framework retains ownership of the root across hydration and teardown.
-    if (!owned) {
-      target.replaceChildren()
-    }
-
-    const svg = patch(target, tree, undefined, owned ? undefined : root.svg) as SVGSVGElement
-
-    if (owned) {
-      target.appendChild(svg)
-    }
-
+    const svg = mountSvg(root, tree)
     let destroyed = false
     let stopObserving: (() => void) | undefined
 
@@ -87,7 +88,7 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
       }
 
       const next = renderer.render(props, player.frame(), uid)
-      patch(target, next, tree)
+      patch(svg, next, tree)
       tree = next
       if (renderer.afterRender?.()) {
         draw()
@@ -110,13 +111,14 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
       throw error
     }
 
-    function update(changes: Props) {
+    // Each adapter supplies a complete set of props, regardless of who owns the SVG.
+    function update(next: Props) {
       if (destroyed) {
         return
       }
 
       const frozen = props.frozenAt !== undefined
-      props = owned ? { ...props, ...changes } : changes
+      props = next
       const before = tree
       player.update(props)
 
@@ -147,7 +149,7 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
       renderer.dispose?.()
       release(tree)
 
-      if (owned) {
+      if ('target' in root) {
         svg.remove()
       }
     }
