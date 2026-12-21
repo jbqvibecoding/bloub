@@ -4,50 +4,13 @@ import { BloubBot, BotEngine, createAvatars } from './index.js'
 import { PlushBot } from './plush/index.js'
 import * as warp from '../../plush/src/warp.js'
 import * as tint from '../../plush/src/tintImage.js'
+import { manualClock } from '../../../tests/helpers/clock.js'
+import { stubImages } from '../../../tests/helpers/images.js'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
-
-function manualClock() {
-  let time = 0
-  let pending: FrameRequestCallback | undefined
-
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    pending = callback
-    return 1
-  })
-
-  vi.stubGlobal('cancelAnimationFrame', () => {
-    pending = undefined
-  })
-
-  return {
-    running: () => !!pending,
-    tick(count = 1) {
-      for (let i = 0; i < count && pending; i++) {
-        const callback = pending
-        pending = undefined
-        callback(time)
-        time += 20
-      }
-    },
-  }
-}
-
-function stubImages() {
-  vi.stubGlobal(
-    'Image',
-    class {
-      onload!: () => void
-
-      set src(_url: string) {
-        queueMicrotask(this.onload)
-      }
-    },
-  )
-}
 
 it('rejects a missing mount target before scheduling a frame', () => {
   const clock = manualClock()
@@ -55,7 +18,7 @@ it('rejects a missing mount target before scheduling a frame', () => {
 
   expect(() => new BloubBot({ target })).toThrow('Bloub requires a target element')
   expect(() => new PlushBot({ target })).toThrow('Bloub requires a target element')
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
 })
 
 it('patches a stable SVG in place and removes only its own nodes and listeners', () => {
@@ -79,7 +42,7 @@ it('patches a stable SVG in place and removes only its own nodes and listeners',
   expect(observe).not.toHaveBeenCalled()
 
   bot.update({ frozenAt: 0.25, className: 'assistant', style: 'display:block' })
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
   expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.25).bodyPath)
   bot.update({ ariaLabel: 'New label', className: undefined })
   expect(svg.getAttribute('aria-label')).toBe('New label')
@@ -89,13 +52,13 @@ it('patches a stable SVG in place and removes only its own nodes and listeners',
   expect(svg.querySelector('rect')?.getAttribute('fill')).toBe('#8b5cf6')
 
   bot.update({ frozenAt: undefined })
-  expect(clock.running()).toBe(true)
+  expect(clock.running).toBe(true)
   bot.destroy()
   bot.destroy()
   bot.update({ state: 'idle' })
   expect(target.children).toHaveLength(1)
   expect(target.firstChild).toBe(sibling)
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
   expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
 })
 
@@ -219,10 +182,10 @@ it.each(['complete', 'unmount', 'fallback'])('handles WebGL warp lifecycle on %s
   if (mode === 'complete') {
     clock.tick(80)
     expect(bot.svg.querySelector('canvas')).toBeNull()
-    expect(clock.running()).toBe(false)
+    expect(clock.running).toBe(false)
   }
 
   bot.destroy()
   expect(gl.dispose).toHaveBeenCalledOnce()
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
 })

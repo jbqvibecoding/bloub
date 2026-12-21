@@ -9,6 +9,8 @@ import { PlushBot } from '../plush/index.js'
 import type { PlushBotProps } from '../plush/index.js'
 import * as tint from '../../../plush/src/tintImage.js'
 import * as warp from '../../../plush/src/warp.js'
+import { manualClock } from '../../../../tests/helpers/clock.js'
+import { stubImages } from '../../../../tests/helpers/images.js'
 
 let app: App | undefined
 
@@ -19,29 +21,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function manualClock() {
-  let pending: FrameRequestCallback | undefined
-  let time = 0
-
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    pending = callback
-    return 1
-  })
-  vi.stubGlobal('cancelAnimationFrame', () => {
-    pending = undefined
-  })
-
-  return {
-    running: () => Boolean(pending),
-    async tick(count = 1) {
-      for (let i = 0; i < count && pending; i++) {
-        const callback = pending
-        pending = undefined
-        callback(time)
-        time += 20
-        await nextTick()
-      }
-    },
+async function tick(clock: ReturnType<typeof manualClock>, count: number) {
+  for (let i = 0; i < count && clock.running; i++) {
+    clock.tick()
+    await nextTick()
   }
 }
 
@@ -49,16 +32,7 @@ function mountPlush(initial: PlushBotProps) {
   const props = shallowRef(initial)
   const host = document.createElement('div')
 
-  vi.stubGlobal(
-    'Image',
-    class {
-      onload!: () => void
-
-      set src(_url: string) {
-        queueMicrotask(this.onload)
-      }
-    },
-  )
+  stubImages()
 
   app = createApp(() => h(PlushBot, props.value))
   app.mount(host)
@@ -102,15 +76,15 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
   bot.value!.renderAt(0.5)
   await nextTick()
   expect(onStateChange).toHaveBeenLastCalledWith('idle')
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
 
   props.value = { state: 'idle', follow: true }
   await nextTick()
-  expect(clock.running()).toBe(true)
-  await clock.tick(3)
+  expect(clock.running).toBe(true)
+  await tick(clock, 3)
   app.unmount()
   app = undefined
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
   expect(bot.value).toBeNull()
 })
 
@@ -183,7 +157,7 @@ it('switches characters, handles image errors and tints custom shapes', async ()
   expect(host.querySelector('mask path')).toBeTruthy()
   props.value = { shape: 'ghost', color: 'blue', frozenAt: 1 }
   await vi.waitFor(() => expect(image().getAttribute('href')).toBe('/tinted.webp'))
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
 })
 
 it('draws and disposes WebGL during a paused warp', async () => {
@@ -191,27 +165,27 @@ it('draws and disposes WebGL during a paused warp', async () => {
   const gl = { draw: vi.fn(), dispose: vi.fn() }
   vi.spyOn(warp, 'createWarp').mockReturnValue(gl)
   const { props, host } = mountPlush({ character: 'nexo', paused: true })
-  await clock.tick(80)
+  await tick(clock, 80)
   props.value = { character: 'vita', paused: true, transition: 'warp' }
   await vi.waitFor(() => expect(host.querySelector('canvas')).toBeTruthy())
-  await clock.tick(80)
+  await tick(clock, 80)
   expect(gl.draw.mock.calls.length).toBeGreaterThan(1)
   expect(gl.dispose).toHaveBeenCalledOnce()
   expect(host.querySelector('image')?.getAttribute('href')).toContain('vita-body')
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
 })
 
 it('freezes the incoming face and body together during a flip', async () => {
   const clock = manualClock()
   const { props, host } = mountPlush({ character: 'nexo', paused: true })
-  await clock.tick(80)
+  await tick(clock, 80)
   props.value = { character: 'vita', paused: true, transition: 'flip' }
-  await vi.waitFor(() => expect(clock.running()).toBe(true))
-  await clock.tick(2)
+  await vi.waitFor(() => expect(clock.running).toBe(true))
+  await tick(clock, 2)
   expect(host.querySelector('image')?.getAttribute('href')).toContain('nexo-body')
   props.value = { character: 'vita', frozenAt: 0 }
   await nextTick()
   expect(host.querySelector('image')?.getAttribute('href')).toContain('vita-body')
   expect(host.querySelector('svg svg image')?.getAttribute('href')).toContain('vita-eye')
-  expect(clock.running()).toBe(false)
+  expect(clock.running).toBe(false)
 })

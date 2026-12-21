@@ -16,7 +16,6 @@ function advanceSecond(timer: ReturnType<typeof manualClock>, start = 0) {
 function player(initial: AvatarProps, timer = manualClock()) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   const playback = createPlayer(initial)
-  let now = 1000
 
   if (initial.follow) {
     vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100))
@@ -33,11 +32,7 @@ function player(initial: AvatarProps, timer = manualClock()) {
     ...playback,
     timer,
     unmount,
-    advance(count: number, step = 20) {
-      for (let i = 0; i < count && timer.running; i++) {
-        timer.advance((now += step))
-      }
-    },
+    advance: timer.tick,
 
     renderAt(seconds: number) {
       playback.renderAt(seconds)

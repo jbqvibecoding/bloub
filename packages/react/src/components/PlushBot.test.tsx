@@ -7,6 +7,8 @@ import type { PlushBotProps } from './PlushBot'
 import { ASSET_URLS } from '#textures'
 import { PLUSH_CHARACTER_BY_ID, PLUSH_STATES } from '../../../plush/src/catalogue.js'
 import * as tint from '../../../plush/src/tintImage.js'
+import { manualClock } from '../../../../tests/helpers/clock.js'
+import { stubImages } from '../../../../tests/helpers/images.js'
 
 function bodyGeometry(host: HTMLElement) {
   const image = host.querySelector('svg image')!
@@ -40,32 +42,10 @@ function mountPlush(
 ) {
   const host = document.createElement('div')
   const root = createRoot(host)
-  const images: string[] = []
-  let time = 1000
-  let pending: FrameRequestCallback | undefined
+  const clock = manualClock()
+  const images = stubImages(loadTexture)
 
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    pending = callback
-
-    return 1
-  })
-  vi.stubGlobal('cancelAnimationFrame', () => {
-    pending = undefined
-  })
-  vi.stubGlobal(
-    'Image',
-    class {
-      onload!: () => void
-      onerror!: () => void
-      crossOrigin: string | null = null
-
-      set src(url: string) {
-        images.push(url)
-        void loadTexture(url, this.crossOrigin).then(this.onload, this.onerror)
-      }
-    },
-  )
   const load = vi.spyOn(tint, 'tinted').mockImplementation(async (url, hex) => url + hex)
 
   onTestFinished(async () => {
@@ -82,11 +62,8 @@ function mountPlush(
   }
 
   async function advance(frames = 80) {
-    for (let i = 0; i < frames && pending; i++) {
-      const callback = pending
-      pending = undefined
-      time += 20
-      await act(async () => callback(time))
+    for (let i = 0; i < frames && clock.running; i++) {
+      await act(async () => clock.tick())
     }
   }
 
@@ -106,7 +83,7 @@ function mountPlush(
     body: () => host.querySelector('image[width="316"]'),
     eyeWidth: () => Number(host.querySelector('svg svg')!.getAttribute('width')),
     eyeTransform: () => host.querySelector('g[transform*="matrix"]')?.getAttribute('transform'),
-    running: () => pending !== undefined,
+    running: () => clock.running,
   }
 }
 
