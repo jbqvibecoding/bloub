@@ -1,25 +1,33 @@
 # Bloub
 
-Use English throughout the repository, including filenames, code, documentation and UI labels.
+Use English for filenames, code, documentation, UI labels and Git messages.
 
-## Library
+## Package boundaries
 
-- Support browser and server rendering from `@meowsora/bloub` (vanilla JS), `@meowsora/bloub-react`,
-  `@meowsora/bloub-vue`, `@meowsora/bloub-solid`, `@meowsora/bloub-svelte` and their `/plush` entries.
-  Flat-only builds must exclude plush code and images.
-- Keep React external. Match its version range in `peerDependencies` and `devDependencies`.
-- Keep Vue, Solid and Svelte external in their respective adapters. Keep the vanilla package free of framework dependencies.
-- Build with `tsconfig.lib.json`. Use `.js` in relative module paths so Node can resolve the compiled files.
-- Keep public exports, types and README examples in sync.
-- Keep the engine independent of React, the DOM and wall-clock time. Preserve measured constants.
-- Keep the React demo and its Vite configuration in `playground/`. Use public IDs as labels.
-- Keep shared code independent of plush modules.
-- Ship the MIT `LICENSE` and preserve upstream credits and copyright notices.
+- `packages/core/src/engine/` samples animation frames. Keep it independent of frameworks,
+  the DOM and the system clock. Preserve measured constants.
+- `packages/core/src/runtime/` owns playback, scheduling and shared SVG rendering.
+  `packages/core/src/dom/` mounts and patches SVG nodes. Neither may depend on plush code.
+- `packages/plush/` owns character data, WebP sources, tinting, transitions and texture loading.
+  Each adapter ships its own `dist/plush/assets/`. Flat bundles must contain no plush code or images.
+- `@meowsora/bloub` is vanilla JavaScript. React, Vue, SolidJS and Svelte use the
+  `-react`, `-vue`, `-solid` and `-svelte` packages. Support browser and server rendering for
+  the flat entry and `/plush` in each package.
+- Keep framework dependencies external and vanilla framework-free. Match React's peer and
+  development ranges. Keep framework lifecycle and reactivity in the adapters.
+- React and Vue render native nodes. Solid and Svelte retain the root SVG across hydration
+  and delegate its children to the DOM renderer. Vanilla owns the SVG it appends.
+- Keep the React demo and Vite configuration in `playground/`. Use public IDs as labels.
 
-## Upstream licensing
+## Public API and types
 
-- [NorbertBodziony/bloub v0.8.0](https://github.com/NorbertBodziony/bloub/tree/37daa9b63205ebbd5fba7008df150f80ba263b05) is the last fully MIT-licensed upstream release.
-- Implement later plush improvements independently. Do not import noncommercial code or artwork.
+- Keep entry points, declarations, README examples and the [reference](./docs/avatars.md) in sync.
+  Describe user-visible changes under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
+- Check the installed declarations when changing props, events, refs or exports. Keep required
+  fields required. In vanilla updates an omitted field keeps its value and `undefined` resets it.
+- Export shared internals only where another module needs them. Review the adapter re-exports
+  before adding to a shared entry. Check declaration output before removing a type export.
+- Build with `tsconfig.lib.json`. Use `.js` for relative imports between compiled modules.
 
 ## Code style
 
@@ -39,70 +47,42 @@ Apply these rules to new and changed code, tests, templates and examples. Leave 
 - Separate multiline declarations and distinct steps with one blank line. Group related short declarations.
 - Write one configuration property per line. Expand nested objects even with one property.
 
-## Development
+## Development and verification
 
-- Use the pnpm version pinned in `package.json`. Install with `pnpm install --frozen-lockfile`.
-  Start the playground with `pnpm dev`.
-- Choose compatible stable dependencies. Commit `pnpm-lock.yaml` with dependency changes.
-- Run `pnpm assets` after changing WebP files or `tools/assets.ts`.
-- Run `pnpm verify` after code or configuration changes.
-  Use `pnpm test:package` to check each installed package and build flat and plush examples separately.
-- Run only `pnpm build` in `prepack`. Verification packs the workspace with lifecycle scripts disabled.
-- Exclude build output, tarballs and temporary projects from Git. Publish to npm only on explicit request.
+- Use Node.js 26 and the pnpm version in `package.json`. Run `pnpm install --frozen-lockfile`
+  at the root. Start the playground with `pnpm dev`.
+- Choose compatible stable dependencies and commit `pnpm-lock.yaml` with dependency changes.
+  The Vue consumer has a separate compiler for `vue-tsc`. Verify its templates before changing that setup.
+- Run `pnpm assets` after editing WebP files or `tools/assets.ts`.
+- Add focused regression tests beside the code that owns the behavior. Cover shared playback
+  once in core or plush. Test framework-specific behavior in its adapter. Use `tests/integration/`
+  for cross-package comparisons and `tests/consumers/` for installed packages.
+- Run `pnpm verify` after code or configuration changes. With Chrome installed, use
+  `BLOUB_BROWSER=1 pnpm verify` to include CI's browser interactions.
+  For a focused check, run `pnpm test:package vue` or replace `vue` with another adapter name.
+- Keep build output, tarballs and temporary projects out of Git. Run only `pnpm build` in
+  `prepack`. The full package check builds once, packs with scripts disabled and records the
+  verified tarballs. Publish only on explicit request. See [release steps](./CONTRIBUTING.md#prepare-a-release).
+
+## Licensing
+
+Ship the MIT `LICENSE` and preserve upstream credits and copyright notices.
+[NorbertBodziony/bloub v0.8.0](https://github.com/NorbertBodziony/bloub/tree/37daa9b63205ebbd5fba7008df150f80ba263b05)
+is the last fully MIT-licensed upstream release. Implement later plush improvements independently.
+Do not import noncommercial code or artwork.
 
 ## Git Commit
 
-Write commit messages in English using Conventional Commits.
+Use Conventional Commits in English. Both commits and branches use one of
+`feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `style`, `build`, `chore` or `ci`.
 
-```text
-<type>[optional scope][!]: <description>
-
-[optional body]
-```
-
-| Allowed type | Use for                                                    |
-| ------------ | ---------------------------------------------------------- |
-| `feat`       | New features                                               |
-| `fix`        | Bug fixes                                                  |
-| `refactor`   | Restructuring code without adding features or fixing bugs  |
-| `perf`       | Performance improvements                                   |
-| `docs`       | Documentation changes                                      |
-| `test`       | Adding, changing or removing tests                         |
-| `style`      | Formatting or whitespace changes that preserve behavior    |
-| `build`      | Build system or dependency changes                         |
-| `chore`      | Maintenance that preserves application behavior            |
-| `ci`         | Continuous integration configuration, scripts or workflows |
-
-- Make the subject clear without the diff. Name the affected component or behavior and what changed.
-  Avoid vague subjects like `fix issues`.
-- Put an optional scope in parentheses. To mark a breaking change, place `!` immediately before `:`,
+- Write `<type>[optional scope][!]: <description>`. Name the affected behavior and change.
+- Put the scope in parentheses and mark a breaking change with `!` immediately before the colon,
   as in `refactor(api)!: remove internal helpers from public exports`.
-- Use the optional body for context. Use `- ` bullets for multiple items.
-- Omit `Co-Authored-By`, AI credits, generated-by notices and all other attribution trailers.
+- Separate the optional body from the subject with a blank line. Use `- ` bullets for multiple items.
+- Omit attribution trailers, including AI credits, generated-by notices and `Co-Authored-By`.
 
-# Git Branch
+## Git Branch
 
-Use the following branch naming format:
-
-```text
-<type>/<short-description>
-```
-
-Allowed types:
-
-- `feat`: Introduces a new feature to the codebase.
-- `fix`: Patches a bug in the codebase.
-- `refactor`: Refactors code without fixing a bug or adding a feature.
-- `perf`: Improves code performance.
-- `docs`: Changes documentation.
-- `test`: Adds, removes, or modifies tests.
-- `style`: Changes code style without affecting its meaning, such as formatting or whitespace.
-- `build`: Changes the build system, dependencies, or external dependencies.
-- `chore`: Performs maintenance tasks that do not modify application behavior.
-- `ci`: Changes continuous integration configuration, scripts, or workflows.
-
-Requirements:
-
-- Write branch names in English.
-- Format the short description in lowercase kebab-case.
-- Keep the short description concise and specific.
+Use `<type>/<short-description>` with a type from [Git Commit](#git-commit).
+Write a concise, specific description in lowercase English kebab-case, such as `fix/retain-playback-offset`.

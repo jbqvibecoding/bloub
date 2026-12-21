@@ -1,9 +1,6 @@
 packages:
   - packages/*
-  # vue-tsc 3 requires its own TypeScript 6 compiler.
+  # vue-tsc 3.4.3 loads typescript/lib/tsc, which TypeScript 7 no longer exports.
   - tests/consumers/vue
 minimumReleaseAgeExclude:
-  - '@solidjs/signals@2.0.6'
-  - '@solidjs/web@2.0.6'
-  - solid-js@2.0.6
   - svelte@5.63.0
