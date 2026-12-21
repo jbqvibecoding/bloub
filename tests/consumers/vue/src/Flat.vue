@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue'
 import { BloubBot } from '@meowsora/bloub-vue'
-import type { BloubBotRef, StateId } from '@meowsora/bloub-vue'
+import type { StateId } from '@meowsora/bloub-vue'
 
-const avatar = useTemplateRef<BloubBotRef>('avatar')
+const avatar = useTemplateRef('avatar')
 const state = ref<StateId>('idle')
 </script>
 

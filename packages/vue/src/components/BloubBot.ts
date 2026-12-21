@@ -29,7 +29,8 @@ const BloubBot = defineComponent({
   slots: Object as SlotsType<{
     layer: BotLayerContext
   }>,
-  setup(props, { slots, emit, expose }) {
+  expose: ['svg', 'seek', 'renderAt'],
+  setup(props, { slots, emit }) {
     const uid = useId()
 
     function options(): BloubBotProps {
@@ -47,14 +48,22 @@ const BloubBot = defineComponent({
     const player = createPlayer(options())
     const { svg, frame } = usePlayer(options, player)
 
-    expose({
-      svg,
+    return {
+      get svg() {
+        return svg.value!
+      },
+
       seek: player.seek,
       renderAt: player.renderAt,
-    })
 
-    return () =>
-      renderAvatar<VNodeChild>(svgNode, props, player, frame.value, uid, { ref: svg }, slots.layer)
+      renderSvg() {
+        return renderAvatar<VNodeChild>(svgNode, props, player, frame.value, uid, { ref: svg }, slots.layer)
+      },
+    }
+  },
+
+  render() {
+    return this.renderSvg()
   },
 })
 
