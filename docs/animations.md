@@ -101,6 +101,8 @@ Use `totalDuration(cycle)` for the timeline length, `offsetOf(cycle, index)` for
 
 When playback or a seek changes blocks, the avatar calls `onBlockChange(index)`, `onElapsedChange(seconds)`, then `onStateChange(state)`. A seek within the same block reports only elapsed time and state. In Vue templates, listen for `@block-change`, `@elapsed-change`, and `@state-change`.
 
+`renderAt()` calls `onStateChange(state)` on the first preview and whenever the preview moves to a different block. Consecutive previews within the same block trigger the callback only once.
+
 A new seek or an unmount inside a callback cancels the remaining notifications for the old position. After unmount, saved playback controls have no effect.
 
 ### Edit a cycle
