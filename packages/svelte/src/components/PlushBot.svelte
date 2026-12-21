@@ -1,32 +1,26 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte'
+  import { untrack } from 'svelte'
   import { createPlushDom } from '@meowsora/bloub-plush/dom'
   import { ASSET_URLS } from '#textures'
   import type { PlushBotProps } from '../props.js'
+  import { renderSvg } from './runtime.js'
 
   const props: PlushBotProps = $props()
   const id = $props.id()
 
-  function options() {
-    return { ...props, className: props.class }
-  }
+  const options = $derived({ ...props, className: props.class })
 
-  const avatar = createPlushDom(untrack(options), ASSET_URLS, 'svelte-' + id)
-  const initial = avatar.preview()
-  let svg: SVGSVGElement
-  let mounted: ReturnType<typeof avatar.mount> | undefined
-
-  onMount(() => {
-    mounted = avatar.mount({ svg })
-    return mounted.destroy
-  })
+  const initial = untrack(() => options)
+  const avatar = createPlushDom(initial, ASSET_URLS, 'svelte-' + id)
+  const view = renderSvg(avatar, initial)
+  const svg = $derived(view.svg)
 
   $effect(() => {
-    const next = options()
-    untrack(() => mounted?.update(next))
+    const next = options
+    untrack(() => view.update(next))
   })
 
   export { svg }
 </script>
 
-<svg {...initial.attributes} bind:this={svg}>{@html initial.content}</svg>
+{@render view.root()}

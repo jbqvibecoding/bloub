@@ -1,4 +1,4 @@
-import { createEffect, onCleanup } from 'solid-js'
+import { createEffect, onCleanup, untrack } from 'solid-js'
 import { dynamic, isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 
@@ -16,12 +16,15 @@ function renderSvg<Props>(
   attach: (svg: SVGSVGElement) => void,
 ): JSX.Element {
   let mounted: ReturnType<typeof avatar.mount> | undefined
+  const initial = untrack(options)
   let current: Props | undefined
 
   // Solid 2 assigns hydration IDs to effects on both sides of the render.
   createEffect(options, (next) => {
-    current = next
-    mounted?.update(next)
+    if (next !== initial) {
+      current = next
+      mounted?.update(next)
+    }
   })
 
   if (isServer) {

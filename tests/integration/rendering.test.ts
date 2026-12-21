@@ -6,7 +6,7 @@ import { renderToString as renderSolid } from '@solidjs/web'
 import { render as renderSvelte } from 'svelte/server'
 import { h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { BloubBot } from '@meowsora/bloub'
 import { PlushBot } from '@meowsora/bloub/plush'
 import { BloubBot as ReactFlat, POSES, STATES } from '@meowsora/bloub-react'
@@ -76,4 +76,16 @@ it.each(PLUSH_STATES)('renders matching plush SVG geometry for %s', async (state
   expect(geometry(await renderToString(h(VuePlush, props)))).toEqual(reference)
   expect(geometry(renderSolid(() => createComponent(SolidPlush, props)))).toEqual(reference)
   expect(geometry(renderSvelte(SveltePlush, { props }).body)).toEqual(reference)
+})
+
+it('renders Svelte on the server even when a DOM shim is present', () => {
+  vi.stubGlobal('document', document)
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const flat = renderSvelte(SvelteFlat, { props: { size: 48 } })
+  const plush = renderSvelte(SveltePlush, { props: { character: 'nexo', assetBase: '/img/' } })
+  expect(flat.body).toContain('<mask')
+  expect(plush.body).toContain('/img/nexo-body.webp')
 })

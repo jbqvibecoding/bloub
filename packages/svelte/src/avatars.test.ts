@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte'
 import { fromStore, writable } from 'svelte/store'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BloubBot, BotEngine } from './index.js'
-import type { StateId } from './index.js'
+import type { BotLayerContext, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
 
 afterEach(() => {
@@ -90,5 +90,33 @@ it('tracks a reactive block in the same cycle array', async () => {
   state.current = 'thinking'
   flushSync()
   expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+  await unmount(avatar)
+})
+
+it('mounts directly into an empty SVG and draws each pose once', async () => {
+  const target = document.createElement('div')
+  const times: number[] = []
+
+  function layer(context: BotLayerContext) {
+    times.push(context.time())
+  }
+
+  const time = fromStore(writable(0))
+  const avatar = mount(BloubBot, {
+    target,
+    props: {
+      layer,
+      get frozenAt() {
+        return time.current
+      },
+    },
+  })
+  expect(target.querySelector('svg')!.childElementCount).toBe(0)
+  flushSync()
+  expect(times).toEqual([0])
+
+  time.current = 0.5
+  flushSync()
+  expect(times).toEqual([0, 0.5])
   await unmount(avatar)
 })

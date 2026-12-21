@@ -3,7 +3,7 @@ import { createComponent, createSignal, createStore, flush } from 'solid-js'
 import { isServer, render } from '@solidjs/web'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { BloubBot, BotEngine, makeBlock } from './index.js'
-import type { BloubBotRef, StateId } from './index.js'
+import type { BloubBotRef, BotLayerContext, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
 
 afterEach(() => {
@@ -99,4 +99,32 @@ it('tracks edits to a cycle in a Solid store', () => {
   })
   flush()
   expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+})
+
+it('draws a frozen custom layer once per pose', () => {
+  const target = document.createElement('div')
+  const times: number[] = []
+
+  function layer(context: BotLayerContext) {
+    times.push(context.time())
+  }
+
+  const [time, setTime] = createSignal(0)
+  const dispose = render(
+    () =>
+      createComponent(BloubBot, {
+        layer,
+        get frozenAt() {
+          return time()
+        },
+      }),
+    target,
+  )
+  onTestFinished(dispose)
+  flush()
+  expect(times).toEqual([0])
+
+  setTime(0.5)
+  flush()
+  expect(times).toEqual([0, 0.5])
 })

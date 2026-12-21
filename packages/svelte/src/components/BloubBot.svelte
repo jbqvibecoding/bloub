@@ -1,34 +1,30 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte'
+  import { untrack } from 'svelte'
   import { snapshotCycle } from '@meowsora/bloub-core/runtime'
   import { createFlatDom } from '@meowsora/bloub-core/dom'
   import type { BloubBotProps } from '../props.js'
+  import { renderSvg } from './runtime.js'
 
   const props: BloubBotProps = $props()
   const id = $props.id()
 
-  function options() {
+  const options = $derived.by(() => {
     const { class: className, cycle, ...rest } = props
     return { ...rest, className, cycle: snapshotCycle(cycle) }
-  }
-
-  const avatar = createFlatDom(untrack(options), 'svelte-' + id)
-  const initial = avatar.preview()
-  const { seek, renderAt } = avatar
-  let svg: SVGSVGElement
-  let mounted: ReturnType<typeof avatar.mount> | undefined
-
-  onMount(() => {
-    mounted = avatar.mount({ svg })
-    return mounted.destroy
   })
 
+  const initial = untrack(() => options)
+  const avatar = createFlatDom(initial, 'svelte-' + id)
+  const { seek, renderAt } = avatar
+  const view = renderSvg(avatar, initial)
+  const svg = $derived(view.svg)
+
   $effect(() => {
-    const next = options()
-    untrack(() => mounted?.update(next))
+    const next = options
+    untrack(() => view.update(next))
   })
 
   export { svg, seek, renderAt }
 </script>
 
-<svg {...initial.attributes} bind:this={svg}>{@html initial.content}</svg>
+{@render view.root()}
