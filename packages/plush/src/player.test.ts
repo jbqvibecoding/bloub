@@ -691,6 +691,76 @@ describe('plush freeze recovery', () => {
 })
 
 describe('plush texture changes', () => {
+  it.each(['at the start of', 'during'])(
+    'keeps hidden eye pads out of the DOM when revealing the eyes %s sleep',
+    async (when) => {
+      const bot = mountPlush()
+      const hidden = {
+        character: 'vita',
+        eyeScale: 0,
+      } as const
+      await bot.render(hidden)
+      bot.clock.tick(80)
+      expect(bot.host.querySelector('image[href*="vita-eye"]')).toBeNull()
+
+      if (when === 'during') {
+        await bot.render({ ...hidden, state: 'asleep' })
+        bot.clock.tick(5)
+      }
+
+      await bot.render({
+        character: 'vita',
+        eyeScale: 1,
+        state: 'asleep',
+      })
+      expect(bot.host.querySelector('image[href*="vita-eye"]')).toBeNull()
+      expect(bot.host.querySelectorAll('g[transform*="matrix"] > path')).toHaveLength(2)
+      bot.clock.tick(80)
+      expect(bot.images.some((url) => url.includes('vita-eye'))).toBe(false)
+      expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+
+      await bot.render({ character: 'vita' })
+      bot.clock.tick(80)
+      expect(bot.host.querySelector('image[href*="vita-eye"]')).toBeTruthy()
+    },
+  )
+
+  it('skips open-eye textures when switching directly to a sleeping character', async () => {
+    const bot = mountPlush()
+    await bot.render({ character: 'nexo' })
+    bot.clock.tick(80)
+
+    const vita = {
+      character: 'vita',
+      assetBase: '/two/',
+      transition: 'cut',
+    } as const
+    await bot.render({ ...vita, state: 'asleep' })
+    expect(bot.body()?.getAttribute('href')).toBe('/two/vita-body.webp')
+    expect(bot.host.querySelector('image[href*="vita-eye"]')).toBeNull()
+    expect(bot.images.some((url) => url.includes('vita-eye'))).toBe(false)
+    bot.clock.tick(80)
+    expect(bot.host.querySelectorAll('g[transform*="matrix"] > path')).toHaveLength(2)
+    expect(bot.clock.running).toBe(false)
+
+    await bot.render(vita)
+    bot.clock.tick(80)
+    expect(bot.host.querySelector('image[href^="/two/vita-eye"]')).toBeTruthy()
+  })
+
+  it('fades the current eyes when the same character falls asleep', async () => {
+    const bot = mountPlush()
+    await bot.render({ character: 'nexo' })
+    bot.clock.tick(80)
+
+    await bot.render({ character: 'nexo', state: 'asleep' })
+    bot.clock.tick(5)
+    expect(bot.host.querySelector('image[href*="nexo-eye"]')).toBeTruthy()
+    expect(bot.host.querySelectorAll('g[transform*="matrix"] > path')).toHaveLength(2)
+    bot.clock.tick(80)
+    expect(bot.host.querySelector('image[href*="nexo-eye"]')).toBeNull()
+  })
+
   it('avoids requesting eyes from the old character under the new asset base on a cut', async () => {
     const bot = mountPlush()
     await bot.render({

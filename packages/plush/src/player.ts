@@ -258,9 +258,16 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
     // Eye-pad fades belong to a single character and texture directory.
     const key = current().key
-    if (key !== padBodyKey) {
+    const changedBody = key !== padBodyKey
+    if (changedBody) {
       padBodyKey = key
       padFade = NO_PAD_FADE
+    }
+
+    // Only fade out open eyes that were visible on this body.
+    const revealed = view.eyeScale === 0 && props.eyeScale !== 0
+    if (state === 'asleep' && (changedBody || revealed)) {
+      zs = { ...zs, from: 1 }
     }
 
     view = appearance(decorations)

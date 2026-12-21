@@ -336,3 +336,24 @@ it.each(['mount', 'hydrate'])('isolates SVG references in independent Vue apps d
     }
   }
 })
+
+it('stops initial notifications when the elapsed handler unmounts the app', async () => {
+  const clock = manualClock()
+  const host = document.createElement('div')
+  const visible = shallowRef(false)
+  const onStateChange = vi.fn()
+  const root = createApp(() =>
+    visible.value
+      ? h(BloubBot, {
+          onElapsedChange: () => root.unmount(),
+          onStateChange,
+        })
+      : null,
+  )
+  root.mount(host)
+  visible.value = true
+  await nextTick()
+  expect(host.querySelector('svg')).toBeNull()
+  expect(clock.running).toBe(false)
+  expect(onStateChange).not.toHaveBeenCalled()
+})

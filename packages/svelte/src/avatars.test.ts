@@ -64,6 +64,27 @@ it('releases playback when the initial state handler unmounts the avatar', () =>
   expect(clock.running).toBe(false)
 })
 
+it('skips initial notifications if the first layer unmounts the avatar', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const report = vi.fn()
+  const avatar = mount(BloubBot, {
+    target,
+    props: {
+      layer() {
+        void unmount(avatar)
+      },
+      onElapsedChange: report,
+      onStateChange: report,
+    },
+  })
+  flushSync()
+
+  expect(target.childElementCount).toBe(0)
+  expect(clock.request).not.toHaveBeenCalled()
+  expect(report).not.toHaveBeenCalled()
+})
+
 it('preserves the texture on a reactive size change and cleans up when removed', async () => {
   const target = document.createElement('div')
   const size = fromStore(writable(48))
@@ -137,4 +158,42 @@ it('mounts directly into an empty SVG and draws each pose once', async () => {
   flushSync()
   expect(times).toEqual([0, 0.5])
   await unmount(avatar)
+})
+
+it('ignores controls when destroyed before the mount effect runs', async () => {
+  const target = document.createElement('div')
+  const report = vi.fn()
+  const bot = mount(BloubBot, {
+    target,
+    props: {
+      frozenAt: 0,
+      onStateChange: report,
+    },
+  })
+  const { seek, renderAt } = bot
+  await unmount(bot)
+  expect(target.childElementCount).toBe(0)
+
+  seek(1)
+  renderAt(0)
+  expect(report).not.toHaveBeenCalled()
+})
+
+it('stops initial notifications when the elapsed handler unmounts the component', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const onStateChange = vi.fn()
+  const avatar = mount(BloubBot, {
+    target,
+    props: {
+      onElapsedChange() {
+        void unmount(avatar)
+      },
+      onStateChange,
+    },
+  })
+  flushSync()
+  expect(target.childElementCount).toBe(0)
+  expect(clock.running).toBe(false)
+  expect(onStateChange).not.toHaveBeenCalled()
 })

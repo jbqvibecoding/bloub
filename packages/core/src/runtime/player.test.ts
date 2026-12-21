@@ -242,6 +242,54 @@ describe('playback and fixed frames', () => {
     expect(p.frame().dots).toHaveLength(2)
   })
 
+  it.each(['unmount', 'seek'])('abandons a preview after a synchronous %s in gaze', (action) => {
+    const states: StateId[] = []
+    let interrupt: (() => void) | undefined
+    const p = player({
+      frozenAt: 0,
+      onStateChange: (state) => states.push(state),
+      gaze(time) {
+        interrupt?.()
+        return spinLook(time)
+      },
+    })
+
+    interrupt = action === 'unmount' ? p.unmount : () => p.seek(2, 0.1)
+    p.renderAt(3)
+    expect(states).toEqual(action === 'unmount' ? [] : ['wink'])
+    expect(p.time()).toBe(0)
+  })
+
+  it.each([
+    ['live', 'preview'],
+    ['frozen', 'preview'],
+    ['live', 'freeze'],
+    ['frozen', 'freeze'],
+    ['preview', 'freeze'],
+  ])('keeps the newer frame when gaze interrupts a %s frame with a %s', (mode, action) => {
+    let interrupt: (() => void) | undefined
+    const options = {
+      gaze(time: number) {
+        const run = interrupt
+        interrupt = undefined
+        run?.()
+        return spinLook(time)
+      },
+    }
+    const p = player(options)
+    interrupt = action === 'preview' ? () => p.renderAt(3) : () => p.update({ frozenAt: 3 })
+
+    if (mode === 'live') {
+      p.advance(1)
+    } else if (mode === 'preview') {
+      p.renderAt(1)
+    } else {
+      p.update({ ...options, frozenAt: 0.5 })
+    }
+
+    expect(p.time()).toBe(3)
+  })
+
   it('uses current props at zero and samples scripts on the first frozen frame', () => {
     const p = player({ frozenAt: 0.75, gaze: spinLook })
     expect(p.frame().eyes).toHaveLength(0)
@@ -535,6 +583,118 @@ describe('playback and fixed frames', () => {
 })
 
 describe('cycle edits during playback', () => {
+  it('clears a paused preview when a retimed block selects the original live state', () => {
+    const idle = makeBlock('idle')
+    const notify = makeBlock('notify')
+    const options = {
+      paused: true,
+      elapsed: 0.65,
+      onStateChange: vi.fn(),
+      onElapsedChange: vi.fn(),
+    }
+    const p = player({
+      ...options,
+      cycle: [idle, notify],
+    })
+    p.advance(90)
+    expect(p.timer.running).toBe(false)
+    expect(p.renderAt(idle.duration + 1).notif).not.toBeNull()
+
+    p.update({
+      ...options,
+      state: 'idle',
+      cycle: [
+        {
+          state: 'thinking',
+          duration: 0.2,
+        },
+        notify,
+      ],
+    })
+    p.advance(90)
+    expect(options.onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.05)
+    expect(options.onStateChange).toHaveBeenLastCalledWith('idle')
+    expect(p.frame().notif).toBeNull()
+    expect(p.timer.running).toBe(false)
+  })
+
+  it.each([{}, { frozenAt: 0.5 }])(
+    'honors a new explicit state when the active block is retimed with %o',
+    (settings) => {
+      const onElapsedChange = vi.fn()
+      const onStateChange = vi.fn()
+      const options = {
+        playing: false,
+        elapsed: 0.65,
+        onElapsedChange,
+        onStateChange,
+      }
+
+      const p = player({
+        ...options,
+        ...settings,
+        state: 'thinking',
+        cycle: [makeBlock('idle'), makeBlock('wide')],
+      })
+      onElapsedChange.mockClear()
+      onStateChange.mockClear()
+
+      const next: AvatarProps = {
+        ...options,
+        state: 'notify',
+        cycle: [
+          {
+            state: 'thinking',
+            duration: 0.2,
+          },
+          makeBlock('wide'),
+        ],
+      }
+
+      p.update({ ...next, ...settings })
+      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.05)
+      expect(onStateChange).toHaveBeenCalledExactlyOnceWith('notify')
+
+      if ('frozenAt' in settings) {
+        expect(p.frame().notif).not.toBeNull()
+        p.update(next)
+      }
+
+      p.advance(50)
+      expect(p.frame().notif).not.toBeNull()
+      expect(onStateChange).not.toHaveBeenCalledWith('thinking')
+    },
+  )
+
+  it('carries excess time into the next block when only the duration changes on resume', () => {
+    const onBlockChange = vi.fn()
+    const onElapsedChange = vi.fn()
+    const options = {
+      cycle: [makeBlock('idle'), makeBlock('wide')],
+      playing: false,
+      onBlockChange,
+      onElapsedChange,
+    }
+    const p = player(options)
+    p.advance(1)
+    p.seek(0, 0.65)
+
+    p.update({
+      ...options,
+      cycle: [
+        {
+          state: 'idle',
+          duration: 0.2,
+        },
+        makeBlock('wide'),
+      ],
+      playing: true,
+    })
+    p.advance(1)
+    expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(1)
+    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.47)
+  })
+
   it('keeps the selected state when only a future block changes', () => {
     const onStateChange = vi.fn()
     const cycle = [makeBlock('idle'), makeBlock('thinking')]
@@ -582,6 +742,87 @@ describe('cycle edits during playback', () => {
       expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(expected)
       p.advance(2)
       expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(expected + 0.02)
+    },
+  )
+})
+
+describe('simultaneous updates to playback', () => {
+  it.each(['resume', 'matching state'])('wraps an edited block during %s', (mode) => {
+    const onElapsedChange = vi.fn()
+    const onBlockChange = vi.fn()
+    const cycle = [makeBlock('idle'), makeBlock('notify')]
+    const initial = {
+      cycle,
+      playing: mode !== 'resume',
+      onElapsedChange,
+      onBlockChange,
+    }
+    const p = player(initial)
+    p.advance(1)
+    p.seek(0, 0.65)
+    const options = mode === 'resume' ? initial : { ...initial, state: 'thinking' as const }
+
+    if (mode === 'matching state') {
+      p.update(options)
+    }
+
+    p.update({
+      ...options,
+      cycle: [{ state: 'thinking', duration: 0.2 }, cycle[1]!],
+      playing: true,
+    })
+    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.05)
+    p.advance(1)
+    expect(onBlockChange).not.toHaveBeenCalled()
+    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.07)
+  })
+
+  it.each([{ playing: false }, { playing: true, paused: true }])(
+    'uses the explicit resume offset when editing a block from %o',
+    (stopped) => {
+      const onElapsedChange = vi.fn()
+      const onBlockChange = vi.fn()
+      const cycle = [makeBlock('idle'), makeBlock('notify')]
+      const p = player({ ...stopped, cycle, onElapsedChange, onBlockChange })
+      p.seek(0, 0.65)
+
+      p.update({
+        cycle: [{ state: 'thinking', duration: 0.2 }, cycle[1]!],
+        playing: true,
+        elapsed: 0.3,
+        onElapsedChange,
+        onBlockChange,
+      })
+      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.1)
+      p.advance(2)
+      expect(onBlockChange).not.toHaveBeenCalled()
+      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.12)
+    },
+  )
+
+  it.each(['echo', 'freeze', 'redirect'])(
+    'keeps only valid seek notifications during a synchronous %s',
+    (action) => {
+      const events: (string | number)[] = []
+      const props: AvatarProps = {
+        block: 0,
+        state: 'idle',
+        onBlockChange(index) {
+          events.push(index)
+
+          if (action === 'freeze') {
+            p.update({ ...props, frozenAt: 0 })
+          } else {
+            p.update({ ...props, block: index, state: action === 'echo' ? 'thinking' : 'notify' })
+          }
+        },
+        onElapsedChange: (elapsed) => events.push(elapsed),
+        onStateChange: (state) => events.push(state),
+      }
+      const p = player(props)
+      events.length = 0
+      p.seek(1, 0.25)
+      expect(events).toEqual(action === 'redirect' ? [1] : [1, 0.25, 'thinking'])
     },
   )
 })

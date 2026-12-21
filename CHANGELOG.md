@@ -26,6 +26,14 @@ If you copy WebP files for server rendering, update the source directory to `nod
 
 `renderAt()` keeps the preview when a parent applies the state from `onStateChange`, even after a re-render. Without a listener, changing `state` shows the new pose at `frozenAt`.
 
+- Changing the active block’s state wraps elapsed time within its new duration, even when playback resumes in the same update. An explicit `state` change in that update selects the displayed animation.
+- A paused avatar clears the previous `renderAt()` preview when an edit selects the live state again.
+- A seek, new preview or unmount inside `gaze` cancels the interrupted frame and its remaining notifications.
+- Echoing a selected state or freezing a frame during a seek preserves its elapsed and state notifications.
+- Unmounting during the first elapsed callback cancels the remaining state notification. Svelte ignores playback controls even when removed before its mount effect runs.
+- SolidJS and Svelte skip playback and initial notifications when the first `layer` callback unmounts the avatar.
+- Switching to a sleeping character or revealing hidden eyes during sleep shows closed eyes without loading open-eye textures.
+
 ## 2.0.2
 
 ### License

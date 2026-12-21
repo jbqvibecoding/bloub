@@ -1,8 +1,9 @@
-import { createRawSnippet, onDestroy, onMount } from 'svelte'
+import { createRawSnippet, onMount } from 'svelte'
 import { renderRoot } from '#svg-root'
 
 interface Avatar<Props> {
   renderToString(): string
+  disconnect?(): void
   mount(root: { svg: SVGSVGElement }): { update(props: Props): void; destroy(): void }
 }
 
@@ -15,14 +16,19 @@ function renderSvg<Props>(avatar: Avatar<Props>, initial: Props) {
     render: () => renderRoot(avatar),
     setup(element) {
       svg = element as SVGSVGElement
+      return destroy
     },
   }))
 
-  // Register cleanup before the initial playback callback can unmount the component.
-  onDestroy(() => {
+  // The snippet can be removed before onMount runs or while the first callback runs.
+  function destroy() {
     destroyed = true
-    mounted?.destroy()
-  })
+    if (mounted) {
+      mounted.destroy()
+    } else {
+      avatar.disconnect?.()
+    }
+  }
 
   onMount(() => {
     mounted = avatar.mount({ svg })

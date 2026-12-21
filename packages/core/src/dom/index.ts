@@ -67,6 +67,13 @@ function createDom<Props extends PlaybackOptions, Frame>(
   renderer: FrameRenderer<Props, Frame>,
   uid: string,
 ) {
+  let cancelMount: (() => void) | undefined
+
+  function disconnect() {
+    player.disconnect?.()
+    cancelMount?.()
+  }
+
   function render() {
     return renderer.render(initial, player.frame(), uid)
   }
@@ -104,16 +111,25 @@ function createDom<Props extends PlaybackOptions, Frame>(
     const unsubscribe = player.subscribe(draw)
     let unmount: (() => void) | undefined
 
+    // A layer or playback callback can remove the owner before mount returns destroy.
+    cancelMount = destroy
     try {
       if (renderer.afterRender?.()) {
         draw()
       }
 
-      unmount = player.mount(svg)
-      observe()
+      if (!destroyed) {
+        unmount = player.mount(svg)
+      }
+
+      if (!destroyed) {
+        observe()
+      }
     } catch (error) {
       destroy()
       throw error
+    } finally {
+      cancelMount = undefined
     }
 
     // Each adapter supplies a complete set of props, regardless of who owns the SVG.
@@ -162,7 +178,7 @@ function createDom<Props extends PlaybackOptions, Frame>(
     return { svg, update, destroy, active: () => !destroyed }
   }
 
-  return { preview, mount, renderToString: () => serialize(render()) }
+  return { preview, mount, disconnect, renderToString: () => serialize(render()) }
 }
 
 /** Prepare a flat avatar for server rendering or client mounting. */

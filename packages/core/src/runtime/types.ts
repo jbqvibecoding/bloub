@@ -12,6 +12,8 @@ interface Player<Props, Frame> {
   subscribe(notify: () => void): () => void
   update(props: Props): void
   mount(element: SVGSVGElement): () => void
+  /** Invalidate playback controls and callbacks before mount returns its cleanup. */
+  disconnect?(): void
   observe(element: SVGSVGElement): () => void
 }
 

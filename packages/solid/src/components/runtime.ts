@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web'
 
 interface Avatar<Props> {
   preview(): { attributes: Record<string, unknown>; content: string }
+  disconnect?(): void
   mount(root: { svg: SVGSVGElement }): { update(props: Props): void; destroy(): void }
 }
 
@@ -35,7 +36,11 @@ function renderSvg<Props>(
   let disposed = false
   onCleanup(() => {
     disposed = true
-    mounted?.destroy()
+    if (mounted) {
+      mounted.destroy()
+    } else {
+      avatar.disconnect?.()
+    }
   })
 
   return Svg({

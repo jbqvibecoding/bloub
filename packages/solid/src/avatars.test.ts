@@ -87,6 +87,37 @@ it('releases playback when the initial state handler disposes the root', () => {
   expect(ref).not.toHaveBeenCalled()
 })
 
+it('skips initial notifications if the first layer disposes the root', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const [visible, setVisible] = createSignal(false)
+  const report = vi.fn()
+  const props = {
+    layer: () => dispose(),
+    onElapsedChange: report,
+    onStateChange: report,
+  }
+
+  const dispose = render(
+    () =>
+      createComponent(Show, {
+        get when() {
+          return visible()
+        },
+
+        children: () => createComponent(BloubBot, props),
+      }),
+    target,
+  )
+  flush()
+  setVisible(true)
+  flush()
+
+  expect(target.childElementCount).toBe(0)
+  expect(clock.request).not.toHaveBeenCalled()
+  expect(report).not.toHaveBeenCalled()
+})
+
 it('reacts to plush props and renders a hosted texture inside the root SVG', () => {
   const target = document.createElement('div')
   const [size, setSize] = createSignal(30)
@@ -158,4 +189,32 @@ it('draws a frozen custom layer once per pose', () => {
   setTime(0.5)
   flush()
   expect(times).toEqual([0, 0.5])
+})
+
+it('stops initial notifications when the elapsed handler disposes the root', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const [visible, setVisible] = createSignal(false)
+  const onStateChange = vi.fn()
+  const dispose = render(
+    () =>
+      createComponent(Show, {
+        get when() {
+          return visible()
+        },
+
+        children: () =>
+          createComponent(BloubBot, {
+            onElapsedChange: () => dispose(),
+            onStateChange,
+          }),
+      }),
+    target,
+  )
+  flush()
+  setVisible(true)
+  flush()
+  expect(target.childElementCount).toBe(0)
+  expect(clock.running).toBe(false)
+  expect(onStateChange).not.toHaveBeenCalled()
 })

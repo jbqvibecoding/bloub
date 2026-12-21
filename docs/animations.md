@@ -64,7 +64,9 @@ export { LoopingAvatar }
 
 `defaultCycle().blocks` returns the built-in blocks in `SEQUENCE` order. You can add `swirl` to a custom cycle.
 
-In React and vanilla JavaScript, pass a new array with new objects for the blocks you edit. Vue, Solid and Svelte also track edits to a reactive block’s `state` and `duration`. Replacing a cycle with identical values preserves playback progress. Editing a later block keeps the selected state. Changing the active block’s state preserves its elapsed seconds, wrapping them within the new duration.
+In React and vanilla JavaScript, pass a new array with new objects for the blocks you edit. Vue, Solid and Svelte also track edits to a reactive block’s `state` and `duration`. Replacing a cycle with identical values preserves playback progress. Editing a later block keeps the selected state.
+
+Changing the active block’s state wraps its elapsed seconds within the new duration. If you also change the avatar’s `state` prop, that prop selects the displayed animation. If you shorten only the duration, the next playback tick carries any excess time into subsequent blocks.
 
 Passing `cycle={[]}` resets progress to zero and displays the selected `state`, which defaults to `idle`. When you supply blocks again, playback starts at the selected `block` or the first block if the index is missing or invalid.
 

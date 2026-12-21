@@ -80,7 +80,8 @@ function usePlayer<Props extends PlaybackOptions, Frame>(
   const frame = shallowRef<Frame>(player.frame())
   let stopObserving: (() => void) | undefined
   let unsubscribe: (() => void) | undefined
-  let unmount: (() => void) | undefined
+  // The first elapsed event can dispose the app before player.mount returns.
+  let unmount = player.disconnect
   let disposed = false
 
   function syncObserver() {

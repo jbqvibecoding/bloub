@@ -188,6 +188,14 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     }
   }
 
+  function setPosition(i: number, from: number) {
+    revision++
+    index = i
+    elapsed = Math.max(0, from)
+    blockStart = clock - elapsed
+    lastReportedBlock = -1
+  }
+
   function apply(i: number, from = 0) {
     const block = props.cycle[i]
 
@@ -195,12 +203,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       return
     }
 
-    revision++
-    index = i
-    elapsed = Math.max(0, from)
-    blockStart = clock - elapsed
-    lastReportedBlock = -1
-
+    setPosition(i, from)
     enterBlock(engine, block.state, blockStart)
     hold(0)
     return block.state
@@ -229,8 +232,14 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     const position = blockAt(blocks, seconds)
     const state = blocks[position.index]!.state
     const time = offsetOf(blocks, position.index) + position.elapsed
-    const frame = snapshot(state, time, position.index)
     const preview = ++revision
+    const frozenAt = props.frozenAt
+    const frame = snapshot(state, time, position.index)
+
+    // The gaze script can change playback or unmount the avatar while sampling.
+    if (preview !== revision || frozenAt !== props.frozenAt) {
+      return
+    }
 
     // Only a preview reported to a listener can come back as a state update.
     const notify = hasStateListener?.() === false ? undefined : props.onStateChange
@@ -364,8 +373,14 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       release()
 
       if (props.gaze) {
+        const active = revision
+        const look = props.gaze(clock - gazeSince)
+        if (active !== revision || props.frozenAt !== undefined) {
+          return
+        }
+
         const remaining = Math.max(0, releaseUntil - clock)
-        engine.setLook(props.gaze(clock - gazeSince), clock, Math.min(remaining, BotEngine.LOOK_MORPH))
+        engine.setLook(look, clock, Math.min(remaining, BotEngine.LOOK_MORPH))
       }
     }
 
@@ -439,9 +454,9 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
     const resetPreview = changedCycle || changedState || changedFrozenAt
 
-    // Editing a future block invalidates previews but leaves the current block's callbacks valid.
+    // Only a new selection supersedes a seek. Redraws and state echoes keep its notifications.
     // Applying a different block advances the revision in apply().
-    if (changedState || changedFrozenAt) {
+    if (leavingCycle || (changedState && engine.state !== selected)) {
       revision++
     }
 
@@ -451,7 +466,17 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     // The current pose keeps animating while the cycle is stopped.
     const resuming = props.playing && !props.paused && (!previous.playing || previous.paused)
-    const offset = props.elapsed ?? elapsed
+    const changedBlockState =
+      changedCycle && !props.standalone && current && current.state !== previous.cycle[index]?.state
+    const selectCurrent = changedBlockState || (resuming && !previous.playing)
+    const independentState = changedBlockState && changedState && selected !== current.state
+
+    // Retiming an edited block also applies when playback resumes in this update.
+    const requested = resuming ? (props.elapsed ?? elapsed) : elapsed
+    const offset =
+      changedBlockState && Number.isFinite(requested)
+        ? blockAt([current], Math.max(0, requested)).elapsed
+        : requested
 
     let clipped = false
     let applied: StateId | undefined
@@ -462,27 +487,27 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       clipped = true
       applied = apply(blocks.length - 1)
     } else if (
-      resuming &&
       current &&
-      (offset !== elapsed || (!previous.playing && current.state !== engine.state))
+      !independentState &&
+      (offset !== elapsed || (selectCurrent && current.state !== engine.state))
     ) {
       applied = apply(index, offset)
-    } else if (
-      changedCycle &&
-      !props.standalone &&
-      current &&
-      current.state !== previous.cycle[index]?.state &&
-      current.state !== engine.state
-    ) {
-      // Wrap within the edited block using the same decimal boundaries as live playback.
-      applied = apply(index, blockAt([current], elapsed).elapsed)
-    } else if (changedState && engine.state !== selected) {
-      if (props.frozenAt === undefined) {
-        engine.setState(selected, clock)
-      } else {
-        engine.reset(selected, clock)
+    } else if (changedState) {
+      // Retiming the block must not start its animation over a new explicit selection.
+      if (independentState && offset !== elapsed && Number.isFinite(offset)) {
+        setPosition(index, offset)
+        applied = selected
       }
 
+      if (engine.state !== selected) {
+        if (props.frozenAt === undefined) {
+          engine.setState(selected, clock)
+        } else {
+          engine.reset(selected, clock)
+        }
+      }
+
+      // A paused preview can differ from the live pose even when the state already matches.
       hold(0)
     }
 
@@ -516,14 +541,18 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     }
 
     const active = revision
+    const frozenAt = props.frozenAt
     if (
-      props.frozenAt !== undefined &&
+      frozenAt !== undefined &&
       (resetPreview || props.gaze !== previous.gaze || changedFace || changedShape || moved)
     ) {
       // A frozen redraw invalidates a preview without superseding a seek in progress.
       lastReportedBlock = -1
-      draw(props.frozenAt, snapshot(props.state ?? engine.state, props.frozenAt))
-    } else if (cut && props.frozenAt === undefined) {
+      const frame = snapshot(props.state ?? engine.state, frozenAt)
+      if (active === revision && frozenAt === props.frozenAt) {
+        draw(frozenAt, frame)
+      }
+    } else if (cut && frozenAt === undefined) {
       draw(clock)
     }
 
@@ -541,14 +570,22 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     }
   }
 
-  function mount(element: SVGSVGElement) {
-    function unmount() {
-      revision++
-      svg = null
+  // Some adapters can dispose their owner before mount returns its cleanup.
+  function disconnect() {
+    if (svg === null) {
+      return
+    }
+
+    revision++
+    if (svg) {
       halt()
       detach()
     }
 
+    svg = null
+  }
+
+  function mount(element: SVGSVGElement) {
     svg = element
 
     try {
@@ -562,9 +599,9 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       }
 
       sync()
-      return unmount
+      return disconnect
     } catch (error) {
-      unmount()
+      disconnect()
       throw error
     }
   }
@@ -609,6 +646,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
   return {
     mount,
+    disconnect,
     observe,
     update,
     seek,
