@@ -24,6 +24,13 @@ const config = defineConfig({
     projects: [
       {
         extends: true,
+        resolve: {
+          alias: {
+            '#svg-root': fileURLToPath(
+              new URL('./packages/svelte/src/components/root.server.ts', import.meta.url),
+            ),
+          },
+        },
         test: {
           include: serverTests,
         },
@@ -32,6 +39,11 @@ const config = defineConfig({
         extends: true,
         resolve: {
           conditions: ['browser', 'development', 'module'],
+          alias: {
+            '#svg-root': fileURLToPath(
+              new URL('./packages/svelte/src/components/root.client.ts', import.meta.url),
+            ),
+          },
         },
         test: {
           exclude: ['**/node_modules/**', ...serverTests],

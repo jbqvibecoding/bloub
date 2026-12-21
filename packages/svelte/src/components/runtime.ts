@@ -1,4 +1,5 @@
 import { createRawSnippet, onMount } from 'svelte'
+import { renderRoot } from '#svg-root'
 
 interface Avatar<Props> {
   renderToString(): string
@@ -9,9 +10,8 @@ function renderSvg<Props>(avatar: Avatar<Props>, initial: Props) {
   let svg: SVGSVGElement
   let mounted: ReturnType<typeof avatar.mount> | undefined
 
-  // Hydration reuses the server SVG. A client mount only needs the root before the player draws.
   const root = createRawSnippet(() => ({
-    render: () => (typeof window === 'undefined' ? avatar.renderToString() : '<svg></svg>'),
+    render: () => renderRoot(avatar),
     setup(element) {
       svg = element as SVGSVGElement
     },

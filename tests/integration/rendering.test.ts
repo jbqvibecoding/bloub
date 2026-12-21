@@ -80,6 +80,7 @@ it.each(PLUSH_STATES)('renders matching plush SVG geometry for %s', async (state
 
 it('renders Svelte on the server even when a DOM shim is present', () => {
   vi.stubGlobal('document', document)
+  vi.stubGlobal('window', document.defaultView)
   onTestFinished(() => {
     vi.unstubAllGlobals()
   })
