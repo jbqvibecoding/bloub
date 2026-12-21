@@ -44,11 +44,19 @@ function scheduleFrame(cadence: Cadence, wait: number) {
 }
 
 function wake(cadence: Cadence) {
+  if (!cadence.listeners.size) {
+    return
+  }
+
   cadence.sleeping = false
   cadence.raf = requestAnimationFrame((ms) => tick(cadence, ms))
 }
 
 function tick(cadence: Cadence, ms: number) {
+  if (!cadence.listeners.size) {
+    return
+  }
+
   const { next, budget } = cadence
 
   if (next - ms > FRAME_EPSILON) {
@@ -91,7 +99,7 @@ function stop(cadence: Cadence) {
 }
 
 function subscribeFrames(fps: number | undefined, callback: FrameListener): () => void {
-  const key = fps && fps > 0 ? fps : 0
+  const key = fps !== undefined && Number.isFinite(fps) && fps > 0 ? fps : 0
   const cadence = getCadence(key)
   if (cadence.listeners.size === 0) {
     cadence.raf = requestAnimationFrame((ms) => tick(cadence, ms))
