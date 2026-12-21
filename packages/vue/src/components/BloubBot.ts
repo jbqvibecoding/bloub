@@ -1,4 +1,4 @@
-import { computed, defineComponent, useId } from 'vue'
+import { computed, defineComponent, getCurrentInstance, useId } from 'vue'
 import type { PropType, SlotsType, VNodeChild } from 'vue'
 import type { Block, GazeScript, StateId } from '@meowsora/bloub-core'
 import { createPlayer, definedOptions, renderAvatar, snapshotCycle } from '@meowsora/bloub-core/runtime'
@@ -32,18 +32,31 @@ const Flat = defineComponent({
   expose: ['svg', 'seek', 'renderAt'],
   setup(props, { slots, emit }) {
     const uid = useId()
+    const instance = getCurrentInstance()!
+    let onceFired = false
+
+    // Vue can replace listeners without updating props and keeps .once handlers after they fire.
+    function hasStateListener() {
+      const listeners = instance.vnode.props
+      return !!(listeners?.onStateChange || (!onceFired && listeners?.onStateChangeOnce))
+    }
+
+    function onStateChange(state: StateId) {
+      onceFired ||= !!instance.vnode.props?.onStateChangeOnce
+      emit('stateChange', state)
+    }
 
     const options = computed(() =>
       definedOptions<AvatarProps>({
         ...props,
         cycle: snapshotCycle(props.cycle),
         onBlockChange: (index) => emit('blockChange', index),
-        onStateChange: (state) => emit('stateChange', state),
+        onStateChange,
         onElapsedChange: (seconds) => emit('elapsedChange', seconds),
       }),
     )
 
-    const player = createPlayer(options.value)
+    const player = createPlayer(options.value, hasStateListener)
     const { svg, frame } = usePlayer(options, player)
 
     return {

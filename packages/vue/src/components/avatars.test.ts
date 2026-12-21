@@ -4,7 +4,7 @@ import { createApp, createSSRApp, h, nextTick, reactive, shallowRef } from 'vue'
 import type { App } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { BloubBot, BotEngine, makeBlock } from '../index.js'
-import type { BloubBotProps, BloubBotRef, BotLayerContext } from '../index.js'
+import type { BloubBotProps, BloubBotRef, BotLayerContext, StateId } from '../index.js'
 import { PlushBot } from '../plush/index.js'
 import type { PlushBotProps } from '../plush/index.js'
 import * as tint from '../../../plush/src/tintImage.js'
@@ -86,6 +86,33 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
   app = undefined
   expect(clock.running).toBe(false)
   expect(bot.value).toBeNull()
+})
+
+it('preserves only the preview received by a one-time state listener', async () => {
+  const bot = shallowRef<BloubBotRef>()
+  const state = shallowRef<StateId>('idle')
+  const onStateChangeOnce = vi.fn()
+  let time = 0
+
+  function layer(ctx: BotLayerContext) {
+    time = ctx.time()
+  }
+
+  app = createApp(() =>
+    h(BloubBot, { ref: bot, state: state.value, frozenAt: 0, onStateChangeOnce }, { layer }),
+  )
+  app.mount(document.createElement('div'))
+
+  bot.value!.renderAt(3)
+  state.value = 'thinking'
+  await nextTick()
+  expect(time).toBe(3)
+
+  bot.value!.renderAt(0.5)
+  state.value = 'idle'
+  await nextTick()
+  expect(time).toBe(0)
+  expect(onStateChangeOnce).toHaveBeenCalledExactlyOnceWith('thinking')
 })
 
 it('releases playback when the initial state handler unmounts the app', async () => {

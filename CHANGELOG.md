@@ -26,7 +26,7 @@ If you copy WebP files for server rendering, update the source directory to `nod
 
 ### Playback
 
-`renderAt()` previews no longer jump back to `frozenAt` if the parent re-renders before applying the state from `onStateChange`.
+`renderAt()` keeps the preview when a parent applies the state from `onStateChange`, even after a re-render. Without a listener, changing `state` shows the new pose at `frozenAt`.
 
 ## 2.0.2
 

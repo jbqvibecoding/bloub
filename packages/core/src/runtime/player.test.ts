@@ -434,14 +434,28 @@ describe('playback and fixed frames', () => {
     expect(p.frame()).toBe(preview)
   })
 
+  it('applies an explicit state change after a preview without a listener', () => {
+    const p = player({ state: 'idle', frozenAt: 0 })
+    p.renderAt(3)
+    p.update({ state: 'idle', frozenAt: 0, size: 96 })
+    p.update({ state: 'thinking', frozenAt: 0, size: 96 })
+    expect(p.time()).toBe(0)
+    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(0))
+
+    p.update({ state: 'thinking' })
+    p.advance(60)
+    expect(p.frame().dots).toHaveLength(2)
+  })
+
   it.each([
     { initial: {}, next: {} },
     { initial: { frozenAt: 0 }, next: { frozenAt: 1 } },
   ])('accepts state changes after a manual preview with $initial', ({ initial, next }) => {
-    const p = player({ state: 'idle', ...initial })
+    const onStateChange = vi.fn()
+    const p = player({ state: 'idle', onStateChange, ...initial })
     p.renderAt(3)
     p.advance(30)
-    p.update({ state: 'thinking', ...next })
+    p.update({ state: 'thinking', onStateChange, ...next })
     p.advance(60)
     expect(p.frame().dots).toHaveLength(2)
   })

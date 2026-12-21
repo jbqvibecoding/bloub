@@ -44,8 +44,11 @@ function enterBlock(engine: BotEngine, state: StateId, start: number) {
   }
 }
 
-/** Create one playback clock per avatar. Mount in the browser and update after each commit. */
-function createPlayer(initial: AvatarProps) {
+/**
+ * Create one playback clock per avatar. Mount in the browser and update after each commit.
+ * Event-based adapters can check for a listener behind their forwarding callback.
+ */
+function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   let props = settings(initial)
   const initialPhase = props.frozenAt === undefined ? (props.initialPhase ?? 0) : 0
   const start = props.standalone ? { index: 0, elapsed: initialPhase } : blockAt(props.cycle, initialPhase)
@@ -119,7 +122,7 @@ function createPlayer(initial: AvatarProps) {
     const next = still ?? engine.sample(seconds)
 
     if (!still) {
-      lastRenderedBlock = -1
+      lastReportedBlock = -1
       next.eyes = stabilizeEyes(currentFrame.eyes, next.eyes, unitsPerPixel * PIXEL_TOLERANCE)
     }
 
@@ -135,7 +138,7 @@ function createPlayer(initial: AvatarProps) {
   let last: number | undefined
   let clock = phase
   let blockStart = clock - elapsed
-  let lastRenderedBlock = -1
+  let lastReportedBlock = -1
   let revision = 0
   let onscreen = true
   let stirring = true
@@ -195,7 +198,7 @@ function createPlayer(initial: AvatarProps) {
     index = i
     elapsed = Math.max(0, from)
     blockStart = clock - elapsed
-    lastRenderedBlock = -1
+    lastReportedBlock = -1
 
     enterBlock(engine, block.state, blockStart)
     hold(0)
@@ -224,12 +227,16 @@ function createPlayer(initial: AvatarProps) {
     const frame = snapshot(state, time, position.index)
     const preview = ++revision
 
-    if (position.index !== lastRenderedBlock) {
-      lastRenderedBlock = position.index
-      props.onStateChange?.(state)
+    // Only a preview reported to a listener can come back as a state update.
+    const notify = hasStateListener?.() === false ? undefined : props.onStateChange
+    const reported = notify ? position.index : -1
+
+    if (reported !== lastReportedBlock) {
+      lastReportedBlock = reported
+      notify?.(state)
     }
 
-    if (preview === revision && lastRenderedBlock === position.index) {
+    if (preview === revision && lastReportedBlock === reported) {
       draw(seconds, frame)
     }
   }
@@ -422,7 +429,7 @@ function createPlayer(initial: AvatarProps) {
     const selected = props.state ?? current?.state ?? 'idle'
 
     // A parent can render with its old state before echoing the preview from renderAt().
-    const preview = blocks[lastRenderedBlock]
+    const preview = blocks[lastReportedBlock]
     const echoed = preview && !changedCycle && !changedFrozenAt && props.state === preview.state
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
     const resetPreview = changedCycle || changedState || changedFrozenAt
@@ -434,7 +441,7 @@ function createPlayer(initial: AvatarProps) {
     }
 
     if (resetPreview) {
-      lastRenderedBlock = -1
+      lastReportedBlock = -1
     }
 
     // The current pose keeps animating while the cycle is stopped.
@@ -503,7 +510,7 @@ function createPlayer(initial: AvatarProps) {
       (resetPreview || props.gaze !== previous.gaze || changedFace || changedShape || moved)
     ) {
       active = ++revision
-      lastRenderedBlock = -1
+      lastReportedBlock = -1
       draw(props.frozenAt, snapshot(props.state ?? engine.state, props.frozenAt))
     } else if (cut && props.frozenAt === undefined) {
       draw(clock)
