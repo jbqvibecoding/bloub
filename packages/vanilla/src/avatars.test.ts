@@ -131,6 +131,44 @@ it('supports cycle methods and a persistent browser layer', () => {
   expect(onBlockChange).toHaveBeenCalledOnce()
 })
 
+it.each([false, true])('restores a single mask when a layer removes itself (existing: %s)', (existing) => {
+  const bot = new BloubBot({ target: document.createElement('div'), frozenAt: 0 })
+  onTestFinished(bot.destroy)
+
+  if (existing) {
+    bot.update({ layer: vi.fn() })
+  }
+
+  bot.update({
+    layer() {
+      bot.update({ layer: undefined })
+    },
+  })
+
+  const mask = bot.svg.querySelector('mask')
+  expect(mask).toBeTruthy()
+  bot.update({ color: 'purple' })
+  expect(bot.svg.querySelectorAll('mask')).toHaveLength(1)
+  expect(bot.svg.querySelector('mask')).toBe(mask)
+  expect(bot.svg.querySelector('rect')?.getAttribute('fill')).toBe('#8b5cf6')
+})
+
+it('can restore the original size after a layer resizes the avatar', () => {
+  const bot = new BloubBot({ target: document.createElement('div'), size: 64, frozenAt: 0 })
+  onTestFinished(bot.destroy)
+  bot.update({
+    layer: vi.fn().mockImplementationOnce(() => {
+      bot.update({ size: 128 })
+      expect(bot.svg.getAttribute('width')).toBe('128')
+    }),
+  })
+
+  expect(bot.svg.getAttribute('width')).toBe('128')
+  bot.update({ size: 64 })
+  expect(bot.svg.getAttribute('width')).toBe('64')
+  expect(bot.svg.getAttribute('height')).toBe('64')
+})
+
 it('keeps a frame frozen inside a live playback callback', () => {
   const clock = manualClock()
   const bot = new BloubBot({

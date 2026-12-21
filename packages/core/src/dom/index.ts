@@ -104,6 +104,10 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
     let unmount: (() => void) | undefined
 
     try {
+      if (renderer.afterRender?.()) {
+        draw()
+      }
+
       unmount = player.mount(svg)
       observe()
     } catch (error) {
@@ -163,6 +167,8 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
 /** Prepare a flat avatar for server rendering or client mounting. */
 function createFlatDom(initial: FlatOptions, uid = uniqueId()) {
   const player = createPlayer(initial)
+  let drawLayer: (() => void) | undefined
+
   const avatar = createDom(
     initial,
     player,
@@ -181,10 +187,20 @@ function createFlatDom(initial: FlatOptions, uid = uniqueId()) {
             ? (context) =>
                 node('g', {
                   key: 'custom',
-                  ref: (group: SVGGElement) => layer(context, group),
+                  ref(group: SVGGElement) {
+                    drawLayer = () => layer(context, group)
+                  },
                 })
             : undefined,
         )
+      },
+
+      afterRender() {
+        // A layer can update the avatar synchronously. Finish patching its tree first.
+        const draw = drawLayer
+        drawLayer = undefined
+        draw?.()
+        return false
       },
     },
     uid,
