@@ -514,27 +514,36 @@ function createPlayer(initial: AvatarProps) {
   }
 
   function mount(element: SVGSVGElement) {
-    svg = element
-    follow()
-
-    if (props.frozenAt === undefined && (props.cycle !== defaultBlocks || props.playing || !props.state)) {
-      report(engine.state)
-    }
-
-    sync()
-
-    return () => {
+    function unmount() {
       revision++
       svg = null
       halt()
       detach()
+    }
+
+    svg = element
+
+    try {
+      follow()
+
+      if (
+        props.frozenAt === undefined &&
+        (props.cycle !== defaultBlocks || props.playing || !props.state)
+      ) {
+        report(engine.state)
+      }
+
+      sync()
+      return unmount
+    } catch (error) {
+      unmount()
+      throw error
     }
   }
 
   function observe(element: SVGSVGElement) {
     onscreen = true
     sync()
-    document.addEventListener('visibilitychange', sync)
 
     const observer =
       typeof IntersectionObserver === 'undefined'
@@ -549,16 +558,24 @@ function createPlayer(initial: AvatarProps) {
             sync()
           })
 
-    observer?.observe(element)
+    let size: ResizeObserver | null = null
 
-    const size = observeWidth(element, (width) => {
-      unitsPerPixel = width > 0 ? (HALF_VIEWBOX * 2) / width : 0
-    })
-
-    return () => {
+    function stop() {
       document.removeEventListener('visibilitychange', sync)
       observer?.disconnect()
       size?.disconnect()
+    }
+
+    try {
+      observer?.observe(element)
+      size = observeWidth(element, (width) => {
+        unitsPerPixel = width > 0 ? (HALF_VIEWBOX * 2) / width : 0
+      })
+      document.addEventListener('visibilitychange', sync)
+      return stop
+    } catch (error) {
+      stop()
+      throw error
     }
   }
 

@@ -21,6 +21,45 @@ it('rejects a missing mount target before scheduling a frame', () => {
   expect(clock.running).toBe(false)
 })
 
+it('rolls back the SVG and pointer listener when the initial callback throws', () => {
+  const clock = manualClock()
+  const target = document.createElement('div')
+  const detach = vi.spyOn(window, 'removeEventListener')
+  const error = new Error('Initial playback failed')
+
+  function mount() {
+    return new BloubBot({
+      target,
+      follow: true,
+      onStateChange() {
+        throw error
+      },
+    })
+  }
+
+  expect(mount).toThrow(error)
+  expect(target.children).toHaveLength(0)
+  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
+  expect(clock.running).toBe(false)
+})
+
+it('does not start observing an avatar destroyed while unfreezing', () => {
+  const clock = manualClock()
+  const listen = vi.spyOn(document, 'addEventListener')
+  const bot = new BloubBot({
+    target: document.createElement('div'),
+    frozenAt: 0,
+    onStateChange() {
+      bot.destroy()
+    },
+  })
+
+  bot.update({ frozenAt: undefined, cycle: [] })
+  expect(bot.svg.parentNode).toBeNull()
+  expect(listen).not.toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+  expect(clock.running).toBe(false)
+})
+
 it('patches a stable SVG in place and removes only its own nodes and listeners', () => {
   const clock = manualClock()
   const target = document.createElement('div')

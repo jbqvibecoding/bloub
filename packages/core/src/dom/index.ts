@@ -100,8 +100,15 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
     }
 
     const unsubscribe = player.subscribe(draw)
-    const unmount = player.mount(svg)
-    observe()
+    let unmount: (() => void) | undefined
+
+    try {
+      unmount = player.mount(svg)
+      observe()
+    } catch (error) {
+      destroy()
+      throw error
+    }
 
     function update(changes: Props) {
       if (destroyed) {
@@ -112,6 +119,11 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
       props = owned ? { ...props, ...changes } : changes
       const before = tree
       player.update(props)
+
+      // Playback callbacks can destroy the avatar before update returns.
+      if (destroyed) {
+        return
+      }
 
       if (frozen !== (props.frozenAt !== undefined)) {
         observe()
@@ -131,7 +143,7 @@ function createDom<Props extends { frozenAt?: number }, Frame>(
       destroyed = true
       unsubscribe()
       stopObserving?.()
-      unmount()
+      unmount?.()
       renderer.dispose?.()
       release(tree)
 
