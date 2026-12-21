@@ -94,7 +94,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let zs = track(state === 'asleep')
   let padFade: PadFade = NO_PAD_FADE
   let mounted = false
-  let failed: BodySpec | undefined
+  let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
   let fallback: BodySpec | undefined
   let syncing = false
@@ -161,7 +161,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       return
     }
 
-    failed = body
+    failure = { body, superseded: false }
     refresh()
   }
 
@@ -186,7 +186,15 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const previous = change.after
     const transition = props.transition ?? DEFAULT_TRANSITION
     const frozen = props.frozenAt !== undefined
-    const retry = failed === previous && previous.crossOrigin && (frozen || transition !== 'warp')
+    const failed = failure?.body === previous ? failure : undefined
+
+    // Switching away allows a retry even if the replacement never loads.
+    if (failed && body.key !== previous.key) {
+      failed.superseded = true
+    }
+
+    const retry =
+      failed && (failed.superseded || (previous.crossOrigin && (frozen || transition !== 'warp')))
 
     if (!body.url || (body.key === previous.key && body.url === previous.url && !retry)) {
       resources.releaseBodies()
@@ -204,7 +212,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       return
     }
 
-    const mode = frozen || failed === previous ? 'cut' : transition
+    const mode = frozen || failed ? 'cut' : transition
     const warp = mode === 'warp'
     const images = resources.loadBodies(previous.url, body.url, warp)
 
@@ -237,7 +245,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
     // Keep the silhouette through subsequent tint requests until a texture is ready.
     const missing = !change.after.url && (url === null || !!fallback)
-    fallback = failed === change.after || missing ? body : undefined
+    fallback = failure?.body === change.after || missing ? body : undefined
 
     const visible = current()
     return resources.decorations(fallback ? undefined : state, visible.href(BALL), visible.ink)

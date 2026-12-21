@@ -451,6 +451,28 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('vita-body')
   })
 
+  it('retries the original body on re-entry even when its replacement also failed', async () => {
+    const bot = mountPlush(async (url) => {
+      if (url.endsWith('vita-body.webp')) {
+        throw new Error('missing body')
+      }
+    })
+    const original = { character: 'nexo' } as const
+    await bot.render(original)
+    bot.body()!.dispatchEvent(new Event('error'))
+    await bot.render({ ...original, size: 64 })
+    expect(bot.body()).toBeNull()
+    expect(bot.images).not.toContain('/avatars/nexo-body.webp')
+
+    await bot.render({ character: 'vita' })
+    expect(bot.images).toContain('/avatars/vita-body.webp')
+    expect(bot.body()).toBeNull()
+
+    await bot.render(original)
+    expect(bot.images.filter((url) => url.endsWith('nexo-body.webp'))).toHaveLength(1)
+    expect(bot.body()?.getAttribute('href')).toBe('/avatars/nexo-body.webp')
+  })
+
   it('retries a failed body after switching to a pending tint', async () => {
     let fail = true
     const bot = mountPlush(async (url) => {
