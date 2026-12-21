@@ -1,5 +1,6 @@
 import { createPlayer } from '../runtime/player.js'
 import { renderAvatar } from '../runtime/render.js'
+import type { PlaybackOptions } from '../runtime/options.js'
 import type { AvatarProps, BotLayerContext, Player } from '../runtime/types.js'
 import { node, patch, release, serialize, uniqueId } from './svg.js'
 import type { Child, SvgNode } from './svg.js'
@@ -60,7 +61,7 @@ function mountSvg(root: Root, tree: SvgNode) {
 }
 
 /** Attach the same player to an existing SVG or a new SVG inside a container. */
-function createDom<Props extends { frozenAt?: number }, Frame>(
+function createDom<Props extends PlaybackOptions, Frame>(
   initial: Props,
   player: Player<Props, Frame>,
   renderer: FrameRenderer<Props, Frame>,

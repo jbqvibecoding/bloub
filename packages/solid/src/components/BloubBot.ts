@@ -1,5 +1,5 @@
 import { createMemo, createUniqueId, untrack } from 'solid-js'
-import { snapshotCycle } from '@meowsora/bloub-core/runtime'
+import { definedOptions, snapshotCycle } from '@meowsora/bloub-core/runtime'
 import { createFlatDom } from '@meowsora/bloub-core/dom'
 import type { FlatOptions } from '@meowsora/bloub-core/dom'
 import type { BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
@@ -17,7 +17,7 @@ interface BloubBotProps extends Omit<FlatOptions, 'className'> {
 function BloubBot(props: BloubBotProps) {
   const options = createMemo<FlatOptions>(() => {
     const { class: className, cycle, ...rest } = props
-    return { ...rest, className, cycle: snapshotCycle(cycle) }
+    return definedOptions<FlatOptions>({ ...rest, className, cycle: snapshotCycle(cycle) })
   })
 
   const avatar = createFlatDom(untrack(options), 'solid-' + createUniqueId())

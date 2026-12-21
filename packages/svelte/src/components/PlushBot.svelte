@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { definedOptions } from '@meowsora/bloub-core/runtime'
   import { createPlushDom } from '@meowsora/bloub-plush/dom'
   import { ASSET_URLS } from '#textures'
   import type { PlushBotProps } from '../props.js'
@@ -8,7 +9,10 @@
   const props: PlushBotProps = $props()
   const id = $props.id()
 
-  const options = $derived({ ...props, className: props.class })
+  const options = $derived.by(() => {
+    const { class: className, ...rest } = props
+    return definedOptions({ ...rest, className })
+  })
 
   const initial = untrack(() => options)
   const avatar = createPlushDom(initial, ASSET_URLS, 'svelte-' + id)

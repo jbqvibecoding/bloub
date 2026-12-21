@@ -1,4 +1,5 @@
 import { createMemo, createUniqueId, untrack } from 'solid-js'
+import { definedOptions } from '@meowsora/bloub-core/runtime'
 import { createPlushDom } from '@meowsora/bloub-plush/dom'
 import type { PlushOptions } from '@meowsora/bloub-plush/dom'
 import { ASSET_URLS } from '#textures'
@@ -15,7 +16,8 @@ interface PlushBotProps extends Omit<PlushOptions, 'className'> {
 /** Render a textured character or custom shape with Solid 2. */
 function PlushBot(props: PlushBotProps) {
   const options = createMemo<PlushOptions>(() => {
-    return { ...props, className: props.class }
+    const { class: className, ...rest } = props
+    return definedOptions<PlushOptions>({ ...rest, className })
   })
 
   const avatar = createPlushDom(untrack(options), ASSET_URLS, 'solid-' + createUniqueId())

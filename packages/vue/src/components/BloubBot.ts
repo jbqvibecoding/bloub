@@ -1,7 +1,7 @@
-import { defineComponent, useId } from 'vue'
+import { computed, defineComponent, useId } from 'vue'
 import type { PropType, SlotsType, VNodeChild } from 'vue'
 import type { Block, GazeScript, StateId } from '@meowsora/bloub-core'
-import { createPlayer, renderAvatar, snapshotCycle } from '@meowsora/bloub-core/runtime'
+import { createPlayer, definedOptions, renderAvatar, snapshotCycle } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps, BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
 import { commonProps, svgNode, usePlayer } from './runtime.js'
 
@@ -33,19 +33,17 @@ const BloubBot = defineComponent({
   setup(props, { slots, emit }) {
     const uid = useId()
 
-    function options(): BloubBotProps {
-      const { cycle, ...rest } = props
-
-      return {
-        ...rest,
-        cycle: snapshotCycle(cycle),
+    const options = computed(() =>
+      definedOptions<BloubBotProps>({
+        ...props,
+        cycle: snapshotCycle(props.cycle),
         onBlockChange: (index) => emit('blockChange', index),
         onStateChange: (state) => emit('stateChange', state),
         onElapsedChange: (seconds) => emit('elapsedChange', seconds),
-      }
-    }
+      }),
+    )
 
-    const player = createPlayer(options())
+    const player = createPlayer(options.value)
     const { svg, frame } = usePlayer(options, player)
 
     return {
@@ -57,7 +55,15 @@ const BloubBot = defineComponent({
       renderAt: player.renderAt,
 
       renderSvg() {
-        return renderAvatar<VNodeChild>(svgNode, props, player, frame.value, uid, { ref: svg }, slots.layer)
+        return renderAvatar<VNodeChild>(
+          svgNode,
+          options.value,
+          player,
+          frame.value,
+          uid,
+          { ref: svg },
+          slots.layer,
+        )
       },
     }
   },

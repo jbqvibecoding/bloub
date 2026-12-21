@@ -1,6 +1,6 @@
-import { defineComponent, useId } from 'vue'
+import { computed, defineComponent, useId } from 'vue'
 import type { PropType, VNodeChild } from 'vue'
-import { renderAvatar } from '@meowsora/bloub-core/runtime'
+import { definedOptions, renderAvatar } from '@meowsora/bloub-core/runtime'
 import type { BotLayerContext } from '@meowsora/bloub-core/runtime'
 import { ASSET_URLS } from '#textures'
 import { createPlushPlayer } from '@meowsora/bloub-plush'
@@ -25,8 +25,9 @@ const PlushBot = defineComponent({
   },
   setup(props) {
     const uid = useId()
-    const player = createPlushPlayer(props, ASSET_URLS)
-    const { svg, frame } = usePlayer(() => ({ ...props }), player)
+    const options = computed(() => definedOptions<PlushBotProps>(props))
+    const player = createPlushPlayer(options.value, ASSET_URLS)
+    const { svg, frame } = usePlayer(options, player)
 
     return () => {
       const { view, frame: sample } = frame.value

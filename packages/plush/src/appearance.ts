@@ -1,12 +1,13 @@
 import { DEFAULT_EXPRESSION, EXPRESSIONS, inkColor } from '@meowsora/bloub-core'
 import { EXPRESSION_BY_ID, SHAPE_BY_ID } from '@meowsora/bloub-core/internal'
 import type { BotExpression, ExpressionId, EyeCfg } from '@meowsora/bloub-core'
+import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
 import { GENERIC_PAD, PLUSH_CHARACTER_BY_ID, shapeBody } from './catalogue.js'
 import type { PlushCharacterId, PlushPad, PlushShapeId, PlushState } from './catalogue.js'
 import type { PlushTransition } from './transition.js'
 
 /** Appearance, texture loading and playback controls for `PlushBot`. */
-interface PlushProps {
+interface PlushProps extends PlaybackOptions {
   /** Preset that overrides `shape` and `color` and supplies the default face. */
   character?: PlushCharacterId
   /** Body shape when no character is selected. Defaults to `circle`. */
@@ -23,18 +24,8 @@ interface PlushProps {
   eyeScale?: number
   /** Width and height of the SVG in CSS pixels. Defaults to 320. */
   size?: number
-  /** Maximum frames per second. Omit or pass zero to use the browser's refresh rate. */
-  fps?: number
-  /** Suspend playback offscreen or in a hidden tab. Defaults to `true`. */
-  autoPause?: boolean
-  /** Stop at rest after transitions settle. Active pointer tracking keeps the clock running. */
-  paused?: boolean
-  /** Sample at a fixed time in seconds. Body changes skip their transition while frozen. */
-  frozenAt?: number
   /** Follow a non-touch pointer while `idle`. Other states keep their own gaze. */
   follow?: boolean
-  /** Starting offset in seconds, read once on mount and ignored when `frozenAt` is set. */
-  initialPhase?: number
   /**
    * Public URL prefix for the WebP files. Include the trailing slash, as in `/images/`.
    * This lets the server render preset character images. Custom colors still require browser tinting.

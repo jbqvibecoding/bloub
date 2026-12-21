@@ -52,13 +52,13 @@ it('commits the current size and accessible name before parent layout effects', 
   const { host, root } = mountPlush()
   const readings: (string | null)[][] = []
 
-  function Parent({ size, ariaLabel }: PlushBotProps) {
+  function Parent(props: PlushBotProps) {
     useLayoutEffect(() => {
       const svg = host.querySelector('svg')!
       readings.push([svg.getAttribute('width'), svg.getAttribute('height'), svg.getAttribute('aria-label')])
-    }, [size, ariaLabel])
+    }, [props.size, props.ariaLabel])
 
-    return <PlushBot character="vita" size={size} ariaLabel={ariaLabel} frozenAt={0} />
+    return <PlushBot character="vita" {...props} frozenAt={0} />
   }
 
   await act(async () => root.render(<Parent size={20} ariaLabel="First" />))

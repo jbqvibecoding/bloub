@@ -4,6 +4,7 @@ import type { BotExpression, ExpressionId } from '../engine/expressions.js'
 import type { ShapeId } from '../engine/shapes.js'
 import type { Block } from '../engine/cycles.js'
 import type { StateId } from '../engine/states.js'
+import type { PlaybackOptions } from './options.js'
 
 /** Common playback lifecycle used by both flat and textured avatars. */
 interface Player<Props, Frame> {
@@ -48,7 +49,7 @@ interface BotLayerContext {
 }
 
 /** Appearance, playback controls and event handlers for `BloubBot`. */
-interface AvatarProps {
+interface AvatarProps extends PlaybackOptions {
   /** Width and height of the SVG in CSS pixels. Defaults to 320. */
   size?: number
   /** Resting body shape for states that use the base body. Defaults to `circle`. */
@@ -61,11 +62,6 @@ interface AvatarProps {
   paper?: string
   /** Accessible name for the SVG. Defaults to "Animated Bloub avatar". */
   ariaLabel?: string
-  /**
-   * Sample the current state at a fixed time in seconds and stop the animation loop.
-   * Use `renderAt` to select a block by cycle time.
-   */
-  frozenAt?: number
   /** Ordered playback blocks. Defaults to `defaultCycle().blocks`. An empty cycle uses `state` or `idle`. */
   cycle?: readonly Block[]
   /** Track a non-touch pointer in `idle` and `swirl`. Enabling this takes priority over `gaze`. */
@@ -80,14 +76,6 @@ interface AvatarProps {
   playing?: boolean
   /** Seconds into the block on mount or when playback resumes. Changing this alone does not seek. */
   elapsed?: number
-  /** Maximum frames per second. Omit or pass zero to use the browser's refresh rate. */
-  fps?: number
-  /** Suspend playback offscreen or in a hidden tab. Defaults to `true`. */
-  autoPause?: boolean
-  /** Pause the cycle and stop drawing once transitions settle. Pointer tracking stays active. */
-  paused?: boolean
-  /** Starting offset in seconds, read once on mount and ignored when `frozenAt` is set. */
-  initialPhase?: number
   /** Reports index changes from seeking, advancing playback or shortening the cycle. */
   onBlockChange?: (value: number) => void
   /** Receives the state on block entry and when `renderAt` first previews a block or changes blocks. */

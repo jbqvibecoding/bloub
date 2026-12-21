@@ -1,4 +1,4 @@
-import { createPlayer, equalContent } from '@meowsora/bloub-core/runtime'
+import { createPlayer, definedOptions, equalContent } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps } from '@meowsora/bloub-core/runtime'
 import { BotEngine } from '@meowsora/bloub-core'
 import type { BotFrame, GazeScript, Look } from '@meowsora/bloub-core'
@@ -111,7 +111,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const base = body.face ?? NEUTRAL
     const autoSize = props.eyeScale === undefined ? props.size : undefined
     const frozen = props.frozenAt !== undefined
-    const avatar: AvatarProps = {
+    const avatar = definedOptions<AvatarProps>({
       cut: change.transition === 'cut' ? body.key : undefined,
       size: props.size,
       shape: fallback?.shape ?? body.shape,
@@ -126,7 +126,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       gaze,
       initialPhase: props.initialPhase,
       ariaLabel: props.ariaLabel ?? 'Animated plush Bloub avatar',
-    }
+    })
 
     return {
       avatar,
@@ -227,7 +227,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       change = {
         before: previous,
         after: warp ? { ...body, crossOrigin: 'anonymous' } : body,
-        textures: warp ? { before: images[0]!, after: images[1]! } : undefined,
+        ...(warp && { textures: { before: images[0]!, after: images[1]! } }),
         transition: mode,
         startTime: player.clock(),
         switched: transitionFrame(mode, 0).switched,

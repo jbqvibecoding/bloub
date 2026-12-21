@@ -1,7 +1,8 @@
 import { h, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import type { PropType, ShallowRef, VNode, VNodeChild } from 'vue'
+import type { ComputedRef, PropType, ShallowRef, VNode, VNodeChild } from 'vue'
 import type { BotExpression, ExpressionId, ShapeId } from '@meowsora/bloub-core'
 import { attributeName } from '@meowsora/bloub-core/dom'
+import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
 import type { Player } from '@meowsora/bloub-core/runtime'
 
 const commonProps = {
@@ -10,7 +11,7 @@ const commonProps = {
   expression: [String, Object] as PropType<ExpressionId | BotExpression>,
   color: String,
   ariaLabel: String,
-  frozenAt: Number,
+  frozenAt: Number as PropType<PlaybackOptions['frozenAt']>,
   follow: Boolean,
   fps: Number,
   autoPause: {
@@ -34,8 +35,8 @@ function svgNode(tag: string, attributes: Record<string, unknown>, ...children: 
   return h(tag, attributes, children)
 }
 
-function usePlayer<Props extends { frozenAt?: number }, Frame>(
-  getProps: () => Props,
+function usePlayer<Props extends PlaybackOptions, Frame>(
+  options: ComputedRef<Props>,
   player: Player<Props, Frame>,
 ): { svg: ShallowRef<SVGSVGElement | undefined>; frame: ShallowRef<Frame> } {
   const svg = shallowRef<SVGSVGElement>()
@@ -47,7 +48,8 @@ function usePlayer<Props extends { frozenAt?: number }, Frame>(
 
   function syncObserver() {
     stopObserving?.()
-    stopObserving = svg.value && getProps().frozenAt === undefined ? player.observe(svg.value) : undefined
+    stopObserving =
+      svg.value && options.value.frozenAt === undefined ? player.observe(svg.value) : undefined
   }
 
   onMounted(() => {
@@ -65,7 +67,7 @@ function usePlayer<Props extends { frozenAt?: number }, Frame>(
     syncObserver()
   })
 
-  watch(getProps, (next, previous) => {
+  watch(options, (next, previous) => {
     player.update(next)
 
     if (!disposed && (next.frozenAt === undefined) !== (previous.frozenAt === undefined)) {

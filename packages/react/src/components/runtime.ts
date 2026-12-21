@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
 import type { Player } from '@meowsora/bloub-core/runtime'
 
 function useElement<T extends Element>() {
@@ -10,7 +11,7 @@ function useElement<T extends Element>() {
   return { element, attach }
 }
 
-function usePlayer<Props extends { frozenAt?: number }, Frame>(props: Props, player: Player<Props, Frame>) {
+function usePlayer<Props extends PlaybackOptions, Frame>(props: Props, player: Player<Props, Frame>) {
   const { element, attach } = useElement<SVGSVGElement>()
   const frame = useSyncExternalStore(player.subscribe, player.frame, player.frame)
   const frozen = props.frozenAt !== undefined

@@ -159,9 +159,9 @@ function failedFace(base: BotExpression): BotExpression {
 
     function activeEye(i: 0 | 1) {
       return {
+        ...sad.eyes[i],
         w,
         h,
-        tilt: sad.eyes[i].tilt,
         open: 1,
       }
     }

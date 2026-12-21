@@ -84,15 +84,17 @@ describe('plush body', () => {
     const eyeFrames = new Set<string>()
 
     for (const state of PLUSH_STATES) {
-      const expressions =
+      const expressions: Pick<PlushProps, 'expression'>[] =
         state === 'idle' || state === 'thinking'
-          ? ([undefined, 'happy', 'unimpressed'] as const)
-          : [undefined]
+          ? [{}, { expression: 'happy' }, { expression: 'unimpressed' }]
+          : [{}]
 
-      for (const expression of expressions) {
+      for (const face of expressions) {
         for (const frozenAt of [0.05, 0.2, 0.7, 1.9, 3.3]) {
-          await render({ ...preset, state, expression, frozenAt })
-          expect(bodyGeometry(host), `${state} ${expression} ${frozenAt}`).toEqual(reference)
+          await render({ ...preset, ...face, state, frozenAt })
+          expect(bodyGeometry(host), `${state} ${face.expression ?? 'default'} ${frozenAt}`).toEqual(
+            reference,
+          )
           eyeFrames.add(host.querySelector('g[transform*="matrix"]')!.getAttribute('transform')!)
         }
       }
@@ -186,8 +188,8 @@ describe('responsive plush eyes', () => {
   it('updates frozen eyes immediately without requesting new textures or animation frames', async () => {
     const bot = mountPlush()
 
-    async function preview(size: number, eyeScale?: number) {
-      await bot.render({ shape: 'ghost', expression: 'attentive', size, eyeScale, frozenAt: 0 })
+    async function preview(size: number, options: Pick<PlushProps, 'eyeScale'> = {}) {
+      await bot.render({ shape: 'ghost', expression: 'attentive', size, ...options, frozenAt: 0 })
       expect(bot.clock.running).toBe(false)
       return bot.eyeWidth()
     }
@@ -196,8 +198,8 @@ describe('responsive plush eyes', () => {
     const tiny = await preview(20)
     expect(tiny).toBeGreaterThan(large)
     expect(await preview(16)).toBe(tiny)
-    expect(await preview(20, 1)).toBe(large)
-    expect(await preview(20, 1.2)).toBe(large)
+    expect(await preview(20, { eyeScale: 1 })).toBe(large)
+    expect(await preview(20, { eyeScale: 1.2 })).toBe(large)
     expect(bot.host.querySelector('g[transform*="scale(1.2)"]')).toBeTruthy()
     expect(await preview(20)).toBe(tiny)
     expect(bot.load).toHaveBeenCalledOnce()

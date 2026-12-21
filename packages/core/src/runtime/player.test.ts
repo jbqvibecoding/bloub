@@ -331,12 +331,12 @@ describe('playback and fixed frames', () => {
     expect(onElapsedChange).toHaveBeenCalledExactlyOnceWith(0)
   })
 
-  it.each([undefined, 1])('restarts a refilled cycle at the selected block (%s)', (block) => {
+  it.each([{}, { block: 1 }])('restarts a refilled cycle at the selected block (%o)', (selection) => {
     const onElapsedChange = vi.fn()
     const onStateChange = vi.fn()
-    const props = { playing: true, block, onElapsedChange, onStateChange }
+    const props = { playing: true, ...selection, onElapsedChange, onStateChange }
     const cycle = [makeBlock('idle'), makeBlock('thinking')]
-    const p = player({ ...props, cycle: block === undefined ? [makeBlock('thinking')] : cycle })
+    const p = player({ ...props, cycle: selection.block === undefined ? [makeBlock('thinking')] : cycle })
     p.advance(10)
     p.update({ ...props, cycle: [] })
     p.advance(150)
@@ -346,7 +346,7 @@ describe('playback and fixed frames', () => {
     p.update({ ...props, cycle })
     p.advance(1)
     expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.02)
-    expect(onStateChange).toHaveBeenLastCalledWith(cycle[block ?? 0]!.state)
+    expect(onStateChange).toHaveBeenLastCalledWith(cycle[selection.block ?? 0]!.state)
   })
 
   it('aligns the pose with the block offset when playback starts after a delay', () => {
@@ -395,16 +395,16 @@ describe('playback and fixed frames', () => {
     },
   )
 
-  it.each([undefined, 0.3])('resumes the pose and progress together with elapsed=%s', (elapsed) => {
+  it.each([{}, { elapsed: 0.3 }])('resumes the pose and progress together with %o', (offset) => {
     const onElapsedChange = vi.fn()
     const props = { cycle: [makeBlock('burst')], playing: true, onElapsedChange }
     const p = player(props)
     p.advance(3)
     p.update({ ...props, paused: true })
     p.advance(70)
-    p.update({ ...props, elapsed })
+    p.update({ ...props, ...offset })
     p.advance(4)
-    const time = (elapsed ?? 0.04) + 0.06
+    const time = (offset.elapsed ?? 0.04) + 0.06
     expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(time)
     expect(p.frame().dots).toHaveLength(p.renderAt(time).dots.length)
   })
@@ -422,11 +422,10 @@ describe('playback and fixed frames', () => {
   })
 
   it.each([true, false])('accepts later state changes after a manual preview (frozen = %s)', (frozen) => {
-    const props = { onStateChange: vi.fn(), frozenAt: frozen ? 0 : undefined }
-    const p = player({ ...props, state: 'idle' })
+    const p = player({ state: 'idle', frozenAt: frozen ? 0 : undefined })
     p.renderAt(3)
     p.advance(30)
-    p.update({ ...props, state: 'thinking', frozenAt: frozen ? 1 : undefined })
+    p.update({ state: 'thinking', frozenAt: frozen ? 1 : undefined })
     p.advance(60)
     expect(p.frame().dots).toHaveLength(2)
   })

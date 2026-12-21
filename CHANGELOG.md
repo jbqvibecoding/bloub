@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Both avatars accept `undefined` for `frozenAt` to resume live playback when TypeScript's `exactOptionalPropertyTypes` is enabled.
+
 ## 3.0.0
 
 ### React migration

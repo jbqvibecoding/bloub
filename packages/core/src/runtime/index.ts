@@ -1,5 +1,6 @@
 export { createPlayer, snapshotCycle } from './player.js'
 export { renderAvatar } from './render.js'
 export { equalContent } from './equal.js'
+export { definedOptions } from './options.js'
 export type { Player, AvatarProps, BotLayerContext, BloubBotRef } from './types.js'
 export type { SvgFactory } from './render.js'

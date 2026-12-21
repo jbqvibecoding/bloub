@@ -94,6 +94,7 @@ function renderLayer<Node>(
 ) {
   const { change, pads, padFade, eyeScale = 1 } = props
   const { transition } = change
+  const { size } = props.avatar
   const frame = context.frame()
   const t = context.time()
   const clock = context.clock()
@@ -126,13 +127,13 @@ function renderLayer<Node>(
       opacity: frame.bodyAlpha,
       transform: sx === 1 && sy === 1 ? undefined : `scale(${sx},${sy})`,
     },
-    renderBody({ change, transition, frame: step, size: props.avatar.size }),
+    renderBody({ change, transition, frame: step, ...(size !== undefined && { size }) }),
     ...frame.eyes.map((eye, i) =>
       renderEye({
         id: `${context.uid}-eyelid-${eye.side}`,
         eye,
         pad: pads[eye.side],
-        previous: padFade.from?.[eye.side],
+        ...(padFade.from && { previous: padFade.from[eye.side] }),
         fade,
         sleep,
         href: props.padHref,

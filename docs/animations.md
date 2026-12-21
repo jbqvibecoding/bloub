@@ -34,13 +34,13 @@ Both components accept these controls. Time values are in seconds.
 | `fps`          | Limit frames per second. Omit it or pass 0 to follow the display refresh rate.                               |
 | `autoPause`    | Pause offscreen or in a hidden tab by default. Set to `false` to keep running.                               |
 
-For a still preview or a reduced motion setting, use `frozenAt`. The `POSES` export gives a suggested time for each flat state.
+Use `frozenAt={0}` for the first frame or pass `undefined` to resume live playback. The `POSES` export gives a suggested preview time for each flat state.
 
 ```tsx
 import { BloubBot, POSES } from '@meowsora/bloub-react'
 
-function WinkPreview() {
-  return <BloubBot state="wink" frozenAt={POSES.wink} size={96} />
+function WinkPreview({ still }: { still: boolean }) {
+  return <BloubBot state="wink" frozenAt={still ? POSES.wink : undefined} size={96} />
 }
 
 export { WinkPreview }
