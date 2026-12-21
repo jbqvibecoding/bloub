@@ -48,4 +48,4 @@ function PlushAvatars() {
 export { PlushAvatars }
 ```
 
-See the [API](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation controls](https://github.com/meowsora/bloub/blob/main/docs/animations.md), [server rendering guide](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) and [component licenses](https://github.com/meowsora/bloub/blob/main/LICENSE).
+See the [API](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation controls](https://github.com/meowsora/bloub/blob/main/docs/animations.md), [server rendering guide](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) and [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE).

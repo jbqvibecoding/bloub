@@ -72,4 +72,4 @@ For a custom flat avatar, pass `layer(context, group)`. Bloub calls it on each f
 
 For HTML initialization, `createAvatars()` reads the shape from `data-bloub`. It also accepts `data-color`, `data-expression`, `data-state`, `data-size`, `data-follow` and `aria-label`. Omit `data-follow` or set it to `"false"` to disable pointer tracking.
 
-See the [API](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation controls](https://github.com/meowsora/bloub/blob/main/docs/animations.md), [server rendering guide](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) and [component licenses](https://github.com/meowsora/bloub/blob/main/LICENSE).
+See the [API](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation controls](https://github.com/meowsora/bloub/blob/main/docs/animations.md), [server rendering guide](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) and [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE).

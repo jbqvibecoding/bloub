@@ -13,7 +13,13 @@ Use English throughout the repository, including filenames, code, documentation 
 - Keep public exports, types and README examples in sync.
 - Keep the engine independent of React, the DOM and wall-clock time. Preserve measured constants.
 - Keep the React demo and its Vite configuration in `playground/`. Use public IDs as labels.
-- Preserve the MIT grants and upstream credit. Follow the component scope in `LICENSE` and ship both license texts.
+- Keep shared code independent of plush modules.
+- Ship the MIT `LICENSE` and preserve upstream credits and copyright notices.
+
+## Upstream licensing
+
+- [NorbertBodziony/bloub v0.8.0](https://github.com/NorbertBodziony/bloub/tree/37daa9b63205ebbd5fba7008df150f80ba263b05) is the last fully MIT-licensed upstream release.
+- Implement later plush improvements independently. Do not import noncommercial code or artwork.
 
 ## Code style
 

@@ -1,26 +1,3 @@
-Bloub licensing by component
-
-The MIT License below covers the flat avatars, shared animation engine
-and all other material except the new plush contributions described here.
-Shared code remains under MIT when used in a plush component.
-
-The PolyForm Noncommercial License 1.0.0 in LICENSE-PLUSH.md covers new
-plush contributions made in this repository after commit
-e712fad5e593ee1718ea0973622210b90e2ebb28. These include additions and
-changes to plush-specific code, artwork, examples and documentation,
-including their compiled and bundled forms in every adapter.
-Copyright (c) 2026 MeowSora
-
-Earlier MIT grants remain in effect. They cover all material released
-under MIT in @meowsora/bloub through 1.0.0, including the original 45
-WebP textures. Bloub incorporates MIT-licensed work by Jérémy Perret
-from NorbertBodziony/bloub at the following revisions.
-
-  v0.7.0  4194610ee60664a7497c1055d2215e8f0f65b92f
-  v0.7.1  220137d3522afa3e9b54c3c808b01c8c3f6b013a
-
-Keep the applicable license texts and copyright notices with distributions.
-
 MIT License
 
 Copyright (c) 2026 Jérémy Perret

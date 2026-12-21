@@ -13,8 +13,7 @@
     "directory": "packages/core"
   },
   "files": [
-    "dist",
-    "LICENSE-PLUSH.md"
+    "dist"
   ],
   "type": "module",
   "sideEffects": false,

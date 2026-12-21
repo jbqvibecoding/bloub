@@ -36,7 +36,7 @@ function checkArchive(tarballs: Tarball[], id: string, peers: string[] = []) {
   }
 
   assert.equal(version, pkg.version)
-  assert.equal(manifest.license, core ? 'MIT' : 'MIT AND PolyForm-Noncommercial-1.0.0')
+  assert.equal(manifest.license, 'MIT')
   assert.deepEqual(manifest.dependencies ?? {}, Object.fromEntries(deps.map((dep) => [dep, version])))
   assert.deepEqual(new Set(Object.keys(manifest.peerDependencies ?? {})), new Set(peers))
   const paths = files.map((file) => file.path)
@@ -49,9 +49,7 @@ function checkArchive(tarballs: Tarball[], id: string, peers: string[] = []) {
 }
 
 function checkPackage(installed: string, tarball: Tarball, clientModules: string[] = []) {
-  for (const file of ['LICENSE', 'LICENSE-PLUSH.md']) {
-    assert.deepEqual(readFileSync(join(installed, file)), readFileSync(join(root, file)), file)
-  }
+  assert.deepEqual(readFileSync(join(installed, 'LICENSE')), readFileSync(join(root, 'LICENSE')))
 
   const clients = tarball.files
     .map((file) => file.path)

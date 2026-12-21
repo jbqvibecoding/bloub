@@ -31,7 +31,7 @@ Describe user-visible changes under `## Unreleased` in the [changelog](./CHANGEL
 
 ## Licensing
 
-Read the [component licenses](./LICENSE) before contributing. New plush contributions use [PolyForm Noncommercial 1.0.0](./LICENSE-PLUSH.md). The flat entry and shared engine remain under MIT. Keep shared code independent of plush modules. Record the source and license of any new artwork.
+All contributions must be compatible with the [MIT License](./LICENSE). Document the source and license of third-party code and artwork.
 
 ## Submit a pull request
 

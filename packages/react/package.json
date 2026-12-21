@@ -14,15 +14,14 @@
   "bugs": {
     "url": "https://github.com/meowsora/bloub/issues"
   },
-  "license": "MIT AND PolyForm-Noncommercial-1.0.0",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/meowsora/bloub.git",
     "directory": "packages/react"
   },
   "files": [
-    "dist",
-    "LICENSE-PLUSH.md"
+    "dist"
   ],
   "type": "module",
   "sideEffects": false,

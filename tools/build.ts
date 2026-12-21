@@ -20,9 +20,7 @@ execFileSync('tsc', ['-p', 'tsconfig.lib.json'], {
   stdio: 'inherit',
 })
 
-for (const file of ['LICENSE', 'LICENSE-PLUSH.md']) {
-  copyFileSync(resolve(root, file), file)
-}
+copyFileSync(resolve(root, 'LICENSE'), 'LICENSE')
 
 if (name === 'svelte') {
   const { compile } = await import('svelte/compiler')
