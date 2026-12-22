@@ -1,4 +1,5 @@
 import {
+  r4,
   DOT_PEAK,
   DOT_R,
   DOT_X,
@@ -13,7 +14,7 @@ import {
   STATE_BY_ID,
 } from '@meowsora/bloub-core/internal'
 import { BotEngine } from '@meowsora/bloub-core'
-import type { Look, BotExpression, StateId, GazeScript } from '@meowsora/bloub-core'
+import type { RenderedEye, Look, BotExpression, StateId, GazeScript } from '@meowsora/bloub-core'
 import type { PlushPad, PlushState } from './catalogue.js'
 
 interface PadFade {
@@ -305,6 +306,12 @@ function restCapsule(m: readonly number[], open: number, rest: number, w: number
   }
 }
 
+// Slice orientation must match the rounded capsule actually painted by the layer.
+function eyeSize(eye: RenderedEye) {
+  const capsule = restCapsule(eye.coefficients, eye.open, eye.rest, eye.w, eye.h)
+  return { w: r4(capsule.w), h: r4(capsule.h) }
+}
+
 function lidMask(
   m: readonly number[],
   open: number,
@@ -471,6 +478,7 @@ export {
   LID_BANDS,
   unsquash,
   restCapsule,
+  eyeSize,
   lidMask,
   faceOf,
   EMERGE,

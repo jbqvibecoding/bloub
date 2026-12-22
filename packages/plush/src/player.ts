@@ -1,6 +1,6 @@
 import { createPlayer, definedOptions, equalContent } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps } from '@meowsora/bloub-core/runtime'
-import { BotEngine } from '@meowsora/bloub-core'
+import { BODY_RADIUS, BotEngine } from '@meowsora/bloub-core'
 import type { BotFrame, GazeScript, Look } from '@meowsora/bloub-core'
 import { NEUTRAL, describeBody, plushExpression } from './appearance.js'
 import type { BodySpec, PlushProps } from './appearance.js'
@@ -13,6 +13,8 @@ import {
   NO_PAD_FADE,
   SHAKE,
   dotsToggle,
+  dotsVisibility,
+  padFadeLevel,
   engineState,
   enter,
   faceOf,
@@ -100,6 +102,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
   let padBodyKey = change.after.key
   let fallback: BodySpec | undefined
+  let destination: BotFrame['eyes'] | undefined
   let syncing = false
   let view = appearance()
   const player = createPlayer(view.avatar)
@@ -109,17 +112,24 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     return change.switched ? change.after : change.before
   }
 
+  function expressionOf(body: BodySpec) {
+    const autoSize = props.eyeScale === undefined ? props.size : undefined
+    return faceOf(state, body.face ?? NEUTRAL) ?? plushExpression(body.face, props.expression, autoSize)
+  }
+
+  function padsOf(body: BodySpec) {
+    return state === 'failed' ? failedPads(body.pads, body.face ?? NEUTRAL) : body.pads
+  }
+
   function appearance(decorations?: Pick<PlushView, 'dot' | 'notif'>): PlushView {
     const body = current()
-    const base = body.face ?? NEUTRAL
-    const autoSize = props.eyeScale === undefined ? props.size : undefined
     const frozen = props.frozenAt !== undefined
     const avatar = definedOptions<AvatarProps>({
       cut: change.transition === 'cut' ? body.key : undefined,
       size: props.size,
       shape: fallback?.shape ?? body.shape,
       color: fallback?.ink ?? body.ink,
-      expression: faceOf(state, base) ?? plushExpression(body.face, props.expression, autoSize),
+      expression: expressionOf(body),
       state: fallback && state === 'thinking' ? state : engineState(state),
       fps: props.fps,
       autoPause: props.autoPause,
@@ -138,7 +148,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       fallback: !!fallback,
       change,
       frozen,
-      pads: state === 'failed' ? failedPads(body.pads, base) : body.pads,
+      pads: padsOf(body),
       padHref: body.href,
       padFade: frozen ? NO_PAD_FADE : padFade,
       eyeScale: props.eyeScale,
@@ -171,8 +181,21 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   function sample(): PlushFrame {
     const frame = player.frame()
 
+    // The live pose may need a different orientation during a morph or a lid fade.
+    const waiting =
+      mounted &&
+      !view.fallback &&
+      view.eyeScale !== 0 &&
+      dotsVisibility(view.zs, player.time()) < 1 &&
+      !resources.eyesReady(
+        current(),
+        view.pads,
+        frame.eyes,
+        padFadeLevel(view.padFade, player.clock()) < 1 ? view.padFade.from : null,
+      )
+
     return {
-      view,
+      view: waiting ? { ...view, fallback: true } : view,
       frame: view.eyeScale === 0 ? { ...frame, eyes: [] } : frame,
     }
   }
@@ -249,10 +272,23 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     return resources.decorations(fallback ? undefined : state, visible.href(BALL), visible.ink)
   }
 
+  // Resolve the destination independently of the outgoing face, once per selection.
+  function targetEyes(body: BodySpec) {
+    if (!destination) {
+      const time = props.frozenAt ?? props.initialPhase ?? 0
+      const engine = new BotEngine(BODY_RADIUS, engineState(state), body.radii, expressionOf(body))
+      engine.setLook(lookOf(state), time, 0)
+      destination = engine.sample(time).eyes
+    }
+
+    return destination
+  }
+
   function prepare() {
     const { body, source, character } = describeBody(props, assets)
     const showEyes = state !== 'asleep' && props.eyeScale !== 0
-    const eyesReady = resources.eyesReady(body, showEyes)
+    resources.selectEyes(body, current(), showEyes, props.frozenAt === undefined)
+    const eyesReady = !showEyes || resources.eyesReady(body, padsOf(body), targetEyes(body))
 
     // Finish a drag preview before tinting the latest color from props.
     // A different shape or preset bypasses this wait.
@@ -291,7 +327,8 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       }
     } else {
       replaceBody(body, eyesReady)
-      fallback = failure?.body === change.after ? body : undefined
+      fallback =
+        failure?.body === change.after || (current().key === body.key && !eyesReady) ? body : undefined
     }
 
     return decorations()
@@ -380,6 +417,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
     const previous = state
     const freeze = props.frozenAt === undefined && next.frozenAt !== undefined
+    destination = undefined
     props = { ...next }
     state = props.state ?? 'idle'
 
@@ -406,6 +444,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       unsubscribe()
       unmount()
       tinting = undefined
+      loaded = false
       resources.clear()
     }
   }

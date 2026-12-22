@@ -9,7 +9,7 @@
 
 ### Rendering fixes
 
-- Plush avatars display a flat silhouette until the first body and visible eyes have decoded together.
+- Plush avatars wait for the body and the visible eye textures together, including when waking up or restoring hidden eyes. Hosted static SVGs show a vector pose while the required images load.
 - Plush eye slices now overlap at their inner edges to prevent bright seams on tilted eyes.
 - Animated plush eyes reuse their last texture layout while the gaze moves. Sleeping avatars skip open-eye layout.
 - Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.

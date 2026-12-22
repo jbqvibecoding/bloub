@@ -90,3 +90,13 @@ it('renders Svelte on the server even when a DOM shim is present', () => {
   expect(flat.body).toContain('<mask')
   expect(plush.body).toContain('/img/nexo-body.webp')
 })
+
+it('gates the hosted SVG on the body and only the visible eye orientations', () => {
+  const host = document.createElement('div')
+  const props = { character: 'vita', frozenAt: 1, assetBase: '/img/' } as const
+  host.innerHTML = PlushBot.renderToString(props)
+  const masks = () => Array.from(host.querySelectorAll('mask image'), (node) => node.getAttribute('href'))
+  expect(masks()).toEqual(['/img/vita-body.webp', '/img/vita-eye0-y.webp', '/img/vita-eye1-x.webp'])
+  host.innerHTML = PlushBot.renderToString({ ...props, state: 'asleep' })
+  expect(masks()).toEqual(['/img/vita-body.webp'])
+})

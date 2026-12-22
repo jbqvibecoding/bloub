@@ -11,7 +11,7 @@ import {
   dotsVisibility,
   faceGrowth,
   lidMask,
-  restCapsule,
+  eyeSize,
   unsquash,
   padFadeLevel,
   sleepZs,
@@ -75,6 +75,74 @@ function ball<Node>(node: SvgFactory<Node>, { image, fill, x, y, r, opacity }: B
     height: 2 * radius,
     opacity,
   })
+}
+
+// Static SVG has no load callbacks. The opaque center of each required WebP
+// supplies an alpha mask. Until every image paints, show the vector pose.
+// Mounted players use decoded images directly and never pay for these masks.
+function staticPose<Node>(
+  node: SvgFactory<Node>,
+  context: BotLayerContext,
+  view: PlushView,
+  url: string,
+  layer: Node,
+) {
+  const frame = context.frame()
+  const files = new Set([url])
+
+  if (dotsVisibility(view.zs, context.time()) < 1) {
+    for (const eye of frame.eyes) {
+      const { w, h } = eyeSize(eye)
+
+      if (w > 0 && h > 0) {
+        files.add(view.padHref(view.pads[eye.side].images[w >= h ? 'x' : 'y']))
+      }
+    }
+  }
+
+  const half = HALF_VIEWBOX
+  const bounds = { x: -half, y: -half, width: 2 * half, height: 2 * half }
+  let mask: string | undefined
+  const masks = Array.from(files, (href, index) => {
+    const id = context.uid + '-texture-' + index
+    const image = node('image', {
+      href,
+      mask,
+      x: -8 * half,
+      y: -8 * half,
+      width: 16 * half,
+      height: 16 * half,
+      preserveAspectRatio: 'none',
+    })
+    mask = 'url(#' + id + ')'
+    return node(
+      'mask',
+      { id, key: id, maskUnits: 'userSpaceOnUse', ...bounds, style: { maskType: 'alpha' } },
+      image,
+    )
+  })
+
+  return node(
+    'g',
+    {},
+    node('defs', {}, ...masks),
+    // Keep the underlay inside the opaque part of the fur, including its corners.
+    node(
+      'g',
+      { transform: 'scale(0.8)' },
+      node('path', { d: frame.bodyPath, fill: context.ink() }),
+      ...frame.eyes.map((eye) =>
+        node('path', {
+          key: eye.side,
+          d: eye.d,
+          transform: eye.matrix,
+          fill: '#fff',
+          opacity: r4(eye.alpha),
+        }),
+      ),
+    ),
+    node('g', { mask }, layer),
+  )
 }
 
 // Only body transitions move the texture. Eyes, badges and dots follow the sampled frame.
@@ -171,7 +239,7 @@ function renderLayer<Node>(
     decorations.push(ball(node, { image: props.notif, fill: NOTIF_BLUE, ...notif }))
   }
 
-  return node(
+  const layer = node(
     'g',
     {
       key: props.layerKey,
@@ -180,6 +248,10 @@ function renderLayer<Node>(
     body,
     ...decorations,
   )
+
+  return !props.layerKey && change.after.url
+    ? staticPose(node, context, props, change.after.url, layer)
+    : layer
 }
 
 function renderEye<Node>(
@@ -188,11 +260,7 @@ function renderEye<Node>(
 ) {
   const old = previous && previous.file !== pad.file && fade < 1 ? previous : null
   const m = eye.coefficients
-  const capsule = restCapsule(m, eye.open, eye.rest, eye.w, eye.h)
-
-  // Stabilize the slice boundaries before they determine the nested SVG viewBoxes.
-  const w = r4(capsule.w)
-  const h = r4(capsule.h)
+  const { w, h } = eyeSize(eye)
 
   if (w <= 0 || h <= 0) {
     return null

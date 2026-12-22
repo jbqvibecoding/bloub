@@ -116,7 +116,7 @@ describe('plush body', () => {
     expect(bot.load).toHaveBeenCalledWith('/avatars/ball.webp', expect.any(String), 'ball')
   })
 
-  it.each(['vita-body', 'vita-eye0-x', 'vita-eye1-y'])(
+  it.each(['vita-body', 'vita-eye0-y', 'vita-eye1-x'])(
     'waits for %s before revealing the first pose',
     async (file) => {
       const delayed = pendingImage()
@@ -135,6 +135,44 @@ describe('plush body', () => {
       expect(eyesHidden(bot.host)).toBe(false)
     },
   )
+
+  it.each([{ eyeScale: 0 }, { state: 'asleep' }] as const)(
+    'waits for both eyes when leaving %o',
+    async (hidden) => {
+      const delayed = pendingImage()
+      const bot = mountPlush(async (url) => {
+        if (url.endsWith('vita-eye0-y.webp')) {
+          await delayed.promise
+        }
+      })
+      const preset = { character: 'vita', frozenAt: 1 } as const
+      await bot.render({ ...preset, ...hidden })
+      expect(bot.body()).toBeTruthy()
+      await bot.render(preset)
+      expect(bot.host.querySelector('image')).toBeNull()
+      expect(bot.host.querySelector('mask path')).toBeTruthy()
+      delayed.resolve()
+      await setImmediate()
+      expect(bot.host.querySelector('image[href*="vita-eye0-y"]')).toBeTruthy()
+      expect(bot.host.querySelector('image[href*="vita-eye1-x"]')).toBeTruthy()
+    },
+  )
+
+  it('only requires orientations used by the pose and checks again on expression changes', async () => {
+    const bot = mountPlush(async (url) => {
+      if (url.endsWith('nexo-eye0-x.webp')) {
+        throw new Error('missing horizontal texture')
+      }
+    })
+    const preset = { character: 'nexo', frozenAt: 1 } as const
+    await bot.render(preset)
+    expect(bot.body()).toBeTruthy()
+    expect(bot.images.some((url) => url.endsWith('-x.webp'))).toBe(false)
+    await bot.render({ ...preset, expression: PLUSH_CHARACTER_BY_ID.get('cloe')!.face })
+    expect(bot.host.querySelector('image')).toBeNull()
+    await bot.render(preset)
+    expect(bot.body()).toBeTruthy()
+  })
 
   it('ignores the first decode when the selection changes before it finishes', async () => {
     const delayed = pendingImage()
@@ -240,7 +278,7 @@ describe('responsive plush eyes', () => {
     expect(bot.host.querySelector('g[transform*="scale(1.2)"]')).toBeTruthy()
     expect(await preview(20)).toBe(tiny)
     expect(bot.load).toHaveBeenCalledOnce()
-    expect(bot.images).toHaveLength(3)
+    expect(bot.images).toHaveLength(2)
   })
 
   it('finishes a flip with responsive eyes on the new body', async () => {
@@ -567,7 +605,7 @@ describe('plush asset changes', () => {
   it('retries eye textures after they were hidden during a failed replacement', async () => {
     let fail = true
     const bot = mountPlush(async (url) => {
-      if (fail && url.endsWith('vita-eye0-x.webp')) {
+      if (fail && url.endsWith('vita-eye0-y.webp')) {
         throw new Error('missing eye')
       }
     })
@@ -586,7 +624,7 @@ describe('plush asset changes', () => {
   it('retries failed shared eyes when selecting another custom shape', async () => {
     let offline = true
     const bot = mountPlush(async (url) => {
-      if (offline && url.endsWith('fred-eye0-x.webp')) {
+      if (offline && url.endsWith('fred-eye0-y.webp')) {
         throw new Error('missing eye')
       }
     })
@@ -602,13 +640,13 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
     await bot.render(circle)
     expect(bot.body()?.getAttribute('href')).toContain('shape-circle')
-    expect(bot.images.filter((url) => url.endsWith('fred-eye0-x.webp'))).toHaveLength(2)
+    expect(bot.images.filter((url) => url.endsWith('fred-eye0-y.webp'))).toHaveLength(2)
   })
 
   it('shares pending eye requests across custom shapes', async () => {
     const pending = pendingImage()
     const bot = mountPlush(async (url) => {
-      if (url.endsWith('fred-eye0-x.webp')) {
+      if (url.endsWith('fred-eye0-y.webp')) {
         await pending.promise
       }
     })
@@ -620,7 +658,7 @@ describe('plush asset changes', () => {
     pending.resolve()
     await setImmediate()
     expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
-    expect(bot.images.filter((url) => url.endsWith('fred-eye0-x.webp'))).toHaveLength(1)
+    expect(bot.images.filter((url) => url.endsWith('fred-eye0-y.webp'))).toHaveLength(1)
   })
 
   it('retries the original body on re-entry even when its replacement also failed', async () => {
@@ -917,7 +955,7 @@ describe('plush texture changes', () => {
 
   it.each([
     { pendingFile: 'vita-body.webp', eyeScale: 0 },
-    { pendingFile: 'vita-eye0-x.webp', eyeScale: 1 },
+    { pendingFile: 'vita-eye0-y.webp', eyeScale: 1 },
   ])(
     'keeps the fallback after a tint failure while $pendingFile loads',
     async ({ pendingFile, eyeScale }) => {
