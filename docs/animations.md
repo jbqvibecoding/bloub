@@ -95,6 +95,21 @@ export { LoopingAvatar }
 
 Access `svg`, `seek`, and `renderAt` on the vanilla instance, through a ref in React, Vue, or Solid, or through `bind:this` in Svelte. For the sequence above, `seek(1, 0.5)` jumps half a second into `thinking`.
 
+### Select or draw a frozen frame
+
+With `frozenAt` set, `seek()` changes the playback position and sends the usual callbacks. The visible frame stays in place until a redraw. Use `renderAt()` to draw immediately. Its argument is a time in the entire cycle, measured from the start of the first block.
+
+For example, with the built-in cycle and `frozenAt: 1`, these calls select the second block and preview a frame in it.
+
+```ts
+bot.seek(1)
+bot.renderAt(3.4)
+```
+
+The preview shows `thinking`. Playback will resume from the position selected by `seek()`. For a custom cycle, use `offsetOf(cycle, index) + offset` as the preview time.
+
+You can also change the `block` prop to a different block to draw it at the existing `frozenAt` time. In vanilla JavaScript, use `bot.update({ block: 1 })` to move from the first block to the second. Echoing the index already selected by `seek()` leaves the current frame in place.
+
 ### Build a timeline
 
 Use `totalDuration(cycle)` for the timeline length, `offsetOf(cycle, index)` for a block’s start, and `blockAt(cycle, seconds)` to find a position. Times wrap in either direction.
@@ -128,6 +143,6 @@ Use `layer` to replace the body, eyes, particles, and badge. The orbit paths sti
 
 The `BotLayerContext` provides `frame()` for geometry, `time()` for the displayed frame, and `clock()` for live playback. Use `ink()` for the resolved color and `uid` to give masks and gradients unique IDs. Call `hold(seconds)` to let a transition finish before pausing.
 
-Each `seek()` requests another frame. Calling it on every draw in `layer` keeps the avatar rendering even when `paused` is `true`. Call `seek()` from an event handler or only when the target position changes.
+During live playback, each `seek()` requests another frame. Calling it on every draw in `layer` keeps the avatar rendering even when `paused` is `true`. Call `seek()` from an event handler or only when the target position changes.
 
 For a custom renderer, [sample the engine directly](../packages/core/README.md#sample-a-frame). If a transition continues while playback is paused, `setPoseTime(elapsed, now)` restores the pose’s elapsed time without restarting the transition.

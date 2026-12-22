@@ -115,6 +115,11 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   }
 
   let unitsPerPixel = 0
+  let mountedSize: ResizeObserver | null = null
+
+  function measurePixels(width: number) {
+    unitsPerPixel = width > 0 ? (HALF_VIEWBOX * 2) / width : 0
+  }
 
   function draw(seconds: number, still?: BotFrame) {
     frameAt = seconds
@@ -157,7 +162,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     if (live && !unsubscribe && typeof requestAnimationFrame !== 'undefined') {
       last = undefined
-      unsubscribe = subscribeFrames(props.fps, tick)
+      unsubscribe = subscribeFrames(props.fps, tick, measure)
     } else if (!live) {
       halt()
     }
@@ -273,6 +278,9 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   }
 
   let pointer: { x: number; y: number } | null = null
+  let bounds: DOMRect | undefined
+  let halfWidth = 1
+  let halfHeight = 1
   let aiming = false
   let releaseUntil = -Infinity
   let turnSince = 0
@@ -309,8 +317,22 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     return props.follow && STATE_BY_ID.get(engine.state)?.baseFace
   }
 
+  function measure() {
+    bounds = tracking() ? svg?.getBoundingClientRect() : undefined
+
+    if (bounds) {
+      halfWidth = Math.max(1, window.innerWidth / 2)
+      halfHeight = Math.max(1, window.innerHeight / 2)
+    }
+  }
+
   function aim() {
-    const box = svg?.getBoundingClientRect()
+    // A cycle can enter a tracking state after this frame's measurements.
+    if (!bounds) {
+      measure()
+    }
+
+    const box = bounds
 
     if (!box || box.width === 0 || box.height === 0) {
       return
@@ -320,9 +342,6 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       // Continue an active gaze or release from its current pose.
       turnSince = clock < releaseUntil || (props.gaze && clock > phase) ? -Infinity : clock
     }
-
-    const halfWidth = Math.max(1, window.innerWidth / 2)
-    const halfHeight = Math.max(1, window.innerHeight / 2)
 
     engine.setLook(
       lookTarget({
@@ -618,6 +637,9 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     }
 
     revision++
+    mountedSize?.disconnect()
+    mountedSize = null
+
     if (svg) {
       halt()
       detach()
@@ -626,10 +648,20 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     svg = null
   }
 
-  function mount(element: SVGSVGElement) {
+  function mount(element: SVGSVGElement, onDisplaySize?: (size: number) => void) {
     svg = element
 
     try {
+      // Pixel-dependent layers must also resize while the animation is frozen.
+      if (onDisplaySize) {
+        mountedSize = observeWidth(element, (width, size) => {
+          if (svg === element) {
+            measurePixels(width)
+            onDisplaySize(size)
+          }
+        })
+      }
+
       follow()
 
       if (
@@ -674,9 +706,10 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     try {
       observer?.observe(element)
-      size = observeWidth(element, (width) => {
-        unitsPerPixel = width > 0 ? (HALF_VIEWBOX * 2) / width : 0
-      })
+      if (!mountedSize) {
+        size = observeWidth(element, measurePixels)
+      }
+
       document.addEventListener('visibilitychange', sync)
       return stop
     } catch (error) {

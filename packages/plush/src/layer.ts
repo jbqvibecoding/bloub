@@ -1,17 +1,17 @@
 import type { RenderedEye } from '@meowsora/bloub-core'
 import { NOTIF_BLUE, r2, r4 } from '@meowsora/bloub-core/internal'
-import { BODY_RADIUS } from '@meowsora/bloub-core'
+import { BODY_RADIUS, HALF_VIEWBOX } from '@meowsora/bloub-core'
 import type { BotLayerContext, SvgFactory } from '@meowsora/bloub-core/runtime'
 import type { PlushBodyProps } from './body.js'
 import type { PlushView } from './player.js'
 import type { PlushPad } from './catalogue.js'
-import { padExtent, padPieces } from './slices.js'
+import { TEXTURE_UNITS, layoutPad } from './slices.js'
 import type { PadPiece } from './slices.js'
 import {
   dotsVisibility,
   faceGrowth,
   lidMask,
-  restCapsule,
+  eyeSize,
   unsquash,
   padFadeLevel,
   sleepZs,
@@ -35,6 +35,7 @@ type EyeProps = {
   previous?: PlushPad
   fade: number
   sleep: number
+  pixel?: number
   scale: number
   dx: number
   dy: number
@@ -52,14 +53,6 @@ function r1(v: number) {
 const SEAM = '#1c1a1d'
 const SEAM_SHADOW = 0.42
 const SEAM_STROKE = 0.2
-
-const PLUS = {
-  mixBlendMode: 'plus-lighter',
-} as const
-
-const ISOLATE = {
-  isolation: 'isolate',
-} as const
 
 function ball<Node>(node: SvgFactory<Node>, { image, fill, x, y, r, opacity }: BallProps) {
   if (!image) {
@@ -82,6 +75,92 @@ function ball<Node>(node: SvgFactory<Node>, { image, fill, x, y, r, opacity }: B
     height: 2 * radius,
     opacity,
   })
+}
+
+// Static SVG has no load callbacks. The opaque center of each required WebP
+// supplies an alpha mask. Until every image paints, show the vector pose.
+// Mounted players use decoded images directly and never pay for these masks.
+function staticPose<Node>(
+  node: SvgFactory<Node>,
+  context: BotLayerContext,
+  view: PlushView,
+  url: string,
+  layer: Node,
+) {
+  const frame = context.frame()
+  const files = new Set([url])
+
+  if (dotsVisibility(view.zs, context.time()) < 1) {
+    for (const eye of frame.eyes) {
+      const { w, h } = eyeSize(eye)
+
+      if (w > 0 && h > 0) {
+        files.add(view.padHref(view.pads[eye.side].images[w >= h ? 'x' : 'y']))
+      }
+    }
+  }
+
+  const half = HALF_VIEWBOX
+  const bounds = { x: -half, y: -half, width: 2 * half, height: 2 * half }
+  const readyId = context.uid + '-ready'
+  const blackFilterId = context.uid + '-black'
+  const placeholderId = context.uid + '-placeholder'
+  let mask: string | undefined
+  const masks = Array.from(files, (href, index) => {
+    const id = context.uid + '-texture-' + index
+    const image = node('image', {
+      id: index === files.size - 1 ? readyId : undefined,
+      href,
+      mask,
+      x: -8 * half,
+      y: -8 * half,
+      width: 16 * half,
+      height: 16 * half,
+      preserveAspectRatio: 'none',
+    })
+    mask = 'url(#' + id + ')'
+    return node(
+      'mask',
+      { id, key: id, maskUnits: 'userSpaceOnUse', ...bounds, style: { maskType: 'alpha' } },
+      image,
+    )
+  })
+
+  // The last sample paints only when every required texture is available.
+  // Paint its alpha in black over white to hide the entire vector pose, even
+  // where the finished fur is translucent. Bound the filter to the viewBox.
+  const blackFilter = node(
+    'filter',
+    { id: blackFilterId, filterUnits: 'userSpaceOnUse', ...bounds },
+    node('feColorMatrix', { type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' }),
+  )
+  const placeholderMask = node(
+    'mask',
+    { id: placeholderId, maskUnits: 'userSpaceOnUse', ...bounds, style: { maskType: 'luminance' } },
+    node('rect', { ...bounds, fill: 'white' }),
+    node('use', { href: '#' + readyId, filter: 'url(#' + blackFilterId + ')' }),
+  )
+
+  return node(
+    'g',
+    {},
+    node('defs', {}, ...masks, blackFilter, placeholderMask),
+    node(
+      'g',
+      { transform: 'scale(0.8)', mask: 'url(#' + placeholderId + ')' },
+      node('path', { d: frame.bodyPath, fill: context.ink() }),
+      ...frame.eyes.map((eye) =>
+        node('path', {
+          key: eye.side,
+          d: eye.d,
+          transform: eye.matrix,
+          fill: '#fff',
+          opacity: r4(eye.alpha),
+        }),
+      ),
+    ),
+    node('g', { mask }, layer),
+  )
 }
 
 // Only body transitions move the texture. Eyes, badges and dots follow the sampled frame.
@@ -137,6 +216,7 @@ function renderLayer<Node>(
         fade,
         sleep,
         href: props.padHref,
+        pixel: (2 * HALF_VIEWBOX) / ((props.displaySize ?? size ?? 320) * eyeScale),
         scale: eyeScale,
         dx: recoil?.[i]?.x ?? 0,
         dy: recoil?.[i]?.y ?? 0,
@@ -177,7 +257,7 @@ function renderLayer<Node>(
     decorations.push(ball(node, { image: props.notif, fill: NOTIF_BLUE, ...notif }))
   }
 
-  return node(
+  const layer = node(
     'g',
     {
       key: props.layerKey,
@@ -186,38 +266,36 @@ function renderLayer<Node>(
     body,
     ...decorations,
   )
+
+  return !props.layerKey && change.after.url
+    ? staticPose(node, context, props, change.after.url, layer)
+    : layer
 }
 
 function renderEye<Node>(
   node: SvgFactory<Node>,
-  { id, eye, pad, previous, fade, sleep, scale, dx, dy, href }: EyeProps,
+  { id, eye, pad, previous, fade, sleep, pixel = 1, scale, dx, dy, href }: EyeProps,
 ) {
   const old = previous && previous.file !== pad.file && fade < 1 ? previous : null
   const m = eye.coefficients
-  const capsule = restCapsule(m, eye.open, eye.rest, eye.w, eye.h)
-
-  // Stabilize the slice boundaries before they determine the nested SVG viewBoxes.
-  const w = r4(capsule.w)
-  const h = r4(capsule.h)
+  const { w, h } = eyeSize(eye)
 
   if (w <= 0 || h <= 0) {
     return null
   }
 
-  const pieces = padPieces(pad, w, h)
   const axes = unsquash(m, eye.open)
   const correction = axes ? `matrix(${axes.map(r4).join(',')},0,0)` : undefined
-  const lid = lidMask(m, eye.open, eye.rest, { x: w / 2, y: h / 2 }, padExtent(pieces))
   const ox = r4(pad.dx * BODY_RADIUS + dx)
   const oy = r4(pad.dy * BODY_RADIUS + dy)
-  const cx = r4(ox + (lid?.x ?? 0))
-  const cy = r4(oy + (lid?.y ?? 0))
   const transform = `translate(${ox},${oy}) ${eye.matrix}${scale !== 1 ? ` scale(${scale})` : ''}`
 
-  function drawPad(p: PlushPad, slices: PadPiece[], opacity: number) {
+  function drawPad(p: PlushPad, slices: readonly PadPiece[], opacity: number) {
+    const texture = href(p.images[slices[0]!.src])
+
     return node(
       'g',
-      { opacity: opacity < 1 ? opacity : undefined, transform: correction, style: ISOLATE },
+      { opacity: opacity < 1 ? opacity : undefined, transform: correction },
       ...slices.map((s, key) =>
         node(
           'svg',
@@ -229,12 +307,12 @@ function renderEye<Node>(
             height: s.h,
             viewBox: s.viewBox,
             preserveAspectRatio: 'none',
-            style: PLUS,
           },
           node('image', {
-            href: href(p.images[s.src]),
-            width: '1',
-            height: '1',
+            href: texture,
+            style: s.style,
+            width: TEXTURE_UNITS,
+            height: TEXTURE_UNITS,
             preserveAspectRatio: 'none',
           }),
         ),
@@ -246,8 +324,12 @@ function renderEye<Node>(
 
   if (sleep < 1) {
     const content: Node[] = []
+    const { pieces, extent } = layoutPad(pad, w, h, pixel)
+    const lid = lidMask(m, eye.open, eye.rest, { x: w / 2, y: h / 2 }, extent)
 
     if (lid) {
+      const cx = r4(ox + lid.x)
+      const cy = r4(oy + lid.y)
       const bands = lid.bands.map((band, key) =>
         node('rect', {
           key,
@@ -277,7 +359,7 @@ function renderEye<Node>(
     const layers: Node[] = []
 
     if (old) {
-      layers.push(drawPad(old, padPieces(old, w, h), (1 - sleep) * (1 - fade)))
+      layers.push(drawPad(old, layoutPad(old, w, h, pixel).pieces, (1 - sleep) * (1 - fade)))
     }
 
     layers.push(drawPad(pad, pieces, (1 - sleep) * (old ? fade : 1)))

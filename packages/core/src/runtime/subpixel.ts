@@ -45,7 +45,10 @@ function stabilizeEyes(before: RenderedEye[], after: RenderedEye[], tolerance: n
 }
 
 // Use physical pixels when available, with a CSS size and pixel ratio fallback.
-function observeWidth(element: Element, callback: (width: number) => void): ResizeObserver | null {
+function observeWidth(
+  element: Element,
+  callback: (width: number, displaySize: number) => void,
+): ResizeObserver | null {
   if (typeof ResizeObserver === 'undefined') {
     return null
   }
@@ -57,14 +60,11 @@ function observeWidth(element: Element, callback: (width: number) => void): Resi
       return
     }
 
-    const physical = entry.devicePixelContentBoxSize?.[0]?.inlineSize
-
-    if (physical !== undefined) {
-      return callback(physical)
-    }
-
-    const css = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect?.width ?? 0
-    callback(css * (window.devicePixelRatio || 1))
+    const width = entry.contentRect?.width ?? entry.contentBoxSize?.[0]?.inlineSize ?? 0
+    const height = entry.contentRect?.height ?? entry.contentBoxSize?.[0]?.blockSize ?? width
+    const physical =
+      entry.devicePixelContentBoxSize?.[0]?.inlineSize ?? width * (window.devicePixelRatio || 1)
+    callback(physical, Math.min(width, height))
   })
 
   try {

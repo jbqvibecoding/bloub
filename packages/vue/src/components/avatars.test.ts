@@ -158,6 +158,7 @@ it('renders the named layer slot between the orbit paths', async () => {
 })
 
 it('hydrates unique masks, hosted plush textures and a bundled placeholder', async () => {
+  stubImages()
   const errors = vi.spyOn(console, 'error')
   const warnings = vi.spyOn(console, 'warn')
   const host = document.createElement('div')
@@ -180,9 +181,8 @@ it('hydrates unique masks, hosted plush textures and a bundled placeholder', asy
   const svg = host.querySelector('svg')
   app = createSSRApp(root)
   app.mount(host)
-  await nextTick()
+  await vi.waitFor(() => expect(host.querySelector('image[href*="vita-body"]')).toBeTruthy())
   expect(host.querySelector('svg')).toBe(svg)
-  expect(host.querySelector('image[href*="vita-body"]')).toBeTruthy()
   expect(errors).not.toHaveBeenCalled()
   expect(warnings).not.toHaveBeenCalled()
 })
@@ -191,9 +191,8 @@ it('switches characters, handles image errors and tints custom shapes', async ()
   const clock = manualClock()
   vi.spyOn(tint, 'tinted').mockResolvedValue('/tinted.webp')
   const { props, host } = mountPlush({ character: 'nexo', frozenAt: 0 })
-  await nextTick()
   const image = () => host.querySelector('image')!
-  expect(image().getAttribute('href')).toContain('nexo-body')
+  await vi.waitFor(() => expect(image()?.getAttribute('href')).toContain('nexo-body'))
   props.value = { character: 'vita', assetBase: '/assets/', frozenAt: 0, eyeScale: 0 }
   await vi.waitFor(() => expect(image().getAttribute('href')).toBe('/assets/vita-body.webp'))
   expect(host.querySelectorAll('image')).toHaveLength(1)
@@ -308,6 +307,8 @@ it.each(['mount', 'hydrate'])('isolates SVG references in independent Vue apps d
       }
     }
 
+    await nextTick()
+    await vi.waitFor(() => expect(hosts.every((host) => host.querySelector('image'))).toBe(true))
     const ids = hosts.flatMap((host) => [...host.querySelectorAll('[id]')].map((node) => node.id))
     expect(new Set(ids).size).toBe(ids.length)
     for (const host of hosts) {

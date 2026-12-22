@@ -22,6 +22,7 @@ const Plush = defineComponent({
     transition: String as PropType<PlushTransition>,
     eyeScale: Number,
     assetBase: String,
+    onTextureStatus: Function as PropType<PlushProps['onTextureStatus']>,
   },
   setup(props) {
     const uid = useAvatarId()

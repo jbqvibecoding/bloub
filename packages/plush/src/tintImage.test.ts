@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { loadImage } from './image'
-import { tinted } from './tintImage'
+import { hasBodyTint, tinted } from './tintImage'
 
 vi.mock('./image', () => ({ loadImage: vi.fn() }))
 
@@ -10,6 +10,7 @@ it('shares up to 32 tints and retries only the failed request', async () => {
 
   const url = 'body.webp'
   const first = tinted(url, '#ABCDEF', 'body')
+  expect(hasBodyTint(url, '#abcdef')).toBe(false)
   expect(tinted(url, '#abcdef', 'body')).toBe(first)
   expect(loadImage).toHaveBeenCalledOnce()
   expect(tinted(url, '#abcdef', 'ball')).not.toBe(first)

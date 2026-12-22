@@ -87,6 +87,8 @@ function ServerAvatar() {
 export { ServerAvatar }
 ```
 
+Hosted presets show a compact vector pose while the body and visible eye textures load. SVG masks sample the opaque centers of the packaged images. Once all required images are ready, the masks hide the entire placeholder and reveal the textured pose, including translucent fur. After hydration the player checks image decoding directly. Keep the original artwork when hosting these files.
+
 In this example, opening `/avatars/nexo-body.webp` should show Nexo’s body texture. Custom shapes still need the browser to apply their tint. See [texture loading](./plush.md#texture-loading) for fallback behavior.
 
 If another origin hosts your images, allow anonymous CORS requests for tinting and live `warp` transitions. A frozen preset uses ordinary SVG images even when `transition="warp"`.

@@ -54,7 +54,7 @@ import {
   thinkingDots,
 } from './motion'
 import type { PadFade, DotsTrack } from './motion'
-import { STRIP_LENGTH, STRIP_COUNT, padPieces } from './slices'
+import { STRIP_LENGTH, STRIP_COUNT, TEXTURE_UNITS, padPieces, layoutPad } from './slices'
 import type { PadPiece } from './slices'
 
 function filePath(name: string) {
@@ -417,7 +417,7 @@ describe('pad slices', () => {
     }
   }
 
-  function extent(ms: PadPiece[]): number[] {
+  function extent(ms: readonly PadPiece[]): number[] {
     return [
       Math.min(...ms.map((m) => m.x)),
       Math.max(...ms.map((m) => m.x + m.w)),
@@ -425,6 +425,50 @@ describe('pad slices', () => {
       Math.max(...ms.map((m) => m.y + m.h)),
     ]
   }
+
+  it('reuses only the latest layout for each pad at the same dimensions and resolution', () => {
+    const pad = GENERIC_PAD
+    const layout = layoutPad(pad, 20, 42, 1)
+    expect(layoutPad(pad, 20, 42, 1)).toBe(layout)
+    expect(layoutPad({ ...pad }, 20, 42, 1)).not.toBe(layout)
+    expect(layoutPad(pad, 20, 42, 2).pieces).not.toEqual(layout.pieces)
+    expect(layoutPad(pad, 20, 42, 1)).not.toBe(layout)
+    expect(layoutPad(pad, 21, 42, 1).extent).not.toEqual(layout.extent)
+    expect(layoutPad(pad, 21, 21, 1).pieces[0]?.src).toBe('x')
+  })
+
+  it('overlaps adjacent paint clips without moving the outer bounds or stretching the texture', () => {
+    for (const pad of eyePads) {
+      for (const [w, h] of [
+        [32, 11],
+        [20, 20],
+        [8, 56],
+      ] as const) {
+        const pieces = padPieces(pad, w, h)
+        const clips = [...layoutPad(pad, w, h, 1).pieces]
+        const axis = w >= h ? 'x' : 'y'
+        const length = w >= h ? 'w' : 'h'
+        const index = w >= h ? 2 : 3
+        expect(extent(clips)).toEqual(extent(pieces).map((value) => expect.closeTo(value, 9)))
+        for (const [i, clip] of clips.entries()) {
+          const original = pieces[i]!
+          const boundary = Number(original.viewBox.split(' ')[index - 2]) / TEXTURE_UNITS
+          const first = clip.style!.clipPath.slice('polygon('.length).split(',')[0]!
+          const coordinate = first.split(' ')[index - 2]!
+          expect(parseFloat(coordinate) / 100).toBeCloseTo(boundary, 5)
+          expect(clip.style!.clipPath).toMatch(/fill-box$/)
+          const scale = (piece: PadPiece) => piece[length] / Number(piece.viewBox.split(' ')[index])
+          expect(scale(clip)).toBeCloseTo(scale(original), 8)
+        }
+
+        clips.sort((a, b) => a[axis] - b[axis])
+        for (let i = 1; i < clips.length; i++) {
+          const previous = clips[i - 1]!
+          expect(clips[i]![axis]).toBeLessThan(previous[axis] + previous[length])
+        }
+      }
+    }
+  })
 
   it('use two mirrored halves on round eyes', () => {
     for (const p of eyePads) {
@@ -441,7 +485,7 @@ describe('pad slices', () => {
         ms.forEach((m, i) => {
           const [src, ...v] = expected[i]!
           expect(m.src).toBe(src)
-          const vu = [m.x, m.y, m.w, m.h, ...m.viewBox.split(' ').map(Number)]
+          const vu = [m.x, m.y, m.w, m.h, ...m.viewBox.split(' ').map((v) => Number(v) / TEXTURE_UNITS)]
           v.forEach((x, j) => expect(vu[j]).toBeCloseTo(x, 9))
         })
       }
@@ -468,7 +512,12 @@ describe('pad slices', () => {
 
         for (const piece of pieces) {
           const { x, y, w, h, src, viewBox } = piece
-          const [vx, vy, vw, vh] = viewBox.split(' ').map(Number) as [number, number, number, number]
+          const [vx, vy, vw, vh] = viewBox.split(' ').map((v) => Number(v) / TEXTURE_UNITS) as [
+            number,
+            number,
+            number,
+            number,
+          ]
           const start = horizontal ? vx : vy
           const length = horizontal ? vw : vh
           const width = horizontal ? w : h

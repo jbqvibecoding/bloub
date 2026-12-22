@@ -33,11 +33,13 @@ Change `character`, `shape`, or `color` to trigger a transition. When switching 
 | `warp`       | Morph one texture into the other with WebGL 2. If initialization fails, the change is immediate. |
 | `cut`        | Switch as soon as the new textures are ready.                                                    |
 
+If you change the target during a transition, the visible character stays in place while the new textures load. For `warp` and `dissolve`, the player keeps the original character until the blend reaches 50%, then keeps the destination. The next transition starts from that character and skips the superseded target.
+
 The `/plush` entry exports `PLUSH_CHARACTERS` with each preset’s details. `PLUSH_SHAPES`, `PLUSH_TRANSITIONS`, and `PLUSH_STATES` list the supported IDs.
 
 ## Small plush avatars
 
-Pass the display width in CSS pixels as `size`. For example, `<PlushBot shape="ghost" size={24} />` widens the default eyes by 22%. CSS resizing alone leaves their proportions unchanged.
+Pass the display width in CSS pixels as `size`. For example, `<PlushBot shape="ghost" size={24} />` widens the default eyes by 22%. CSS resizing alone leaves their proportions unchanged. In browsers with `ResizeObserver`, mounted avatars adjust eye texture overlap to the displayed size, even when frozen.
 
 In `idle` and `thinking`, a tinted shape with two narrow eyes gains extra eye width and a little height. Eye spacing stays the same. Character presets and custom `BotExpression` objects keep their original proportions.
 
@@ -53,5 +55,7 @@ Set `eyeScale` to override automatic sizing. Use `1` for the original proportion
 ## Texture loading
 
 The current avatar stays visible until the replacement body and eyes are ready. If a texture fails to load, select another avatar and switch back to retry. If the first tint fails, a flat silhouette shows the requested shape and color until a texture loads.
+
+Use `onTextureStatus` to show loading or retry controls. It reports changes to `'loading'`, `'ready'` or `'error'` for the requested body and visible eyes. Readiness means the transition can begin. Optional decorations and prefetched orientations do not block it.
 
 For a character that appears in the initial HTML, [host the textures](./ssr.md#hosting-textures) and pass `assetBase`. For motion controls and supported states, see [animation and playback](./animations.md).

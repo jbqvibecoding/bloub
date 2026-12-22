@@ -42,7 +42,7 @@ select:focus-visible,
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
-.app {
+[data-theme='light'] {
   color-scheme: light;
   --page: #f7f8fb;
   --panel: #fff;
@@ -54,11 +54,15 @@ select:focus-visible,
   --flat: #f1f3fe;
   --plush: #f6effb;
   --dots: #5a55951c;
-  color: var(--ink);
+}
+.app {
   background: var(--page);
   min-height: 100dvh;
 }
-.app[data-theme='dark'] {
+[data-theme] {
+  color: var(--ink);
+}
+[data-theme='dark'] {
   color-scheme: dark;
   --page: #181921;
   --panel: #242530;
@@ -192,6 +196,16 @@ h2 span,
   position: absolute;
   bottom: 19px;
 }
+.caption .retry {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .character {
   position: absolute;
   top: 18px;
@@ -253,6 +267,7 @@ h2 span,
 }
 .size input {
   flex: 1;
+  width: 0;
   max-width: 196px;
   min-width: 40px;
   height: 5px;
@@ -267,6 +282,7 @@ h2 span,
     monospace;
 }
 .size output {
+  flex: none;
   min-width: 6ch;
 }
 .follow input {
@@ -376,8 +392,8 @@ h2 span,
   box-shadow: inset 0 0 0 1px #2e335412;
   color: white;
 }
-.colors button:last-child {
-  color: #303245;
+.colors button:first-child {
+  color: var(--panel);
 }
 .colors button[aria-pressed='true'],
 .colors button:hover {
@@ -536,6 +552,13 @@ h2 span,
   }
 }
 @media (max-width: 359px) {
+  h1 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .theme {
+    flex: none;
+  }
   .reset {
     padding-inline: 8px;
   }
@@ -554,5 +577,38 @@ h2 span,
   }
   .options {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 329px) {
+  .canvas {
+    padding-top: 72px;
+  }
+  .canvas h2 {
+    left: 50%;
+    top: 7px;
+    transform: translateX(-50%);
+  }
+  .character {
+    width: max-content;
+    top: 32px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .toolbar {
+    padding-inline: 9px;
+    gap: 8px;
+  }
+  .toolbar label {
+    gap: 5px;
+  }
+  .playback {
+    padding-inline: 8px;
+  }
+  .states {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .tabs button {
+    padding-inline: 11px;
   }
 }

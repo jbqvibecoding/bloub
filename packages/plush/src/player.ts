@@ -1,9 +1,9 @@
 import { createPlayer, definedOptions, equalContent } from '@meowsora/bloub-core/runtime'
 import type { AvatarProps } from '@meowsora/bloub-core/runtime'
-import { BotEngine } from '@meowsora/bloub-core'
+import { BODY_RADIUS, BotEngine } from '@meowsora/bloub-core'
 import type { BotFrame, GazeScript, Look } from '@meowsora/bloub-core'
 import { NEUTRAL, describeBody, plushExpression } from './appearance.js'
-import type { BodySpec, PlushProps } from './appearance.js'
+import type { BodySpec, PlushProps, TextureStatus } from './appearance.js'
 import type { BodyChange } from './body.js'
 import { BALL } from './catalogue.js'
 import type { PlushState } from './catalogue.js'
@@ -13,6 +13,8 @@ import {
   NO_PAD_FADE,
   SHAKE,
   dotsToggle,
+  dotsVisibility,
+  padFadeLevel,
   engineState,
   enter,
   faceOf,
@@ -23,6 +25,7 @@ import {
 } from './motion.js'
 import type { DotsTrack, PadFade } from './motion.js'
 import { createResources } from './resources.js'
+import { hasBodyTint } from './tintImage.js'
 import { DEFAULT_TRANSITION, DURATION, transitionFrame } from './transition.js'
 import type { PlushTransition } from './transition.js'
 
@@ -47,6 +50,8 @@ interface PlushView {
   pads: BodySpec['pads']
   padHref: BodySpec['href']
   padFade: PadFade
+  /** Rendered side in CSS pixels, if measured by the mounted player. */
+  displaySize: number | undefined
   eyeScale: number | undefined
   dot: string | null | undefined
   notif: string | null | undefined
@@ -60,6 +65,9 @@ interface PlushFrame {
   view: PlushView
   frame: BotFrame
 }
+
+// A slow encoder must not indefinitely block a more recent uncached choice.
+const MAX_PREVIEW_WAIT_MS = 100
 
 function settled(body: BodySpec, transition: PlushTransition): Change {
   return {
@@ -94,10 +102,17 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let zs = track(state === 'asleep')
   let padFade: PadFade = NO_PAD_FADE
   let mounted = false
+  let displaySize: number | undefined
+  let loaded = false
+  let status: TextureStatus = 'loading'
+  let reported: TextureStatus | undefined
+  let previewTimer: ReturnType<typeof setTimeout> | undefined
+  let tinting: { source: string; body: BodySpec } | undefined
   let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
   let padBodyKey = change.after.key
   let fallback: BodySpec | undefined
+  let destination: BotFrame['eyes'] | undefined
   let syncing = false
   let view = appearance()
   const player = createPlayer(view.avatar)
@@ -107,17 +122,24 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     return change.switched ? change.after : change.before
   }
 
+  function expressionOf(body: BodySpec) {
+    const autoSize = props.eyeScale === undefined ? props.size : undefined
+    return faceOf(state, body.face ?? NEUTRAL) ?? plushExpression(body.face, props.expression, autoSize)
+  }
+
+  function padsOf(body: BodySpec) {
+    return state === 'failed' ? failedPads(body.pads, body.face ?? NEUTRAL) : body.pads
+  }
+
   function appearance(decorations?: Pick<PlushView, 'dot' | 'notif'>): PlushView {
     const body = current()
-    const base = body.face ?? NEUTRAL
-    const autoSize = props.eyeScale === undefined ? props.size : undefined
     const frozen = props.frozenAt !== undefined
     const avatar = definedOptions<AvatarProps>({
       cut: change.transition === 'cut' ? body.key : undefined,
       size: props.size,
       shape: fallback?.shape ?? body.shape,
       color: fallback?.ink ?? body.ink,
-      expression: faceOf(state, base) ?? plushExpression(body.face, props.expression, autoSize),
+      expression: expressionOf(body),
       state: fallback && state === 'thinking' ? state : engineState(state),
       fps: props.fps,
       autoPause: props.autoPause,
@@ -136,9 +158,10 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       fallback: !!fallback,
       change,
       frozen,
-      pads: state === 'failed' ? failedPads(body.pads, base) : body.pads,
+      pads: padsOf(body),
       padHref: body.href,
       padFade: frozen ? NO_PAD_FADE : padFade,
+      displaySize,
       eyeScale: props.eyeScale,
       dot: decorations?.dot,
       notif: decorations?.notif,
@@ -169,8 +192,21 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   function sample(): PlushFrame {
     const frame = player.frame()
 
+    // The live pose may need a different orientation during a morph or a lid fade.
+    const waiting =
+      mounted &&
+      !view.fallback &&
+      view.eyeScale !== 0 &&
+      dotsVisibility(view.zs, player.time()) < 1 &&
+      resources.eyeStatus(
+        current(),
+        view.pads,
+        frame.eyes,
+        padFadeLevel(view.padFade, player.clock()) < 1 ? view.padFade.from : null,
+      ) !== 'ready'
+
     return {
-      view,
+      view: waiting ? { ...view, fallback: true } : view,
       frame: view.eyeScale === 0 ? { ...frame, eyes: [] } : frame,
     }
   }
@@ -184,9 +220,10 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   }
 
   function replaceBody(body: BodySpec, eyesReady: boolean) {
+    const frozen = props.frozenAt !== undefined
+
     const previous = change.after
     const transition = props.transition ?? DEFAULT_TRANSITION
-    const frozen = props.frozenAt !== undefined
     const failed = failure?.body === previous ? failure : undefined
 
     // Switching away allows a retry even if the replacement never loads.
@@ -208,13 +245,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       return
     }
 
-    if (!previous.url && !fallback) {
-      change = settled(body, 'cut')
-      return
-    }
-
-    // Keep the flat silhouette until both the replacement body and its visible eyes are ready.
-    const mode = frozen || failed || !previous.url ? 'cut' : transition
+    const mode = frozen || failed ? 'cut' : transition
     const warp = mode === 'warp'
     const images = resources.loadBodies(body.url, warp ? previous.url : null)
 
@@ -237,20 +268,123 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     }
   }
 
-  function prepare() {
-    const { body, source, character } = describeBody(props, assets)
-    const showEyes = state !== 'asleep' && props.eyeScale !== 0
-    const eyesReady = resources.eyesReady(body, showEyes)
-    const url = resources.bodyUrl(body.key, source, character ? undefined : body.ink)
-    body.url = url ?? null
-    replaceBody(body, eyesReady)
-
-    // Keep the silhouette through subsequent tint requests until a texture is ready.
-    const missing = !change.after.url && (url === null || !!fallback)
-    fallback = failure?.body === change.after || missing ? body : undefined
-
+  function decorations() {
     const visible = current()
     return resources.decorations(fallback ? undefined : state, visible.href(BALL), visible.ink)
+  }
+
+  // Resolve the destination independently of the outgoing face, once per selection.
+  function targetEyes(body: BodySpec) {
+    if (!destination) {
+      const time = props.frozenAt ?? props.initialPhase ?? 0
+      const engine = new BotEngine(BODY_RADIUS, engineState(state), body.radii, expressionOf(body))
+      engine.setLook(lookOf(state), time, 0)
+      destination = engine.sample(time).eyes
+    }
+
+    return destination
+  }
+
+  function clearPreviewTimer() {
+    if (previewTimer !== undefined) {
+      clearTimeout(previewTimer)
+      previewTimer = undefined
+    }
+  }
+
+  function skipPreview() {
+    previewTimer = undefined
+    tinting = undefined
+    refresh()
+  }
+
+  function prepare() {
+    const { body, source, character } = describeBody(props, assets)
+    // Blended effects switch their face immediately. Keep the dominant body
+    // on interruption, before pruning its textures for the new selection.
+    if (change.startTime !== -Infinity) {
+      if (body.key !== change.after.key) {
+        const { blend } = transitionFrame(change.transition, player.clock() - change.startTime)
+        change = settled(blend < 0.5 ? change.before : change.after, 'cut')
+      } else if (props.frozenAt !== undefined) {
+        change = settled(change.after, 'cut')
+      }
+    }
+
+    const showEyes = state !== 'asleep' && props.eyeScale !== 0
+    resources.selectEyes(body, current(), showEyes, props.frozenAt === undefined)
+    const eyes = showEyes ? resources.eyeStatus(body, padsOf(body), targetEyes(body)) : 'ready'
+    const eyesReady = eyes === 'ready'
+    status = 'loading'
+
+    // Coalesce uncached colors on the same source. A ready tint can be
+    // displayed immediately without waiting for an obsolete encoder.
+    if (
+      !character &&
+      tinting?.source === source &&
+      tinting.body.key !== body.key &&
+      !hasBodyTint(source, body.ink)
+    ) {
+      const preview = tinting.body
+      const url = resources.bodyUrl(preview.key, source, preview.ink)
+
+      // Skip decoding superseded colors before the first textured pose.
+      const images = loaded && url ? resources.loadBodies(url, null) : url
+
+      if (images === undefined) {
+        if (!loaded) {
+          change = settled(body, 'cut')
+          fallback = body
+        }
+
+        previewTimer ??= setTimeout(skipPreview, MAX_PREVIEW_WAIT_MS)
+        return decorations()
+      }
+
+      if (loaded && url && images && eyesReady && current().key !== body.key) {
+        change = settled({ ...preview, url }, 'cut')
+      }
+    }
+
+    clearPreviewTimer()
+    const url = resources.bodyUrl(body.key, source, character ? undefined : body.ink)
+    tinting = !character && url === undefined ? { source, body } : undefined
+    body.url = url ?? null
+
+    if (!loaded) {
+      // Decode the entire first pose before exposing any of its SVG images.
+      // Keep server rendering synchronous when a public asset base is supplied.
+      if (!url) {
+        resources.releaseBodies()
+      }
+
+      const images = url && resources.loadBodies(url, null)
+      loaded = !!images && eyesReady
+      change = settled(body, 'cut')
+      fallback = loaded ? undefined : body
+
+      if (loaded) {
+        resources.releaseBodies()
+      }
+    } else {
+      replaceBody(body, eyesReady)
+      fallback =
+        failure?.body === change.after || (current().key === body.key && !eyesReady) ? body : undefined
+    }
+
+    const selected = body.key === change.after.key
+    if (
+      url === null ||
+      eyes === 'error' ||
+      resources.bodyFailed() ||
+      (selected && failure?.body === change.after)
+    ) {
+      status = 'error'
+    } else if (loaded && selected && url && eyesReady) {
+      status = 'ready'
+    }
+
+    return decorations()
   }
 
   function refresh() {
@@ -283,6 +417,11 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     }
 
     publish()
+
+    if (mounted && reported !== status) {
+      reported = status
+      props.onTextureStatus?.(status)
+    }
   }
 
   function tick() {
@@ -336,12 +475,9 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
     const previous = state
     const freeze = props.frozenAt === undefined && next.frozenAt !== undefined
+    destination = undefined
     props = { ...next }
     state = props.state ?? 'idle'
-
-    if (freeze && change.startTime !== -Infinity) {
-      change = settled(change.after, 'cut')
-    }
 
     if (previous !== state || freeze) {
       updateMotion(previous)
@@ -350,22 +486,48 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     refresh()
   }
 
-  function mount(element: SVGSVGElement) {
-    mounted = true
-    const unmount = player.mount(element)
-    const unsubscribe = player.subscribe(tick)
-
-    if (state === 'failed' && props.frozenAt === undefined) {
-      updateMotion()
+  function resize(size: number) {
+    if (!mounted || !(size > 0) || !Number.isFinite(size)) {
+      return
     }
 
-    refresh()
+    const previous = displaySize ?? props.size ?? 320
+    displaySize = size
 
-    return () => {
+    if (size !== previous) {
+      view = { ...view, displaySize }
+      publish()
+    }
+  }
+
+  function mount(element: SVGSVGElement) {
+    const unmount = player.mount(element, resize)
+    const unsubscribe = player.subscribe(tick)
+    mounted = true
+
+    function stop() {
       mounted = false
       unsubscribe()
       unmount()
+      clearPreviewTimer()
+      tinting = undefined
+      loaded = false
+      displaySize = undefined
+      reported = undefined
       resources.clear()
+    }
+
+    // A texture listener can throw before the adapter receives its cleanup.
+    try {
+      if (state === 'failed' && props.frozenAt === undefined) {
+        updateMotion()
+      }
+
+      refresh()
+      return stop
+    } catch (error) {
+      stop()
+      throw error
     }
   }
 

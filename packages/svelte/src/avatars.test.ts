@@ -2,6 +2,7 @@
 import { flushSync, mount, unmount } from 'svelte'
 import { fromStore, writable } from 'svelte/store'
 import { afterEach, expect, it, vi } from 'vitest'
+import { stubImages } from '../../../tests/helpers/images.js'
 import { manualClock } from '../../../tests/helpers/clock.js'
 import { BloubBot, BotEngine } from './index.js'
 import type { BotLayerContext, StateId } from './index.js'
@@ -86,6 +87,7 @@ it('skips initial notifications if the first layer unmounts the avatar', () => {
 })
 
 it('preserves the texture on a reactive size change and cleans up when removed', async () => {
+  stubImages()
   const target = document.createElement('div')
   const size = fromStore(writable(48))
   const plush = mount(PlushBot, {
@@ -101,6 +103,7 @@ it('preserves the texture on a reactive size change and cleans up when removed',
   })
   flushSync()
   const svg = plush.svg
+  await vi.waitFor(() => expect(svg.querySelector('image')).toBeTruthy())
   const image = svg.querySelector('image')!
   expect(image.getAttribute('href')).toBe('/avatars/nexo-body.webp')
   size.current = 96
