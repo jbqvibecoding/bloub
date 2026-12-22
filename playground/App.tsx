@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { BloubBot, COLORS, EXPRESSIONS, POSES, SEQUENCE, SHAPES } from '@meowsora/bloub-react'
+import { BloubBot, COLORS, EXPRESSIONS, POSES, SEQUENCE, SHAPES, inkColor } from '@meowsora/bloub-react'
 import type { ExpressionId, StateId } from '@meowsora/bloub-react'
 import {
   DEFAULT_TRANSITION,
@@ -20,10 +20,12 @@ type Motion = StateId | PlushState
 interface Selection {
   character: PlushCharacterId | ''
   shape: PlushShapeId
-  color: string
+  // A custom hex matching Ink or Cream must stay fixed across theme changes.
+  color: string | null
   expression: ExpressionId
 }
 
+const swatches = [{ id: 'auto', hex: null }, ...COLORS.filter(({ id }) => id !== 'ink' && id !== 'cream')]
 const flatStates: StateId[] = [...SEQUENCE, 'swirl']
 const icons = {
   reset: 'M3 4v6h6 M3.8 10A8.5 8.5 0 1 1 5 17',
@@ -153,7 +155,9 @@ function App() {
 
 function Preview({ dark }: { dark: boolean }) {
   const { selection, choose, failed, loading, attempt, onTextureStatus } = useSelection()
-  const { shape, expression, color, character } = selection
+  const { shape, expression, character } = selection
+  const autoColor = inkColor(dark ? 'cream' : 'ink')
+  const color = selection.color ?? autoColor
   const [transition, setTransition] = useState<PlushTransition>(DEFAULT_TRANSITION)
   const [size, setSize] = useState(280)
   const [still, setStill] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -339,16 +343,16 @@ function Preview({ dark }: { dark: boolean }) {
             </label>
           </h2>
           <div className="colors">
-            {COLORS.map(({ id, hex }) => (
+            {swatches.map(({ id, hex }) => (
               <button
                 key={id}
                 aria-label={label(id)}
-                title={label(id)}
-                aria-pressed={color === hex}
-                style={{ background: hex }}
+                title={hex ? label(id) : undefined}
+                aria-pressed={selection.color === hex}
+                style={{ background: hex ?? autoColor }}
                 onClick={() => choose({ color: hex })}
               >
-                {color === hex && <Icon name="check" />}
+                {selection.color === hex && <Icon name="check" />}
               </button>
             ))}
           </div>

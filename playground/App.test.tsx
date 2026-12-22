@@ -52,19 +52,64 @@ it('keeps the last working character selected on failure and permits a retry', a
   expect(host.querySelector('.plush .caption')?.textContent).toBe('Idle')
 })
 
-it('contrasts the preview and gallery with pale and dark colors without changing the page theme', async () => {
+it('combines Ink and Cream into Auto and follows the page theme only when selected', async () => {
   const host = await playground()
+  const colors = host.querySelectorAll('.colors button')
+  const hex = () => host.querySelector<HTMLInputElement>('.hex input')!.value
+
   async function click(selector: string) {
     await act(async () => host.querySelector<HTMLButtonElement>(selector)!.click())
   }
 
-  await click('.colors [aria-label="Cream"]')
-  expect(host.querySelector('.app')?.getAttribute('data-theme')).toBe('light')
+  expect(colors).toHaveLength(11)
+  expect(colors[0]?.getAttribute('aria-label')).toBe('Auto')
+  expect(colors[0]?.textContent).toBe('')
+  expect(colors[0]?.hasAttribute('title')).toBe(false)
+  expect(host.querySelector('.colors [aria-label="Ink"], .colors [aria-label="Cream"]')).toBeNull()
+  expect(hex()).toBe('#8b5cf6')
+  await click('.theme')
+  expect(hex()).toBe('#8b5cf6')
+
+  await click('.colors button:first-child')
+  expect(hex()).toBe('#f1efe9')
+  expect(host.querySelector('.flat rect')?.getAttribute('fill')).toBe(hex())
   expect(host.querySelectorAll('.pair[data-theme="dark"], .gallery[data-theme="dark"]')).toHaveLength(2)
   await click('.theme')
-  await click('.colors [aria-label="Ink"]')
+  expect(hex()).toBe('#0a0a0c')
+  expect(host.querySelector('.flat rect')?.getAttribute('fill')).toBe(hex())
+  expect(colors[0]?.getAttribute('aria-pressed')).toBe('true')
+  expect(host.querySelectorAll('.pair[data-theme="light"], .gallery[data-theme="light"]')).toHaveLength(2)
+
+  await click('.colors [aria-label="Blue"]')
+  await click('.theme')
+  expect(hex()).toBe('#3b93f0')
+  expect(colors[0]?.getAttribute('aria-pressed')).toBe('false')
+  await click('.reset')
+  expect(hex()).toBe('#8b5cf6')
+})
+
+it('keeps manually chosen light and dark colors fixed and adjusts the preview contrast', async () => {
+  const host = await playground()
+  const input = host.querySelector<HTMLInputElement>('.hex input')!
+
+  async function custom(hex: string) {
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      set.call(input, hex)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  await custom('#f1efe9')
+  expect(host.querySelector('.app')?.getAttribute('data-theme')).toBe('light')
+  expect(host.querySelectorAll('.pair[data-theme="dark"], .gallery[data-theme="dark"]')).toHaveLength(2)
+  await act(async () => host.querySelector<HTMLButtonElement>('.theme')!.click())
+  await custom('#0a0a0c')
   expect(host.querySelector('.app')?.getAttribute('data-theme')).toBe('dark')
   expect(host.querySelectorAll('.pair[data-theme="light"], .gallery[data-theme="light"]')).toHaveLength(2)
+  expect(host.querySelector('.colors button:first-child')?.getAttribute('aria-pressed')).toBe('false')
+  await act(async () => host.querySelector<HTMLButtonElement>('.theme')!.click())
+  expect(input.value).toBe('#0a0a0c')
 })
 
 it('restores the matching controls after a custom tint fails and retries the same selection', async () => {
