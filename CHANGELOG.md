@@ -7,6 +7,10 @@
 - `@meowsora/bloub-react` now accepts React `^19.0.0` (previously `^19.3.1`). React 19.2 apps can keep their existing versions of `react` and `react-dom`.
 - `@meowsora/bloub-svelte` now accepts Svelte `^5.46.4` (previously `^5.63.0`).
 
+### Rendering fixes
+
+- Plush avatars display a flat silhouette until the first body and visible eyes have decoded together.
+
 ### Playback fixes
 
 - When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.

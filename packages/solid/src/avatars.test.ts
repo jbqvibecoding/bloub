@@ -2,6 +2,7 @@
 import { createComponent, createSignal, createStore, flush, Show } from 'solid-js'
 import { isServer, render } from '@solidjs/web'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import { stubImages } from '../../../tests/helpers/images.js'
 import { manualClock } from '../../../tests/helpers/clock.js'
 import { BloubBot, BotEngine, makeBlock } from './index.js'
 import type { BloubBotRef, BotLayerContext, StateId } from './index.js'
@@ -120,7 +121,8 @@ it('skips initial notifications if the first layer disposes the root', () => {
   expect(report).not.toHaveBeenCalled()
 })
 
-it('reacts to plush props and renders a hosted texture inside the root SVG', () => {
+it('reacts to plush props and renders a hosted texture inside the root SVG', async () => {
+  stubImages()
   const target = document.createElement('div')
   const [size, setSize] = createSignal(30)
   let svg!: SVGSVGElement
@@ -142,6 +144,7 @@ it('reacts to plush props and renders a hosted texture inside the root SVG', () 
   onTestFinished(dispose)
   flush()
   expect(svg).toBe(target.firstElementChild)
+  await vi.waitFor(() => expect(svg.querySelector('image')).toBeTruthy())
   const image = svg.querySelector('image')
   expect(image?.getAttribute('href')).toBe('/avatars/nexo-body.webp')
   setSize(96)

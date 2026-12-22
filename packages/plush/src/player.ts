@@ -94,6 +94,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let zs = track(state === 'asleep')
   let padFade: PadFade = NO_PAD_FADE
   let mounted = false
+  let loaded = false
   let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
   let padBodyKey = change.after.key
@@ -208,13 +209,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       return
     }
 
-    if (!previous.url && !fallback) {
-      change = settled(body, 'cut')
-      return
-    }
-
-    // Keep the flat silhouette until both the replacement body and its visible eyes are ready.
-    const mode = frozen || failed || !previous.url ? 'cut' : transition
+    const mode = frozen || failed ? 'cut' : transition
     const warp = mode === 'warp'
     const images = resources.loadBodies(body.url, warp ? previous.url : null)
 
@@ -243,11 +238,26 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const eyesReady = resources.eyesReady(body, showEyes)
     const url = resources.bodyUrl(body.key, source, character ? undefined : body.ink)
     body.url = url ?? null
-    replaceBody(body, eyesReady)
 
-    // Keep the silhouette through subsequent tint requests until a texture is ready.
-    const missing = !change.after.url && (url === null || !!fallback)
-    fallback = failure?.body === change.after || missing ? body : undefined
+    if (!loaded) {
+      // Decode the entire first pose before exposing any of its SVG images.
+      // Keep server rendering synchronous when a public asset base is supplied.
+      if (!url) {
+        resources.releaseBodies()
+      }
+
+      const images = url && resources.loadBodies(url, null)
+      loaded = !!images && eyesReady
+      change = settled(body, 'cut')
+      fallback = loaded ? undefined : body
+
+      if (loaded) {
+        resources.releaseBodies()
+      }
+    } else {
+      replaceBody(body, eyesReady)
+      fallback = failure?.body === change.after ? body : undefined
+    }
 
     const visible = current()
     return resources.decorations(fallback ? undefined : state, visible.href(BALL), visible.ink)

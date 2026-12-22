@@ -115,6 +115,41 @@ describe('plush body', () => {
     expect(bot.load).toHaveBeenCalledWith('/avatars/ball.webp', expect.any(String), 'ball')
   })
 
+  it.each(['vita-body', 'vita-eye0-x', 'vita-eye1-y'])(
+    'waits for %s before revealing the first pose',
+    async (file) => {
+      const delayed = pendingImage()
+      const bot = mountPlush(async (url) => {
+        if (url.endsWith(file + '.webp')) {
+          await delayed.promise
+        }
+      })
+      await bot.render({ character: 'vita', frozenAt: 0 })
+      expect(bot.host.querySelector('mask path')).toBeTruthy()
+      expect(bot.host.querySelector('image')).toBeNull()
+
+      delayed.resolve()
+      await setImmediate()
+      expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+      expect(eyesHidden(bot.host)).toBe(false)
+    },
+  )
+
+  it('ignores the first decode when the selection changes before it finishes', async () => {
+    const delayed = pendingImage()
+    const bot = mountPlush(async (url) => {
+      if (url.includes('nexo-body')) {
+        await delayed.promise
+      }
+    })
+    await bot.render({ character: 'nexo' })
+    await bot.render({ character: 'vita' })
+    delayed.resolve()
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+    expect(bot.host.querySelector('image[href*="nexo"]')).toBeNull()
+  })
+
   it('reveals the eyes only when the tinted body is ready', async () => {
     const bot = mountPlush()
     const tint = pendingImage<string>()
@@ -122,7 +157,8 @@ describe('plush body', () => {
 
     await bot.render({ shape: 'circle', color: '#3b93f0', frozenAt: 0 })
     expect(bot.body()).toBeNull()
-    expect(eyesHidden(bot.host)).toBe(true)
+    expect(bot.host.querySelector('mask path')).toBeTruthy()
+    expect(bot.host.querySelector('image')).toBeNull()
 
     tint.resolve('/tinted.webp')
     await setImmediate()
@@ -203,7 +239,7 @@ describe('responsive plush eyes', () => {
     expect(bot.host.querySelector('g[transform*="scale(1.2)"]')).toBeTruthy()
     expect(await preview(20)).toBe(tiny)
     expect(bot.load).toHaveBeenCalledOnce()
-    expect(bot.images).toHaveLength(2)
+    expect(bot.images).toHaveLength(3)
   })
 
   it('finishes a flip with responsive eyes on the new body', async () => {
@@ -232,8 +268,8 @@ describe('plush asset changes', () => {
     ['warp', 'nexo-body'],
   ] as const)('keeps the whole avatar during %s until %s loads', async (transition, texture) => {
     const pending = pendingImage()
-    const load = vi.fn(async (url: string) => {
-      if (url.endsWith(`${texture}.webp`)) {
+    const load = vi.fn(async (url: string, crossOrigin: string | null) => {
+      if (url.endsWith(`${texture}.webp`) && (transition !== 'warp' || crossOrigin)) {
         await pending.promise
       }
     })
@@ -388,7 +424,8 @@ describe('plush asset changes', () => {
   it('hides the eyes at zero scale without fetching the pads', async () => {
     const bot = mountPlush()
     await bot.render({ character: 'nexo', eyeScale: 0, frozenAt: 1 })
-    expect(bot.images).toEqual([])
+    expect(bot.images).toHaveLength(1)
+    expect(bot.images[0]).toContain('-body.webp')
     expect(bot.host.querySelectorAll('image')).toHaveLength(1)
     expect(bot.body()).toBeTruthy()
     await bot.render({ character: 'nexo', eyeScale: 1, frozenAt: 1 })
@@ -501,6 +538,7 @@ describe('plush asset changes', () => {
     })
     const original = { character: 'nexo' } as const
     await bot.render(original)
+    bot.images.length = 0
     bot.body()!.dispatchEvent(new Event('error'))
     await bot.render({ ...original, size: 64 })
     expect(bot.body()).toBeNull()
@@ -630,7 +668,11 @@ describe('plush asset changes', () => {
     await bot.render({ color: '#AABBCC' })
     expect(bot.body()).toBeTruthy()
     bot.clock.tick(80)
-    expect(bot.images).toEqual(['/avatars/fred-eye0-x.webp', '/avatars/fred-eye0-y.webp'])
+    expect(bot.images).toEqual([
+      '/avatars/fred-eye0-x.webp',
+      '/avatars/fred-eye0-y.webp',
+      bot.body()?.getAttribute('href'),
+    ])
     expect(bot.load).toHaveBeenCalledTimes(1)
     await bot.render({ color: '#aabbcc' })
     expect(bot.load).toHaveBeenCalledTimes(1)

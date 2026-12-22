@@ -322,12 +322,13 @@ it('ignores stale tints and removes an image error handler on destroy', async ()
   expect(target.childElementCount).toBe(0)
 })
 
-it('preserves hosted images across ticks and falls back on load failure', () => {
+it('preserves hosted images across ticks and falls back on load failure', async () => {
   stubImages()
   const clock = manualClock()
   const target = document.createElement('div')
   const bot = new PlushBot({ target, character: 'nexo', assetBase: '/avatars/' })
   onTestFinished(bot.destroy)
+  await vi.waitFor(() => expect(bot.svg.querySelector('image')).toBeTruthy())
   const image = bot.svg.querySelector('image')!
   const changes = vi.spyOn(image, 'setAttribute')
   clock.tick(8)
@@ -350,6 +351,7 @@ it.each(['complete', 'unmount', 'fallback'])('handles WebGL warp lifecycle on %s
     paused: true,
   })
   onTestFinished(bot.destroy)
+  await vi.waitFor(() => expect(bot.svg.querySelector('image')).toBeTruthy())
   clock.tick(80)
   bot.update({ character: 'nexo' })
   await vi.waitFor(() => expect(create).toHaveBeenCalledOnce())
