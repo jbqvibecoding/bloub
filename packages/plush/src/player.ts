@@ -501,17 +501,11 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   }
 
   function mount(element: SVGSVGElement) {
-    mounted = true
     const unmount = player.mount(element, resize)
     const unsubscribe = player.subscribe(tick)
+    mounted = true
 
-    if (state === 'failed' && props.frozenAt === undefined) {
-      updateMotion()
-    }
-
-    refresh()
-
-    return () => {
+    function stop() {
       mounted = false
       unsubscribe()
       unmount()
@@ -521,6 +515,19 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       displaySize = undefined
       reported = undefined
       resources.clear()
+    }
+
+    // A texture listener can throw before the adapter receives its cleanup.
+    try {
+      if (state === 'failed' && props.frozenAt === undefined) {
+        updateMotion()
+      }
+
+      refresh()
+      return stop
+    } catch (error) {
+      stop()
+      throw error
     }
   }
 

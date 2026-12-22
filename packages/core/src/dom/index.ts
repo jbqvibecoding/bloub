@@ -111,20 +111,28 @@ function createDom<Props extends PlaybackOptions, Frame>(
     const unsubscribe = player.subscribe(draw)
     let unmount: (() => void) | undefined
 
-    // A layer or playback callback can remove the owner before mount returns destroy.
+    const instance = { svg, update, destroy, active: () => !destroyed }
     cancelMount = destroy
     try {
       if (renderer.afterRender?.()) {
         draw()
       }
 
-      if (!destroyed) {
-        unmount = player.mount(svg)
+      // A layer can remove its owner during the initial draw.
+      if (destroyed) {
+        return instance
       }
 
-      if (!destroyed) {
+      unmount = player.mount(svg)
+
+      // A synchronous mount callback can call destroy() before unmount is assigned.
+      if (destroyed) {
+        unmount()
+      } else {
         observe()
       }
+
+      return instance
     } catch (error) {
       destroy()
       throw error
@@ -174,8 +182,6 @@ function createDom<Props extends PlaybackOptions, Frame>(
         svg.remove()
       }
     }
-
-    return { svg, update, destroy, active: () => !destroyed }
   }
 
   return { preview, mount, disconnect, renderToString: () => serialize(render()) }

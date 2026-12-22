@@ -555,6 +555,32 @@ describe('playback and fixed frames', () => {
     expect(events).toEqual([...frame, ...frame])
   })
 
+  it('batches tracking reads per cadence when slow and fast avatars share a page', () => {
+    const timer = manualClock()
+    const events = new Map<number, string[]>()
+
+    for (const rate of [15, 30, 60]) {
+      const group: string[] = []
+      events.set(rate, group)
+
+      for (const name of ['a', 'b']) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        const playback = createPlayer({ follow: true, fps: rate })
+        vi.spyOn(svg, 'getBoundingClientRect').mockImplementation(() => {
+          group.push('read ' + name)
+          return new DOMRect(0, 0, 100, 100)
+        })
+        onTestFinished(playback.mount(svg))
+        onTestFinished(playback.subscribe(() => group.push('draw ' + name)))
+      }
+    }
+
+    advanceSecond(timer)
+    for (const [rate, group] of events) {
+      expect(group).toEqual(Array(rate).fill(['read a', 'read b', 'draw a', 'draw b']).flat())
+    }
+  })
+
   it('turns forward into pointer tracking without first spinning backwards', () => {
     const p = player({ follow: true })
 

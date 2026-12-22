@@ -199,6 +199,59 @@ describe('plush body', () => {
     expect(onTextureStatus).toHaveBeenLastCalledWith('ready')
   })
 
+  it('cancels pending decodes and stops the clock if the initial texture listener throws', async () => {
+    const clock = manualClock()
+    stubImages()
+    const target = document.createElement('div')
+    const onTextureStatus = vi.fn().mockImplementationOnce(() => {
+      throw new Error('listener failed')
+    })
+    const avatar = createPlushDom(
+      { character: 'nexo', assetBase: '/avatars/', onTextureStatus },
+      ASSET_URLS,
+    )
+    expect(() => avatar.mount({ target })).toThrow('listener failed')
+    await setImmediate()
+    expect(target.childElementCount).toBe(0)
+    expect(onTextureStatus).toHaveBeenCalledOnce()
+    expect(clock.running).toBe(false)
+  })
+
+  it('releases the player when the first texture callback removes the owner', async () => {
+    const clock = manualClock()
+    stubImages()
+    const target = document.createElement('div')
+    const onTextureStatus = vi.fn((): void => avatar.disconnect())
+    const avatar = createPlushDom(
+      { character: 'vita', assetBase: '/avatars/', onTextureStatus },
+      ASSET_URLS,
+    )
+    avatar.mount({ target })
+    await setImmediate()
+    expect(target.childElementCount).toBe(0)
+    expect(onTextureStatus).toHaveBeenCalledOnce()
+    expect(clock.running).toBe(false)
+  })
+
+  it('ignores both successful and failed texture completions after teardown', async () => {
+    const delayed = pendingImage()
+    const onTextureStatus = vi.fn()
+    const bot = mountPlush(async (url) => {
+      await delayed.promise
+
+      if (url.includes('eye0')) {
+        throw new Error('late failure')
+      }
+    })
+    await bot.render({ character: 'nexo', onTextureStatus })
+    expect(onTextureStatus).toHaveBeenCalledExactlyOnceWith('loading')
+    bot.destroy()
+    delayed.resolve()
+    await setImmediate()
+    expect(onTextureStatus).toHaveBeenCalledOnce()
+    expect(bot.clock.running).toBe(false)
+  })
+
   it('ignores the first decode when the selection changes before it finishes', async () => {
     const delayed = pendingImage()
     const bot = mountPlush(async (url) => {
