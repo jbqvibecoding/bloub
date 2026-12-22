@@ -13,8 +13,9 @@ Use English for filenames, code, documentation, UI labels and Git messages.
 - `@meowsora/bloub` is vanilla JavaScript. React, Vue, Solid and Svelte use the
   `-react`, `-vue`, `-solid` and `-svelte` packages. Support browser and server rendering for
   the flat entry and `/plush` in each package.
-- Keep framework dependencies external and vanilla framework-free. Match React's peer and
-  development ranges. Keep framework lifecycle and reactivity in the adapters.
+- Keep framework dependencies external and vanilla framework-free. Develop against
+  current releases, but do not raise a peer range just to match. Test the minimum before changing it.
+  Keep framework lifecycle and reactivity in the adapters.
 - React and Vue render native nodes. Solid and Svelte retain the root SVG across hydration
   and delegate its children to the DOM renderer. Vanilla owns the SVG it appends.
 - Keep the React demo and Vite configuration in `playground/`. Use public IDs as labels.

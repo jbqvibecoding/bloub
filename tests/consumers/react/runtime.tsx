@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import type { ReactNode } from 'react'
-import { renderToReadableStream } from 'react-dom/server'
+import * as server from 'react-dom/server'
 import { BloubBot, BotEngine, EXPRESSIONS, defaultCycle } from '@meowsora/bloub-react'
 import { PLUSH_CHARACTERS, PLUSH_SHAPES, PlushBot } from '@meowsora/bloub-react/plush'
 import type { PlushState } from '@meowsora/bloub-react/plush'
 
 async function renderAvatar(avatar: ReactNode) {
-  const stream = await renderToReadableStream(avatar)
-  const html = await new Response(stream).text()
+  // React DOM added Web Streams to the Node entry in 19.2.
+  const html =
+    typeof server.renderToReadableStream === 'function'
+      ? await new Response(await server.renderToReadableStream(avatar)).text()
+      : server.renderToString(avatar)
 
   assert(html.includes('<svg'), 'Missing server avatar')
   assert(html.includes('role="img"'), 'Missing avatar role')

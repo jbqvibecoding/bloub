@@ -27,6 +27,8 @@ Open the URL printed by Vite. The React playground renders both styles side by s
 
 Run `pnpm test:package vue` to build the Vue package and its dependencies, install the tarballs in an isolated project, and check types, server rendering, and both browser bundles. Replace `vue` with `vanilla`, `react`, `solid`, or `svelte` to check another package.
 
+For React, Vue, and Svelte, the same checks run in separate projects with the workspace version and the minimum version declared in the packed adapter’s `peerDependencies`. The React project pairs `react` and `react-dom` at the same version.
+
 Set `BLOUB_BROWSER=1` to exercise the examples in `tests/consumers/` in Chrome. Run `pnpm test:package` without arguments to verify all five consumers and generate the release manifest.
 
 ## Document a change

@@ -59,26 +59,54 @@ function buildAndPack(target: Consumer | undefined, archives: string): Tarball[]
   return JSON.parse(output)
 }
 
-function versions(names: string[]) {
-  return Object.fromEntries(names.map((name) => [name, installedVersion(name)]))
+function minimumVersions(framework: string, adapter: Tarball) {
+  if (framework !== 'react' && framework !== 'svelte' && framework !== 'vue') {
+    return
+  }
+
+  const range = adapter.manifest.peerDependencies?.[framework]
+  assert(range, `Missing ${framework} peer dependency in ${adapter.name}`)
+  assert.match(range, /^\^\d+\.\d+\.\d+$/)
+  const minimum = range.slice(1)
+  const pins: Record<string, string> = { [framework]: minimum }
+
+  if (framework === 'react') {
+    // React DOM must match React exactly. The type packages ship their own patch releases.
+    const types = minimum.replace(/\.\d+$/, '.0')
+    pins['react-dom'] = minimum
+    pins['@types/react'] = types
+    pins['@types/react-dom'] = types
+  }
+
+  return pins
 }
 
-function installedVersion(name: string): string {
-  const path = join(root, 'node_modules', name, 'package.json')
+function versions(names: string[], pins: Record<string, string>) {
+  return Object.fromEntries(names.map((name) => [name, pins[name] ?? installedVersion(name)]))
+}
+
+function installedVersion(name: string, project = root): string {
+  const path = join(project, 'node_modules', name, 'package.json')
 
   return JSON.parse(readFileSync(path, 'utf8')).version
 }
 
-function install(consumer: string, { peers, tools }: Consumer, adapter: Tarball, shared: Tarball[]) {
+function install(
+  consumer: string,
+  { peers, tools }: Consumer,
+  adapter: Tarball,
+  shared: Tarball[],
+  pins: Record<string, string>,
+) {
   const manifest = {
     private: true,
     packageManager: pkg.packageManager,
     type: 'module',
     dependencies: {
       [adapter.name]: `file:${adapter.filename}`,
-      ...versions(peers),
+      ...versions(peers, pins),
     },
-    devDependencies: versions(['typescript', 'vite', '@types/node', ...tools]),
+    devDependencies: versions(['typescript', 'vite', '@types/node', ...tools], pins),
   }
   const overrides = Object.fromEntries(shared.map((pkg) => [pkg.name, `file:${pkg.filename}`]))
 
@@ -87,7 +115,11 @@ function install(consumer: string, { peers, tools }: Consumer, adapter: Tarball,
     join(consumer, 'pnpm-workspace.yaml'),
     JSON.stringify({ overrides, minimumReleaseAgeExclude }),
   )
-  run(consumer, 'pnpm', 'install', '--ignore-scripts')
+  run(consumer, 'pnpm', 'install', '--ignore-scripts', '--strict-peer-dependencies')
+
+  for (const [name, expected] of Object.entries(pins)) {
+    assert.equal(installedVersion(name, consumer), expected, `Expected ${name}@${expected}`)
+  }
 }
 
 function checkTypesAndSSR(consumer: string, config: Consumer, fixture: string) {
@@ -112,16 +144,22 @@ function buildEntry(consumer: string, entry: 'flat' | 'plush', extension: Consum
   run(consumer, 'pnpm', 'exec', 'vite', 'build', '--logLevel', 'warn')
 }
 
-async function checkConsumer(config: Consumer, adapter: Tarball, shared: Tarball[], browser?: Browser) {
+async function checkConsumer(
+  config: Consumer,
+  adapter: Tarball,
+  shared: Tarball[],
+  browser: Browser | undefined,
+  pins: Record<string, string> = {},
+) {
   const { framework } = config
   const fixture = join(root, 'tests/consumers', framework)
-  const consumer = join(workspace.path, framework)
+  const consumer = join(workspace.path, pins[framework] ? `${framework}-minimum` : framework)
 
   cpSync(fixture, consumer, {
     recursive: true,
     filter: (path) => !['node_modules', 'dist'].includes(basename(path)),
   })
-  install(consumer, config, adapter, shared)
+  install(consumer, config, adapter, shared, pins)
   await checkInstalled(consumer, config, adapter, shared)
   checkTypesAndSSR(consumer, config, fixture)
 
@@ -131,16 +169,6 @@ async function checkConsumer(config: Consumer, adapter: Tarball, shared: Tarball
     if (browser) {
       await checkRendering(browser, consumer, entry)
     }
-  }
-
-  // Vue's DefineComponent type parameters can change between patch releases.
-  const vueRange = adapter.manifest.peerDependencies?.vue
-  if (vueRange) {
-    assert.match(vueRange, /^\^\d+\.\d+\.\d+$/)
-    const minimum = vueRange.slice(1)
-    console.log(`Checking types and SSR with Vue ${minimum}...`)
-    run(consumer, 'pnpm', 'add', '--ignore-scripts', '--save-exact', `vue@${minimum}`)
-    checkTypesAndSSR(consumer, config, fixture)
   }
 
   console.log(`Verified ${framework} entries and ${images.length} WebP images.`)
@@ -163,6 +191,13 @@ for (const config of selected) {
   console.log(`Checking ${config.framework} consumer...`)
   const adapter = checkArchive(tarballs, config.packageName, config.peers)
   await checkConsumer(config, adapter, shared, browser)
+
+  const minimum = minimumVersions(config.framework, adapter)
+  if (minimum) {
+    console.log(`Checking minimum ${config.framework}@${minimum[config.framework]}...`)
+    await checkConsumer(config, adapter, shared, browser, minimum)
+  }
+
   verified.push(adapter)
 }
 
