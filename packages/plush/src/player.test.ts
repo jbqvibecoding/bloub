@@ -491,6 +491,62 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
   })
 
+  it('shows completed drag previews and only tints the latest queued color', async () => {
+    const bot = mountPlush()
+    const base = { shape: 'ghost', frozenAt: 1 } as const
+    await bot.render(base)
+    bot.load.mockClear()
+    const first = pendingImage<string>()
+    const last = pendingImage<string>()
+    bot.load.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise)
+
+    for (const color of ['red', 'blue', 'purple', '#123456']) {
+      await bot.render({ ...base, color })
+    }
+
+    expect(bot.load).toHaveBeenCalledTimes(1)
+    first.resolve('/preview.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toBe('/preview.webp')
+    expect(bot.load).toHaveBeenCalledTimes(2)
+    expect(bot.load).toHaveBeenLastCalledWith('/avatars/shape-ghost.webp', '#123456', 'body')
+    last.resolve('/last.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toBe('/last.webp')
+    expect(bot.clock.running).toBe(false)
+  })
+
+  it('continues to the latest color when a drag preview fails', async () => {
+    const bot = mountPlush()
+    const base = { shape: 'ghost', frozenAt: 1 } as const
+    await bot.render(base)
+    const pending = pendingImage()
+    bot.load.mockImplementationOnce(async () => {
+      await pending.promise
+      throw new Error('encoding failed')
+    })
+    await bot.render({ ...base, color: 'red' })
+    await bot.render({ ...base, color: 'blue' })
+    pending.resolve()
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toContain('#3b93f0')
+  })
+
+  it('drops pending drag previews when the texture source changes', async () => {
+    const bot = mountPlush()
+    const base = { shape: 'ghost', frozenAt: 1 } as const
+    await bot.render(base)
+    const delayed = pendingImage<string>()
+    bot.load.mockReturnValueOnce(delayed.promise)
+    await bot.render({ ...base, color: 'blue' })
+    await bot.render({ ...base, color: 'red' })
+    await bot.render({ ...base, shape: 'circle' })
+    delayed.resolve('/stale.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toContain('shape-circle')
+    expect(bot.load).toHaveBeenCalledTimes(3)
+  })
+
   it('retries a failed tint when the user returns to the same custom shape', async () => {
     const bot = mountPlush()
     const preset = { character: 'nexo', frozenAt: 0 } as const

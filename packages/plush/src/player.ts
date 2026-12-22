@@ -95,6 +95,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let padFade: PadFade = NO_PAD_FADE
   let mounted = false
   let loaded = false
+  let tinting: { source: string; body: BodySpec } | undefined
   let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
   let padBodyKey = change.after.key
@@ -243,11 +244,34 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     }
   }
 
+  function decorations() {
+    const visible = current()
+    return resources.decorations(fallback ? undefined : state, visible.href(BALL), visible.ink)
+  }
+
   function prepare() {
     const { body, source, character } = describeBody(props, assets)
     const showEyes = state !== 'asleep' && props.eyeScale !== 0
     const eyesReady = resources.eyesReady(body, showEyes)
+
+    // Finish a drag preview before tinting the latest color from props.
+    // A different shape or preset bypasses this wait.
+    if (!character && tinting?.source === source && tinting.body.key !== body.key) {
+      const preview = tinting.body
+      const url = resources.bodyUrl(preview.key, source, preview.ink)
+      const images = url && resources.loadBodies(url, null)
+
+      if (images === undefined) {
+        return decorations()
+      }
+
+      if (url && images && eyesReady && current().key !== body.key) {
+        change = settled({ ...preview, url }, 'cut')
+      }
+    }
+
     const url = resources.bodyUrl(body.key, source, character ? undefined : body.ink)
+    tinting = loaded && !character && url === undefined ? { source, body } : undefined
     body.url = url ?? null
 
     if (!loaded) {
@@ -270,8 +294,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       fallback = failure?.body === change.after ? body : undefined
     }
 
-    const visible = current()
-    return resources.decorations(fallback ? undefined : state, visible.href(BALL), visible.ink)
+    return decorations()
   }
 
   function refresh() {
@@ -382,6 +405,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       mounted = false
       unsubscribe()
       unmount()
+      tinting = undefined
       resources.clear()
     }
   }

@@ -21,6 +21,8 @@
 
 - Selecting another plush character mid-transition starts the new effect from the visible character as soon as its textures are ready.
 
+- While dragging a color picker on a loaded plush avatar, intermediate updates share one tint in progress. Each completed preview is followed by the most recently requested color.
+
 ### Playback fixes
 
 - When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.
