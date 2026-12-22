@@ -17,6 +17,8 @@
 
 - Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.
 
+- The playground fits both previews to the narrower panel and shows the requested and displayed sizes. It adjusts background contrast for light and dark colors and restores the previous selection when a character cannot load.
+
 ### Playback fixes
 
 - When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ASSET_URLS } from '#textures'
 import { BloubBot, COLORS, EXPRESSIONS, POSES, SEQUENCE, SHAPES } from '@meowsora/bloub-react'
 import type { ExpressionId, StateId } from '@meowsora/bloub-react'
 import {
@@ -30,6 +31,73 @@ const icons = {
 
 function label(id: string) {
   return id.charAt(0).toUpperCase() + id.slice(1)
+}
+
+function darkPaper(hex: string, dark: boolean) {
+  function channel(offset: number) {
+    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }
+
+  // Keep the selected theme for midtones. Switch the preview surface when
+  // the body is too close to the light or dark background.
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+  return dark ? luminance > 0.12 : luminance > 0.4
+}
+
+function loadTexture(file: string) {
+  return new Promise<void>((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error(file))
+    image.src = ASSET_URLS[file]!
+  })
+}
+
+function useCharacter() {
+  const [selection, setSelection] = useState<PlushCharacterId | ''>('')
+  const [character, setCharacter] = useState<PlushCharacterId | ''>('')
+  const [error, setError] = useState('')
+
+  // Keep the last usable option if a preset is missing from the deployment.
+  useEffect(() => {
+    const preset = PLUSH_CHARACTERS.find(({ id }) => id === selection)
+
+    if (!preset || character === selection) {
+      return
+    }
+
+    let active = true
+    const files = [preset.body, ...preset.pads.flatMap(({ images }) => [images.x, images.y])]
+    void Promise.all(files.map(loadTexture)).then(
+      () => {
+        if (active) {
+          setCharacter(selection)
+        }
+      },
+      () => {
+        if (active) {
+          setError(label(selection) + ' unavailable')
+          setSelection(character)
+        }
+      },
+    )
+
+    return () => {
+      active = false
+    }
+  }, [selection, character])
+
+  function choose(next: PlushCharacterId | '') {
+    setError('')
+    setSelection(next)
+
+    if (!next) {
+      setCharacter('')
+    }
+  }
+
+  return { selection, character, choose, error }
 }
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -93,7 +161,7 @@ function Preview({ dark }: { dark: boolean }) {
   const [shape, setShape] = useState<PlushShapeId>('ghost')
   const [expression, setExpression] = useState<ExpressionId>('curious')
   const [color, setColor] = useState('#8b5cf6')
-  const [character, setCharacter] = useState<PlushCharacterId | ''>('')
+  const { selection, character, choose, error } = useCharacter()
   const [transition, setTransition] = useState<PlushTransition>(DEFAULT_TRANSITION)
   const [size, setSize] = useState(280)
   const [still, setStill] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -101,6 +169,20 @@ function Preview({ dark }: { dark: boolean }) {
   const [gallery, setGallery] = useState<'flat' | 'plush'>('flat')
   const [motion, setMotion] = useState<Motion>('idle')
   const [replay, setReplay] = useState(0)
+
+  const preview = useRef<HTMLDivElement>(null)
+  const [available, setAvailable] = useState(320)
+
+  useLayoutEffect(() => {
+    const panel = preview.current!
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) {
+        setAvailable(Math.floor(entry.contentRect.width))
+      }
+    })
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [])
 
   const flat = flatStates.find((state) => state === motion) ?? 'idle'
   const plush = PLUSH_STATES.find((state) => state === motion) ?? 'idle'
@@ -113,13 +195,16 @@ function Preview({ dark }: { dark: boolean }) {
 
   const plushAppearance = character ? { character } : appearance
 
+  const displayed = Math.min(size, available)
   const common = {
-    size,
+    size: displayed,
     follow: follow && !still,
     fps: 30,
   }
 
-  const paper = dark ? '#222431' : '#f1f3fe'
+  const contrast = darkPaper(color, dark)
+  const theme = contrast ? 'dark' : 'light'
+  const paper = contrast ? '#222431' : '#f1f3fe'
   const thumbnail = dark ? '#242530' : '#ffffff'
 
   function selectMotion(next: Motion) {
@@ -133,7 +218,7 @@ function Preview({ dark }: { dark: boolean }) {
   return (
     <main className="wrap">
       <section className="panel stage" aria-label="Compare avatars">
-        <div className="pair">
+        <div className="pair" data-theme={theme}>
           <div className="canvas flat">
             <h2>Flat</h2>
             <BloubBot
@@ -147,13 +232,13 @@ function Preview({ dark }: { dark: boolean }) {
             />
             <span className="caption">{label(flat)}</span>
           </div>
-          <div className="canvas plush">
+          <div className="canvas plush" ref={preview}>
             <h2>Plush</h2>
             <label className="character select">
               <select
                 aria-label="Plush character"
-                value={character}
-                onChange={(e) => setCharacter(e.target.value as PlushCharacterId | '')}
+                value={selection}
+                onChange={(e) => choose(e.target.value as PlushCharacterId | '')}
               >
                 <option value="">Match flat</option>
                 {PLUSH_CHARACTERS.map(({ id }) => (
@@ -173,7 +258,9 @@ function Preview({ dark }: { dark: boolean }) {
               frozenAt={still ? 1 : undefined}
               ariaLabel={`Plush avatar, ${label(plush)}`}
             />
-            <span className="caption">{label(plush)}</span>
+            <span className="caption" role="status">
+              {error || (selection !== character ? 'Loading…' : label(plush))}
+            </span>
           </div>
         </div>
         <div className="toolbar">
@@ -191,7 +278,13 @@ function Preview({ dark }: { dark: boolean }) {
               value={size}
               onChange={(e) => setSize(e.target.valueAsNumber)}
             />
-            <output>{size} px</output>
+            <output
+              aria-label={
+                displayed < size ? `Requested ${size} px, displayed at ${displayed} px` : undefined
+              }
+            >
+              {displayed < size ? `${size} → ${displayed} px` : `${size} px`}
+            </output>
           </label>
           <label className="follow">
             <input
@@ -219,7 +312,7 @@ function Preview({ dark }: { dark: boolean }) {
                 aria-pressed={id === shape}
                 onClick={() => {
                   setShape(id)
-                  setCharacter('')
+                  choose('')
                 }}
               >
                 <BloubBot
@@ -245,7 +338,7 @@ function Preview({ dark }: { dark: boolean }) {
                 value={color}
                 onChange={(e) => {
                   setColor(e.target.value)
-                  setCharacter('')
+                  choose('')
                 }}
               />
             </label>
@@ -260,7 +353,7 @@ function Preview({ dark }: { dark: boolean }) {
                 style={{ background: hex }}
                 onClick={() => {
                   setColor(hex)
-                  setCharacter('')
+                  choose('')
                 }}
               >
                 {color === hex && <Icon name="check" />}
@@ -276,7 +369,7 @@ function Preview({ dark }: { dark: boolean }) {
                 value={expression}
                 onChange={(e) => {
                   setExpression(e.target.value as ExpressionId)
-                  setCharacter('')
+                  choose('')
                   setMotion('idle')
                 }}
               >
@@ -304,7 +397,7 @@ function Preview({ dark }: { dark: boolean }) {
           </label>
         </div>
       </section>
-      <section className="panel gallery" aria-label="Animation states">
+      <section className="panel gallery" data-theme={theme} aria-label="Animation states">
         <div className="section-heading">
           <h2>States</h2>
           <div className="tabs">
@@ -325,7 +418,13 @@ function Preview({ dark }: { dark: boolean }) {
                   aria-pressed={id === flat}
                   onClick={() => selectMotion(id)}
                 >
-                  <BloubBot {...appearance} paper={thumbnail} size={54} state={id} frozenAt={POSES[id]} />
+                  <BloubBot
+                    {...appearance}
+                    paper={contrast ? '#242530' : '#ffffff'}
+                    size={54}
+                    state={id}
+                    frozenAt={POSES[id]}
+                  />
                   {label(id)}
                 </button>
               ))
