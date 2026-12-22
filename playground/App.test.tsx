@@ -27,7 +27,7 @@ async function playground(load?: Parameters<typeof stubImages>[0]) {
 it('keeps the last working character selected on failure and permits a retry', async () => {
   let fail = true
   const host = await playground(async (url) => {
-    if (fail && url.includes('vita-eye1-y')) {
+    if (fail && url.includes('vita-eye1-x')) {
       throw new Error('missing eye')
     }
   })
@@ -65,4 +65,26 @@ it('contrasts the preview and gallery with pale and dark colors without changing
   await click('.colors [aria-label="Ink"]')
   expect(host.querySelector('.app')?.getAttribute('data-theme')).toBe('dark')
   expect(host.querySelectorAll('.pair[data-theme="light"], .gallery[data-theme="light"]')).toHaveLength(2)
+})
+
+it('restores the matching controls after a custom tint fails and retries the same selection', async () => {
+  const host = await playground()
+  const select = host.querySelector<HTMLSelectElement>('.character select')!
+  await act(async () => {
+    select.value = 'nexo'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  vi.mocked(tint.tinted).mockRejectedValueOnce(new Error('missing shape'))
+  const octopus = host.querySelector<HTMLButtonElement>('.shapes [aria-label="Octopus"]')!
+  await act(async () => octopus.click())
+  expect(select.value).toBe('nexo')
+  expect(octopus.getAttribute('aria-pressed')).toBe('false')
+  expect(host.querySelector('.plush image')?.getAttribute('href')).toContain('nexo-body')
+  const retry = host.querySelector<HTMLButtonElement>('.plush .retry')!
+  expect(retry.textContent).toContain('Octopus unavailable')
+  await act(async () => retry.click())
+  expect(select.value).toBe('')
+  expect(octopus.getAttribute('aria-pressed')).toBe('true')
+  expect(host.querySelector('.plush image')?.getAttribute('href')).toBe('/custom.webp')
+  expect(host.querySelector('.plush .caption')?.textContent).toBe('Idle')
 })

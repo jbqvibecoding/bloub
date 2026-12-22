@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ASSET_URLS } from '#textures'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { BloubBot, COLORS, EXPRESSIONS, POSES, SEQUENCE, SHAPES } from '@meowsora/bloub-react'
 import type { ExpressionId, StateId } from '@meowsora/bloub-react'
 import {
@@ -17,6 +16,13 @@ import type {
 } from '@meowsora/bloub-react/plush'
 
 type Motion = StateId | PlushState
+
+interface Selection {
+  character: PlushCharacterId | ''
+  shape: PlushShapeId
+  color: string
+  expression: ExpressionId
+}
 
 const flatStates: StateId[] = [...SEQUENCE, 'swirl']
 const icons = {
@@ -45,59 +51,47 @@ function darkPaper(hex: string, dark: boolean) {
   return dark ? luminance > 0.12 : luminance > 0.4
 }
 
-function loadTexture(file: string) {
-  return new Promise<void>((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => resolve()
-    image.onerror = () => reject(new Error(file))
-    image.src = ASSET_URLS[file]!
+function useSelection() {
+  const [selection, setSelection] = useState<Selection>({
+    character: '',
+    shape: 'ghost',
+    color: '#8b5cf6',
+    expression: 'curious',
   })
-}
+  const previous = useRef<Selection | null>(null)
+  const [failed, setFailed] = useState<Selection | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
-function useCharacter() {
-  const [selection, setSelection] = useState<PlushCharacterId | ''>('')
-  const [character, setCharacter] = useState<PlushCharacterId | ''>('')
-  const [error, setError] = useState('')
+  // The player checks the actual tint, decode and visible eye variants.
+  const onTextureStatus = useCallback(
+    (status: 'loading' | 'ready' | 'error') => {
+      setLoading(status === 'loading')
 
-  // Keep the last usable option if a preset is missing from the deployment.
-  useEffect(() => {
-    const preset = PLUSH_CHARACTERS.find(({ id }) => id === selection)
+      if (status === 'ready') {
+        previous.current = selection
+      } else if (status === 'error') {
+        setFailed(selection)
 
-    if (!preset || character === selection) {
-      return
-    }
-
-    let active = true
-    const files = [preset.body, ...preset.pads.flatMap(({ images }) => [images.x, images.y])]
-    void Promise.all(files.map(loadTexture)).then(
-      () => {
-        if (active) {
-          setCharacter(selection)
+        if (previous.current) {
+          setSelection(previous.current)
         }
-      },
-      () => {
-        if (active) {
-          setError(label(selection) + ' unavailable')
-          setSelection(character)
-        }
-      },
-    )
+      }
+    },
+    [selection],
+  )
 
-    return () => {
-      active = false
+  function choose(patch: Partial<Selection>) {
+    if (failed && selection === failed) {
+      // No other pose has loaded yet. A fresh player retries this same request.
+      setAttempt((n) => n + 1)
     }
-  }, [selection, character])
 
-  function choose(next: PlushCharacterId | '') {
-    setError('')
-    setSelection(next)
-
-    if (!next) {
-      setCharacter('')
-    }
+    setFailed(null)
+    setSelection({ ...selection, character: '', ...patch })
   }
 
-  return { selection, character, choose, error }
+  return { selection, choose, failed, loading, attempt, onTextureStatus }
 }
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -158,10 +152,8 @@ function App() {
 }
 
 function Preview({ dark }: { dark: boolean }) {
-  const [shape, setShape] = useState<PlushShapeId>('ghost')
-  const [expression, setExpression] = useState<ExpressionId>('curious')
-  const [color, setColor] = useState('#8b5cf6')
-  const { selection, character, choose, error } = useCharacter()
+  const { selection, choose, failed, loading, attempt, onTextureStatus } = useSelection()
+  const { shape, expression, color, character } = selection
   const [transition, setTransition] = useState<PlushTransition>(DEFAULT_TRANSITION)
   const [size, setSize] = useState(280)
   const [still, setStill] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -237,8 +229,8 @@ function Preview({ dark }: { dark: boolean }) {
             <label className="character select">
               <select
                 aria-label="Plush character"
-                value={selection}
-                onChange={(e) => choose(e.target.value as PlushCharacterId | '')}
+                value={character}
+                onChange={(e) => choose({ character: e.target.value as PlushCharacterId | '' })}
               >
                 <option value="">Match flat</option>
                 {PLUSH_CHARACTERS.map(({ id }) => (
@@ -250,7 +242,8 @@ function Preview({ dark }: { dark: boolean }) {
               <Icon name="arrow" />
             </label>
             <PlushBot
-              key={`plush-${replay}-${still}`}
+              key={`plush-${replay}-${still}-${attempt}`}
+              onTextureStatus={onTextureStatus}
               {...plushAppearance}
               {...common}
               state={plush}
@@ -259,7 +252,15 @@ function Preview({ dark }: { dark: boolean }) {
               ariaLabel={`Plush avatar, ${label(plush)}`}
             />
             <span className="caption" role="status">
-              {error || (selection !== character ? 'Loading…' : label(plush))}
+              {failed ? (
+                <button className="retry" onClick={() => choose(failed)}>
+                  {label(failed.character || failed.shape)} unavailable · Retry
+                </button>
+              ) : loading ? (
+                'Loading…'
+              ) : (
+                label(plush)
+              )}
             </span>
           </div>
         </div>
@@ -310,10 +311,7 @@ function Preview({ dark }: { dark: boolean }) {
                 aria-label={label(id)}
                 title={label(id)}
                 aria-pressed={id === shape}
-                onClick={() => {
-                  setShape(id)
-                  choose('')
-                }}
+                onClick={() => choose({ shape: id })}
               >
                 <BloubBot
                   size={42}
@@ -336,10 +334,7 @@ function Preview({ dark }: { dark: boolean }) {
                 aria-label="Custom color"
                 type="color"
                 value={color}
-                onChange={(e) => {
-                  setColor(e.target.value)
-                  choose('')
-                }}
+                onChange={(e) => choose({ color: e.target.value })}
               />
             </label>
           </h2>
@@ -351,10 +346,7 @@ function Preview({ dark }: { dark: boolean }) {
                 title={label(id)}
                 aria-pressed={color === hex}
                 style={{ background: hex }}
-                onClick={() => {
-                  setColor(hex)
-                  choose('')
-                }}
+                onClick={() => choose({ color: hex })}
               >
                 {color === hex && <Icon name="check" />}
               </button>
@@ -368,8 +360,7 @@ function Preview({ dark }: { dark: boolean }) {
               <select
                 value={expression}
                 onChange={(e) => {
-                  setExpression(e.target.value as ExpressionId)
-                  choose('')
+                  choose({ expression: e.target.value as ExpressionId })
                   setMotion('idle')
                 }}
               >

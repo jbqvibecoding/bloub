@@ -3,7 +3,7 @@ import type { AvatarProps } from '@meowsora/bloub-core/runtime'
 import { BODY_RADIUS, BotEngine } from '@meowsora/bloub-core'
 import type { BotFrame, GazeScript, Look } from '@meowsora/bloub-core'
 import { NEUTRAL, describeBody, plushExpression } from './appearance.js'
-import type { BodySpec, PlushProps } from './appearance.js'
+import type { BodySpec, PlushProps, TextureStatus } from './appearance.js'
 import type { BodyChange } from './body.js'
 import { BALL } from './catalogue.js'
 import type { PlushState } from './catalogue.js'
@@ -97,6 +97,8 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let padFade: PadFade = NO_PAD_FADE
   let mounted = false
   let loaded = false
+  let status: TextureStatus = 'loading'
+  let reported: TextureStatus | undefined
   let tinting: { source: string; body: BodySpec } | undefined
   let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
@@ -187,12 +189,12 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       !view.fallback &&
       view.eyeScale !== 0 &&
       dotsVisibility(view.zs, player.time()) < 1 &&
-      !resources.eyesReady(
+      resources.eyeStatus(
         current(),
         view.pads,
         frame.eyes,
         padFadeLevel(view.padFade, player.clock()) < 1 ? view.padFade.from : null,
-      )
+      ) !== 'ready'
 
     return {
       view: waiting ? { ...view, fallback: true } : view,
@@ -289,7 +291,9 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
     const showEyes = state !== 'asleep' && props.eyeScale !== 0
     resources.selectEyes(body, current(), showEyes, props.frozenAt === undefined)
-    const eyesReady = !showEyes || resources.eyesReady(body, padsOf(body), targetEyes(body))
+    const eyes = showEyes ? resources.eyeStatus(body, padsOf(body), targetEyes(body)) : 'ready'
+    const eyesReady = eyes === 'ready'
+    status = 'loading'
 
     // Finish a drag preview before tinting the latest color from props.
     // A different shape or preset bypasses this wait.
@@ -332,6 +336,18 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
         failure?.body === change.after || (current().key === body.key && !eyesReady) ? body : undefined
     }
 
+    const selected = body.key === change.after.key
+    if (
+      url === null ||
+      eyes === 'error' ||
+      resources.bodyFailed() ||
+      (selected && failure?.body === change.after)
+    ) {
+      status = 'error'
+    } else if (loaded && selected && url && eyesReady) {
+      status = 'ready'
+    }
+
     return decorations()
   }
 
@@ -365,6 +381,11 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     }
 
     publish()
+
+    if (mounted && reported !== status) {
+      reported = status
+      props.onTextureStatus?.(status)
+    }
   }
 
   function tick() {
@@ -446,6 +467,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       unmount()
       tinting = undefined
       loaded = false
+      reported = undefined
       resources.clear()
     }
   }

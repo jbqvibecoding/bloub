@@ -40,4 +40,4 @@ Pass the display width as `size` to adapt narrow eyes for small icons. See [eye 
 
 ## Server rendering and plush assets
 
-[Render the first frame](./ssr.md) as inline SVG. For a plush character, [host the textures](./ssr.md#hosting-textures) and set `assetBase` to show the character before the client loads.
+[Render the first frame](./ssr.md) as inline SVG. Use [`onTextureStatus`](./plush.md#texture-loading) to track the requested plush textures. For a plush character, [host the textures](./ssr.md#hosting-textures) and set `assetBase` to show the character before the client loads.

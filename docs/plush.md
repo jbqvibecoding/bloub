@@ -56,4 +56,6 @@ Set `eyeScale` to override automatic sizing. Use `1` for the original proportion
 
 The current avatar stays visible until the replacement body and eyes are ready. If a texture fails to load, select another avatar and switch back to retry. If the first tint fails, a flat silhouette shows the requested shape and color until a texture loads.
 
+Use `onTextureStatus` to show loading or retry controls. It reports changes to `'loading'`, `'ready'` or `'error'` for the requested body and visible eyes. Readiness means the transition can begin. Optional decorations and prefetched orientations do not block it.
+
 For a character that appears in the initial HTML, [host the textures](./ssr.md#hosting-textures) and pass `assetBase`. For motion controls and supported states, see [animation and playback](./animations.md).

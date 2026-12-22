@@ -174,6 +174,30 @@ describe('plush body', () => {
     expect(bot.body()).toBeTruthy()
   })
 
+  it('reports only the requested textures and ignores a late failure after changing presets', async () => {
+    const delayed = pendingImage()
+    const bot = mountPlush(async (url) => {
+      if (url.includes('vita-body')) {
+        await delayed.promise
+        throw new Error('obsolete')
+      }
+
+      if (url.includes('cloe-eye0-x') || url.includes('nexo-eye0-x')) {
+        throw new Error('missing')
+      }
+    })
+    const onTextureStatus = vi.fn()
+    await bot.render({ character: 'vita', onTextureStatus })
+    await bot.render({ character: 'nexo', onTextureStatus })
+    delayed.resolve()
+    await setImmediate()
+    expect(onTextureStatus.mock.calls.flat()).toEqual(['loading', 'ready'])
+    await bot.render({ character: 'cloe', onTextureStatus })
+    expect(onTextureStatus.mock.calls.flat()).toEqual(['loading', 'ready', 'loading', 'error'])
+    await bot.render({ character: 'cloe', state: 'asleep', onTextureStatus })
+    expect(onTextureStatus).toHaveBeenLastCalledWith('ready')
+  })
+
   it('ignores the first decode when the selection changes before it finishes', async () => {
     const delayed = pendingImage()
     const bot = mountPlush(async (url) => {

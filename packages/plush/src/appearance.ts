@@ -6,6 +6,8 @@ import { GENERIC_PAD, PLUSH_CHARACTER_BY_ID, shapeBody } from './catalogue.js'
 import type { PlushCharacterId, PlushPad, PlushShapeId, PlushState } from './catalogue.js'
 import type { PlushTransition } from './transition.js'
 
+type TextureStatus = 'loading' | 'ready' | 'error'
+
 /** Appearance, texture loading and playback controls for `PlushBot`. */
 interface PlushProps extends PlaybackOptions {
   /** Preset that overrides `shape` and `color` and supplies the default face. */
@@ -31,6 +33,8 @@ interface PlushProps extends PlaybackOptions {
    * This lets the server render preset character images. Custom colors still require browser tinting.
    */
   assetBase?: string
+  /** Reports loading, readiness or failure of the requested body and visible eye textures. */
+  onTextureStatus?: (status: TextureStatus) => void
   /** Accessible name for the SVG. Defaults to "Animated plush Bloub avatar". */
   ariaLabel?: string
 }
@@ -115,4 +119,4 @@ function describeBody(props: PlushProps, assets: Readonly<Record<string, string>
 }
 
 export { NEUTRAL, describeBody, plushExpression }
-export type { BodySpec, PlushProps }
+export type { BodySpec, PlushProps, TextureStatus }

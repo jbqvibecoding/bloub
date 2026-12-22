@@ -1,6 +1,6 @@
 import type { RenderedEye } from '@meowsora/bloub-core'
 import { NOTIF_BLUE } from '@meowsora/bloub-core/internal'
-import type { BodySpec } from './appearance.js'
+import type { BodySpec, TextureStatus } from './appearance.js'
 import type { PlushState } from './catalogue.js'
 import { eyeSize } from './motion.js'
 import { loadImage } from './image.js'
@@ -118,13 +118,13 @@ function createResources(refresh: () => void) {
     return request.get(url, () => loadImage(url, null))
   }
 
-  function eyesReady(
+  function eyeStatus(
     body: BodySpec,
     pads: BodySpec['pads'],
     frame: readonly RenderedEye[],
     previous?: BodySpec['pads'] | null,
   ) {
-    let ready = true
+    let status: TextureStatus = 'ready'
 
     for (const eye of frame) {
       const { w, h } = eyeSize(eye)
@@ -137,16 +137,19 @@ function createResources(refresh: () => void) {
       const pad = pads[eye.side]
       const old = previous?.[eye.side]
 
-      if (!eyeImage(body.href(pad.images[axis]))) {
-        ready = false
+      const image = eyeImage(body.href(pad.images[axis]))
+      const fading = old && old.file !== pad.file ? eyeImage(body.href(old.images[axis])) : true
+
+      if (image === null || fading === null) {
+        return 'error'
       }
 
-      if (old && old.file !== pad.file && !eyeImage(body.href(old.images[axis]))) {
-        ready = false
+      if (!image || !fading) {
+        status = 'loading'
       }
     }
 
-    return ready
+    return status
   }
 
   function loadBodies(after: string, warpFrom: string | null) {
@@ -173,7 +176,16 @@ function createResources(refresh: () => void) {
     eyeBodyKey = undefined
   }
 
-  return { bodyUrl, selectEyes, eyesReady, loadBodies, releaseBodies: bodies.clear, decorations, clear }
+  return {
+    bodyUrl,
+    selectEyes,
+    eyeStatus,
+    loadBodies,
+    bodyFailed: bodies.failed,
+    releaseBodies: bodies.clear,
+    decorations,
+    clear,
+  }
 }
 
 export { createResources }
