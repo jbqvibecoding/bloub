@@ -102,10 +102,14 @@ function staticPose<Node>(
 
   const half = HALF_VIEWBOX
   const bounds = { x: -half, y: -half, width: 2 * half, height: 2 * half }
+  const readyId = context.uid + '-ready'
+  const blackFilterId = context.uid + '-black'
+  const placeholderId = context.uid + '-placeholder'
   let mask: string | undefined
   const masks = Array.from(files, (href, index) => {
     const id = context.uid + '-texture-' + index
     const image = node('image', {
+      id: index === files.size - 1 ? readyId : undefined,
       href,
       mask,
       x: -8 * half,
@@ -122,14 +126,28 @@ function staticPose<Node>(
     )
   })
 
+  // The last sample paints only when every required texture is available.
+  // Paint its alpha in black over white to hide the entire vector pose, even
+  // where the finished fur is translucent. Bound the filter to the viewBox.
+  const blackFilter = node(
+    'filter',
+    { id: blackFilterId, filterUnits: 'userSpaceOnUse', ...bounds },
+    node('feColorMatrix', { type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' }),
+  )
+  const placeholderMask = node(
+    'mask',
+    { id: placeholderId, maskUnits: 'userSpaceOnUse', ...bounds, style: { maskType: 'luminance' } },
+    node('rect', { ...bounds, fill: 'white' }),
+    node('use', { href: '#' + readyId, filter: 'url(#' + blackFilterId + ')' }),
+  )
+
   return node(
     'g',
     {},
-    node('defs', {}, ...masks),
-    // Keep the underlay inside the opaque part of the fur, including its corners.
+    node('defs', {}, ...masks, blackFilter, placeholderMask),
     node(
       'g',
-      { transform: 'scale(0.8)' },
+      { transform: 'scale(0.8)', mask: 'url(#' + placeholderId + ')' },
       node('path', { d: frame.bodyPath, fill: context.ink() }),
       ...frame.eyes.map((eye) =>
         node('path', {

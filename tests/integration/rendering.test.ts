@@ -1,3 +1,4 @@
+import { basename, join } from 'node:path'
 import { Window } from 'happy-dom'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -46,8 +47,9 @@ function geometry(markup: string) {
         attributes[name] = indices.get(value)!
       } else if (name === 'style') {
         attributes[name] = value.replaceAll(/\s|;$/g, '')
-      } else if (value.startsWith('url(#')) {
-        const index = indices.get(value.slice(5, -1))
+      } else if (value.startsWith('url(#') || (name === 'href' && value.startsWith('#'))) {
+        const id = value.startsWith('#') ? value.slice(1) : value.slice(5, -1)
+        const index = indices.get(id)
         expect(index, `Unresolved SVG reference: ${value}`).toBeDefined()
         attributes[name] = index!
       } else {
@@ -95,8 +97,61 @@ it('gates the hosted SVG on the body and only the visible eye orientations', () 
   const host = document.createElement('div')
   const props = { character: 'vita', frozenAt: 1, assetBase: '/img/' } as const
   host.innerHTML = PlushBot.renderToString(props)
-  const masks = () => Array.from(host.querySelectorAll('mask image'), (node) => node.getAttribute('href'))
+
+  function masks() {
+    const images = Array.from(host.querySelectorAll('mask image'))
+    const ready = images.at(-1)!
+    const placeholder = host.querySelector('mask use')!
+    expect(ready.id).toBeTruthy()
+    expect(placeholder.getAttribute('href')).toBe('#' + ready.id)
+    return images.map((image) => image.getAttribute('href'))
+  }
+
   expect(masks()).toEqual(['/img/vita-body.webp', '/img/vita-eye0-y.webp', '/img/vita-eye1-x.webp'])
   host.innerHTML = PlushBot.renderToString({ ...props, state: 'asleep' })
   expect(masks()).toEqual(['/img/vita-body.webp'])
+})
+
+it.runIf(process.env.BLOUB_BROWSER)('hides the Vita placeholder when the last eye arrives', async () => {
+  const { chromium } = await import('playwright-core')
+  const browser = await chromium.launch({ channel: 'chrome' })
+  onTestFinished(() => browser.close())
+  const page = await browser.newPage()
+  const assetBase = 'https://textures.test/'
+  const markup = PlushBot.renderToString({ character: 'vita', assetBase, size: 256, frozenAt: 1 })
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route(assetBase + '*', async (route) => {
+    const file = basename(route.request().url())
+    if (file.startsWith('vita-eye1-')) {
+      await delayed
+    }
+
+    await route.fulfill({ path: join(import.meta.dirname, '../../packages/plush/src/assets', file) })
+  })
+  await page.setContent(markup, { waitUntil: 'domcontentloaded' })
+
+  // The fill must affect the loading pose and leave the loaded fur unchanged.
+  const svg = page.locator('body > svg')
+
+  async function capture(fill: string) {
+    await svg
+      .locator('path[fill]')
+      .first()
+      .evaluate((path, value) => path.setAttribute('fill', value), fill)
+    return svg.screenshot()
+  }
+
+  const loadingBlack = await capture('black')
+  const loadingWhite = await capture('white')
+  release()
+  expect(loadingBlack.equals(loadingWhite)).toBe(false)
+
+  await page.waitForLoadState()
+  const ready = await capture('black')
+  expect(ready.equals(loadingBlack)).toBe(false)
+  expect(ready.equals(await capture('white'))).toBe(true)
 })

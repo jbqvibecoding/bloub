@@ -10,6 +10,7 @@
 ### Rendering fixes
 
 - Plush avatars wait for the body and the visible eye textures together, including when waking up or restoring hidden eyes. Hosted static SVGs show a vector pose while the required images load.
+- Hosted static SVGs hide the placeholder once the textures load, so its color no longer shows through Vita’s translucent fur.
 - Plush eye slices now overlap at their inner edges to prevent seams on tilted eyes. Mounted avatars adjust the overlap when CSS resizes the SVG, including frozen previews.
 - Animated plush eyes reuse their last texture layout while the gaze moves. Sleeping avatars skip open-eye layout.
 - Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.
