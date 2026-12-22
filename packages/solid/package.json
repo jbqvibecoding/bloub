@@ -1,13 +1,13 @@
 {
   "name": "@meowsora/bloub-solid",
   "version": "3.0.0-rc.2",
-  "description": "Animated SVG avatars for SolidJS 2 with flat and plush styles, customizable expressions, and pointer tracking.",
+  "description": "Animated SVG avatars for Solid 2 with flat and plush styles, customizable expressions, and pointer tracking.",
   "keywords": [
     "animation",
     "avatar",
     "morphing",
     "plush",
-    "solid-js",
+    "solid",
     "svg"
   ],
   "homepage": "https://bloub.meowsora.com/",

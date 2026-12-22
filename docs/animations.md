@@ -93,7 +93,7 @@ export { LoopingAvatar }
 | Jump during playback                          | Call `seek(index, offset)`. The offset defaults to zero seconds.                                                          |
 | Preview a frame                               | Call `renderAt(seconds)` with a time in the cycle. The clock stays in place and the next live frame replaces the preview. |
 
-Access `svg`, `seek`, and `renderAt` on the vanilla instance, through a ref in React, Vue, or SolidJS, or through `bind:this` in Svelte. For the sequence above, `seek(1, 0.5)` jumps half a second into `thinking`.
+Access `svg`, `seek`, and `renderAt` on the vanilla instance, through a ref in React, Vue, or Solid, or through `bind:this` in Svelte. For the sequence above, `seek(1, 0.5)` jumps half a second into `thinking`.
 
 ### Build a timeline
 
@@ -107,7 +107,7 @@ A new seek or an unmount inside a callback cancels the remaining notifications f
 
 ### Edit a cycle
 
-In React and vanilla JavaScript, pass a new array with new objects for the blocks you edit. Vue, SolidJS, and Svelte also track changes to reactive block fields.
+In React and vanilla JavaScript, pass a new array with new objects for the blocks you edit. Vue, Solid, and Svelte also track changes to reactive block fields.
 
 - Replacing the cycle with identical values keeps your position. Editing a later block leaves the selected state in place.
 - Changing the active block’s state wraps its elapsed time within the new duration. If you also set a new `state` on the avatar, that prop selects the displayed animation.
@@ -120,11 +120,11 @@ A flat avatar accepts a `gaze` function that maps elapsed seconds to a `Look`. P
 
 Use `layer` to replace the body, eyes, particles, and badge. The orbit paths still pass behind and in front of your artwork.
 
-| Environment                         | How to draw the layer                                                         |
-| ----------------------------------- | ----------------------------------------------------------------------------- |
-| React                               | Return SVG elements from `layer(context)`.                                    |
-| Vue                                 | Use the [`layer` slot](../packages/vue/README.md#draw-a-custom-layer).        |
-| Vanilla JavaScript, SolidJS, Svelte | Draw into the persistent SVG group in `layer(context, group)` in the browser. |
+| Environment                       | How to draw the layer                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| React                             | Return SVG elements from `layer(context)`.                                    |
+| Vue                               | Use the [`layer` slot](../packages/vue/README.md#draw-a-custom-layer).        |
+| Vanilla JavaScript, Solid, Svelte | Draw into the persistent SVG group in `layer(context, group)` in the browser. |
 
 The `BotLayerContext` provides `frame()` for geometry, `time()` for the displayed frame, and `clock()` for live playback. Use `ink()` for the resolved color and `uid` to give masks and gradients unique IDs. Call `hold(seconds)` to let a transition finish before pausing.
 

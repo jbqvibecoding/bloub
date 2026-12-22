@@ -1,6 +1,6 @@
 # Bloub
 
-Animated SVG avatars for vanilla JavaScript, React, Vue, SolidJS, and Svelte.
+Animated SVG avatars for vanilla JavaScript, React, Vue, Solid, and Svelte.
 
 [Try the playground](https://bloub.meowsora.com/) · [Avatar reference](./docs/avatars.md) · [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md)
 
@@ -25,7 +25,7 @@ Each package exports `BloubBot` from its main entry and `PlushBot` from `/plush`
 | [Vanilla JavaScript](./packages/vanilla/README.md) | `npm install @meowsora/bloub@next`        |
 | [React](./packages/react/README.md)                | `npm install @meowsora/bloub-react@next`  |
 | [Vue](./packages/vue/README.md)                    | `npm install @meowsora/bloub-vue@next`    |
-| [SolidJS](./packages/solid/README.md)              | `npm install @meowsora/bloub-solid@next`  |
+| [Solid](./packages/solid/README.md)                | `npm install @meowsora/bloub-solid@next`  |
 | [Svelte](./packages/svelte/README.md)              | `npm install @meowsora/bloub-svelte@next` |
 
 **Upgrading from Bloub 2.x?** React components moved to `@meowsora/bloub-react`. [Update your imports and texture paths](./docs/migration.md).

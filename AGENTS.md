@@ -10,7 +10,7 @@ Use English for filenames, code, documentation, UI labels and Git messages.
   `packages/core/src/dom/` mounts and patches SVG nodes. Neither may depend on plush code.
 - `packages/plush/` owns character data, WebP sources, tinting, transitions and texture loading.
   Each adapter ships its own `dist/plush/assets/`. Flat bundles must contain no plush code or images.
-- `@meowsora/bloub` is vanilla JavaScript. React, Vue, SolidJS and Svelte use the
+- `@meowsora/bloub` is vanilla JavaScript. React, Vue, Solid and Svelte use the
   `-react`, `-vue`, `-solid` and `-svelte` packages. Support browser and server rendering for
   the flat entry and `/plush` in each package.
 - Keep framework dependencies external and vanilla framework-free. Match React's peer and

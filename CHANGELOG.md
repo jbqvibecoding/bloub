@@ -16,7 +16,7 @@ All seven Bloub packages now use npm trusted publishing through GitHub Actions. 
 
 ## 3.0.0-rc.1
 
-Bloub now supports vanilla JavaScript, React, Vue, SolidJS, and Svelte. Each package includes flat and plush avatars, TypeScript definitions, and server rendering.
+Bloub now supports vanilla JavaScript, React, Vue, Solid, and Svelte. Each package includes flat and plush avatars, TypeScript definitions, and server rendering.
 
 Install the release candidate with `npm install @meowsora/bloub@next` for vanilla JavaScript or `npm install @meowsora/bloub-react@next` for React. Use the `next` tag for the other frameworks as well.
 
@@ -36,7 +36,7 @@ For projects that copy WebP files during the build, change the source directory 
 ### New ways to use Bloub
 
 - Mount avatars in vanilla JavaScript with `new BloubBot({ target })` or `new PlushBot({ target })`. Browser modules let you use Bloub directly in HTML and initialize flat avatars with `data-bloub`.
-- Control playback with Vue template refs in `@meowsora/bloub-vue`, SolidJS ref callbacks in `@meowsora/bloub-solid`, or Svelte’s `bind:this` in `@meowsora/bloub-svelte`.
+- Control playback with Vue template refs in `@meowsora/bloub-vue`, Solid ref callbacks in `@meowsora/bloub-solid`, or Svelte’s `bind:this` in `@meowsora/bloub-svelte`.
 - Use the new `@meowsora/bloub-core` package to sample animation frames without installing a UI framework.
 
 ### Playback fixes since 2.0.2

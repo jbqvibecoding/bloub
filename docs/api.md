@@ -52,7 +52,7 @@ Pass a new object when you change the face. The selected expression appears in `
 
 ## Styling and accessibility
 
-Set `className` in vanilla JavaScript and React, or `class` in Vue, SolidJS, and Svelte. The class and `style` apply to the root SVG. In vanilla JavaScript, SolidJS, and Svelte, pass inline styles as a CSS string.
+Set `className` in vanilla JavaScript and React, or `class` in Vue, Solid, and Svelte. The class and `style` apply to the root SVG. In vanilla JavaScript, Solid, and Svelte, pass inline styles as a CSS string.
 
 If the avatar conveys status, update `ariaLabel` along with `state`. For example, use “Assistant is thinking” while waiting for a reply. For a still pose, set [`frozenAt`](./animations.md#motion-and-still-frames).
 

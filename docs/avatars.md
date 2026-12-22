@@ -11,7 +11,7 @@ Import `BloubBot` from the main entry for flat SVG shapes and timed sequences. I
 | [Vanilla JavaScript](../packages/vanilla/README.md) | `@meowsora/bloub`        | `@meowsora/bloub/plush`        |
 | [React](../packages/react/README.md)                | `@meowsora/bloub-react`  | `@meowsora/bloub-react/plush`  |
 | [Vue](../packages/vue/README.md)                    | `@meowsora/bloub-vue`    | `@meowsora/bloub-vue/plush`    |
-| [SolidJS](../packages/solid/README.md)              | `@meowsora/bloub-solid`  | `@meowsora/bloub-solid/plush`  |
+| [Solid](../packages/solid/README.md)                | `@meowsora/bloub-solid`  | `@meowsora/bloub-solid/plush`  |
 | [Svelte](../packages/svelte/README.md)              | `@meowsora/bloub-svelte` | `@meowsora/bloub-svelte/plush` |
 
 For React projects using Bloub 2.x, follow the [migration guide](./migration.md).

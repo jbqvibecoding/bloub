@@ -31,10 +31,10 @@ Use the same initial props on the server and client so the first frames match.
 
 - **React** supports both avatars in Server Components. Use a Client Component for refs, `gaze`, `layer`, and playback callbacks.
 - **Vue** uses `createSSRApp` for hydration. For multiple apps on the same page, give each app a distinct `app.config.idPrefix` and reuse it on the client. This keeps SVG masks and gradients unique.
-- **SolidJS** uses `renderToString` and `hydrate` from `@solidjs/web`. For manual setup, include the hydration script below.
+- **Solid** uses `renderToString` and `hydrate` from `@solidjs/web`. For manual setup, include the hydration script below.
 - **Svelte** supports `render` from `svelte/server`. SvelteKit compiles the components for your app.
 
-### Manual SolidJS hydration
+### Manual Solid hydration
 
 When building the HTML yourself, include `generateHydrationScript()` once in the page head. Skip this step if your framework already includes the script.
 
@@ -74,7 +74,7 @@ For client-side loading, bundlers such as Vite resolve the packaged WebP files a
 | Vanilla JS  | `node_modules/@meowsora/bloub/dist/plush/assets/`        |
 | React       | `node_modules/@meowsora/bloub-react/dist/plush/assets/`  |
 | Vue         | `node_modules/@meowsora/bloub-vue/dist/plush/assets/`    |
-| SolidJS     | `node_modules/@meowsora/bloub-solid/dist/plush/assets/`  |
+| Solid       | `node_modules/@meowsora/bloub-solid/dist/plush/assets/`  |
 | Svelte      | `node_modules/@meowsora/bloub-svelte/dist/plush/assets/` |
 
 ```tsx

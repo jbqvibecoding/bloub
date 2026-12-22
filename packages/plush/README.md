@@ -11,7 +11,7 @@ Import `PlushBot` from your environment’s `/plush` entry. That package include
 | [Vanilla JavaScript](https://github.com/meowsora/bloub/blob/main/packages/vanilla/README.md) | `@meowsora/bloub/plush`        |
 | [React](https://github.com/meowsora/bloub/blob/main/packages/react/README.md)                | `@meowsora/bloub-react/plush`  |
 | [Vue](https://github.com/meowsora/bloub/blob/main/packages/vue/README.md)                    | `@meowsora/bloub-vue/plush`    |
-| [SolidJS](https://github.com/meowsora/bloub/blob/main/packages/solid/README.md)              | `@meowsora/bloub-solid/plush`  |
+| [Solid](https://github.com/meowsora/bloub/blob/main/packages/solid/README.md)                | `@meowsora/bloub-solid/plush`  |
 | [Svelte](https://github.com/meowsora/bloub/blob/main/packages/svelte/README.md)              | `@meowsora/bloub-svelte/plush` |
 
 ## Read the presets

@@ -1,6 +1,6 @@
 # @meowsora/bloub-solid
 
-Animated SVG avatars for SolidJS. Drive the animation with a signal or use a ref to jump to a specific pose.
+Animated SVG avatars for Solid. Drive the animation with a signal or use a ref to jump to a specific pose.
 
 [Playground](https://bloub.meowsora.com/) · [Avatar reference](https://github.com/meowsora/bloub/blob/main/docs/avatars.md) · [Server rendering](https://github.com/meowsora/bloub/blob/main/docs/ssr.md) · [MIT License](https://github.com/meowsora/bloub/blob/main/LICENSE)
 
@@ -72,6 +72,6 @@ function Timeline() {
 export { Timeline }
 ```
 
-For TypeScript, use the JSX types from `@solidjs/web`. For custom flat artwork, use `layer(context, group)` to draw into a persistent SVG group in the browser. For server-rendered apps, see [SolidJS hydration](https://github.com/meowsora/bloub/blob/main/docs/ssr.md#manual-solidjs-hydration).
+For TypeScript, use the JSX types from `@solidjs/web`. For custom flat artwork, use `layer(context, group)` to draw into a persistent SVG group in the browser. For server-rendered apps, see [Solid hydration](https://github.com/meowsora/bloub/blob/main/docs/ssr.md#manual-solid-hydration).
 
 Explore [shapes and expressions](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation states and cycles](https://github.com/meowsora/bloub/blob/main/docs/animations.md), and [plush characters](https://github.com/meowsora/bloub/blob/main/docs/plush.md).
