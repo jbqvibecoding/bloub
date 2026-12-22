@@ -128,4 +128,6 @@ Use `layer` to replace the body, eyes, particles, and badge. The orbit paths sti
 
 The `BotLayerContext` provides `frame()` for geometry, `time()` for the displayed frame, and `clock()` for live playback. Use `ink()` for the resolved color and `uid` to give masks and gradients unique IDs. Call `hold(seconds)` to let a transition finish before pausing.
 
+Each `seek()` requests another frame. Calling it on every draw in `layer` keeps the avatar rendering even when `paused` is `true`. Call `seek()` from an event handler or only when the target position changes.
+
 For a custom renderer, [sample the engine directly](../packages/core/README.md#sample-a-frame). If a transition continues while playback is paused, `setPoseTime(elapsed, now)` restores the pose’s elapsed time without restarting the transition.

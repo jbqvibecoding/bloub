@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Playback fixes
+
+- When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.
+- Frozen frames and `renderAt()` previews now preserve expression changes made inside `gaze`. When a script removes itself, the avatar returns to its natural gaze.
+- Paused avatars now show the new pose when a `gaze` script replaces itself or a `layer` calls `seek()` on the last frame. To avoid continuous redraws, call `seek()` only when the target position changes.
+- In React and Vue, passing zero or a negative duration to `hold()` from a custom layer no longer restarts rendering after the avatar pauses.
+- After you turn `follow` back on or unfreeze the avatar, pointer tracking resumes on the next pointer movement.
+
 ## 3.0.0-rc.2
 
 All seven Bloub packages now use npm trusted publishing through GitHub Actions. The code, TypeScript declarations, and artwork are unchanged from [RC1](https://github.com/meowsora/bloub/releases/tag/v3.0.0-rc.1).

@@ -42,7 +42,10 @@ interface BotLayerContext {
   time: () => number
   /** Read the live playback clock in seconds. Manual renders do not advance it. */
   clock: () => number
-  /** Delay pausing by this many seconds of playback time so a layer can finish its transition. */
+  /**
+   * Delay pausing by this many seconds of playback time so a layer can finish its transition.
+   * Zero and negative values have no effect, so a layer can pass its remaining time on every draw.
+   */
   hold: (seconds: number) => void
   /** Read the resolved body color as a six-digit hex string. */
   ink: () => string

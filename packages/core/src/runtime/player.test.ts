@@ -848,3 +848,243 @@ describe('simultaneous updates to playback', () => {
     },
   )
 })
+
+describe('playback snapshots and pointer tracking', () => {
+  it('freezes the playing block even when the initial state prop is still present', () => {
+    const props = {
+      state: 'idle',
+      cycle: [{ state: 'idle', duration: 0.1 }, makeBlock('thinking')],
+      playing: true,
+      onStateChange: vi.fn(),
+    } as const
+    const p = player(props)
+    p.advance(41)
+    expect(props.onStateChange).toHaveBeenLastCalledWith('thinking')
+    expect(p.frame().dots).toHaveLength(2)
+
+    p.update({ ...props, frozenAt: 1 })
+    expect(p.frame().dots).toHaveLength(2)
+    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(1))
+
+    p.update(props)
+    p.advance(1)
+    expect(p.frame().dots).toHaveLength(2)
+  })
+
+  it('draws the selected block when changing a frozen block index', () => {
+    const props = {
+      state: 'idle',
+      frozenAt: 1,
+      onStateChange: vi.fn(),
+    } as const
+    const p = player(props)
+
+    p.update({ ...props, block: 1 })
+    expect(props.onStateChange).toHaveBeenLastCalledWith('thinking')
+    expect(p.frame().eyes).toHaveLength(0)
+    expect(p.frame().dots).toHaveLength(2)
+  })
+
+  it('keeps a controlled preview across still times until another block is selected', () => {
+    const onStateChange = vi.fn()
+    const p = player({ state: 'idle', frozenAt: 0, onStateChange })
+    p.renderAt(3)
+    expect(onStateChange).toHaveBeenCalledWith('thinking')
+
+    const echo = {
+      state: 'thinking',
+      onStateChange,
+    } as const
+    p.update({ ...echo, frozenAt: 0 })
+    p.update({ ...echo, frozenAt: 1 })
+    p.update({ ...echo, frozenAt: 1.5 })
+    expect(p.frame().dots).toHaveLength(2)
+
+    p.update({ ...echo, frozenAt: 1.5, block: 2 })
+    expect(onStateChange).toHaveBeenLastCalledWith('wink')
+    expect(p.frame().dots).toHaveLength(0)
+    expect(p.frame().eyes).toHaveLength(2)
+  })
+
+  it.each(['preview', 'freeze'])(
+    'preserves a newer frozen expression selected by gaze during %s',
+    (mode) => {
+      let change: (() => void) | undefined
+      const props = {
+        frozenAt: 1,
+        gaze(time: number) {
+          const run = change
+          change = undefined
+          run?.()
+          return spinLook(time)
+        },
+      }
+      const p = player(props)
+      const frozenAt = mode === 'preview' ? 1 : 2
+      change = () => p.update({ ...props, expression: 'happy', frozenAt })
+
+      if (mode === 'preview') {
+        p.renderAt(2)
+      } else {
+        p.update({ ...props, frozenAt })
+      }
+
+      expect(p.frame().eyes[0]?.w).toBe(EXPRESSION_BY_ID.get('happy')!.eyes[0].w * 100)
+      expect(p.time()).toBe(frozenAt)
+    },
+  )
+
+  it('releases the look when a live gaze script removes itself', () => {
+    const timer = manualClock()
+    let finished = false
+
+    function gaze() {
+      if (finished) {
+        p.update({})
+      }
+
+      return {
+        yaw: 40,
+        pitch: 0,
+        mix: 1,
+        spin: 0,
+        wander: 0,
+      }
+    }
+
+    const p = player({ gaze }, timer)
+    const reference = player({}, timer)
+    p.advance(30)
+    expect(p.frame().eyes[0]?.matrix).not.toBe(reference.frame().eyes[0]?.matrix)
+
+    finished = true
+    p.advance(120)
+    expect(p.frame().eyes[0]?.matrix).toBe(reference.frame().eyes[0]?.matrix)
+  })
+
+  it.each([{ follow: false }, { follow: true, frozenAt: 0 }])(
+    'forgets the last pointer when tracking stops with %o',
+    (stopped) => {
+      const timer = manualClock()
+      const p = player({ follow: true }, timer)
+      const reference = player({ follow: true }, timer)
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 1200, clientY: 50, pointerType: 'mouse' }),
+      )
+      p.advance(100)
+
+      p.update(stopped)
+      document.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+      reference.update(stopped)
+      p.advance(80)
+      p.update({ follow: true })
+      reference.update({ follow: true })
+      p.advance(120)
+
+      expect(p.frame().eyes[0]?.matrix).toBe(reference.frame().eyes[0]?.matrix)
+    },
+  )
+})
+
+describe('playback updates during a preview or gaze callback', () => {
+  it('does not treat a color change as a state echo after a preview', () => {
+    const props = {
+      state: 'idle',
+      paused: true,
+      onStateChange: vi.fn(),
+    } as const
+    const p = player(props)
+    p.seek(1, 1)
+    p.advance(65)
+    expect(p.timer.running).toBe(false)
+    expect(p.frame().dots).toHaveLength(2)
+
+    p.renderAt(1)
+    expect(props.onStateChange).toHaveBeenLastCalledWith('idle')
+    expect(p.frame().dots).toHaveLength(0)
+
+    const recolored = { ...props, color: '#ff0000' }
+    p.update(recolored)
+    p.update({ ...recolored, frozenAt: 1 })
+    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(1))
+  })
+
+  it('samples the new gaze before pausing when a script replaces itself', () => {
+    const look = {
+      yaw: 40,
+      pitch: 0,
+      mix: 1,
+      spin: 0,
+      wander: 0,
+    }
+    const replacement = vi.fn(() => ({ ...look, yaw: -40 }))
+    let replace = false
+
+    function gaze() {
+      if (replace) {
+        replace = false
+        p.update({ gaze: replacement, paused: true })
+      }
+
+      return look
+    }
+
+    const p = player({ gaze })
+    p.advance(36)
+    replace = true
+    p.advance(80)
+    expect(replacement).toHaveBeenCalled()
+    expect(p.timer.running).toBe(false)
+
+    const reference = new BotEngine()
+    reference.setLook({ ...look, yaw: -40 }, p.time(), 0)
+    expect(p.frame().eyes).toEqual(reference.sample(p.time()).eyes)
+  })
+
+  it('draws a block selected by a layer on the last frame before settling', () => {
+    const onStateChange = vi.fn()
+    const p = player({ paused: true, onStateChange })
+    p.advance(200)
+    expect(p.timer.running).toBe(false)
+
+    let pending = true
+    p.subscribe(() => {
+      if (pending) {
+        pending = false
+        p.seek(1, 2)
+      }
+    })
+    p.seek(0, 5)
+    p.advance(200)
+    expect(onStateChange).toHaveBeenLastCalledWith('thinking')
+    expect(p.frame().dots).toHaveLength(2)
+    expect(p.timer.running).toBe(false)
+  })
+
+  it.each([0, -1, 1e-18])(
+    'settles when a layer keeps holding for %d seconds after its transition',
+    (rest) => {
+      const p = player({ paused: true })
+      const end = p.clock() + 0.9
+
+      p.subscribe(() => {
+        const remaining = end - p.clock()
+        p.hold(remaining > 0 ? remaining : rest)
+      })
+      p.advance(150)
+      expect(p.clock()).toBeGreaterThanOrEqual(end)
+      expect(p.timer.running).toBe(false)
+
+      // React and Vue render the last frame after the player has already settled.
+      p.hold(rest)
+      expect(p.timer.running).toBe(false)
+
+      const resumedAt = p.clock()
+      p.hold(0.5)
+      expect(p.timer.running).toBe(true)
+      p.advance(150)
+      expect(p.clock()).toBeGreaterThanOrEqual(resumedAt + 0.5)
+      expect(p.timer.running).toBe(false)
+    },
+  )
+})

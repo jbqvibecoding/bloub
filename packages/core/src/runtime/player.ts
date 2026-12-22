@@ -123,6 +123,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     if (!still) {
       lastReportedBlock = -1
+      previewState = undefined
       next.eyes = stabilizeEyes(currentFrame.eyes, next.eyes, unitsPerPixel * PIXEL_TOLERANCE)
     }
 
@@ -140,9 +141,11 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   let clock = phase
   let blockStart = clock - elapsed
   let lastReportedBlock = -1
+  let previewState: StateId | undefined
   let revision = 0
   let onscreen = true
   let stirring = true
+  let redraw = false
   let heldUntil = -Infinity
 
   function sync() {
@@ -165,10 +168,22 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     unsubscribe = undefined
   }
 
-  function hold(seconds: number) {
-    heldUntil = Math.max(heldUntil, clock + seconds)
+  // Ask for another frame, even while the current one is being drawn.
+  function requestRedraw() {
     stirring = true
+    redraw = true
     sync()
+  }
+
+  // A layer can call this on every draw, even after the player settles. Ignore durations
+  // that do not move the clock, or a finished transition would keep a paused avatar running.
+  function hold(seconds: number) {
+    const end = clock + seconds
+
+    if (end > clock) {
+      heldUntil = Math.max(heldUntil, end)
+      requestRedraw()
+    }
   }
 
   // A callback can synchronously move playback or unmount the avatar.
@@ -194,6 +209,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     elapsed = Math.max(0, from)
     blockStart = clock - elapsed
     lastReportedBlock = -1
+    previewState = undefined
   }
 
   function apply(i: number, from = 0) {
@@ -205,7 +221,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     setPosition(i, from)
     enterBlock(engine, block.state, blockStart)
-    hold(0)
+    requestRedraw()
     return block.state
   }
 
@@ -234,10 +250,11 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     const time = offsetOf(blocks, position.index) + position.elapsed
     const preview = ++revision
     const frozenAt = props.frozenAt
+    const before = currentFrame
     const frame = snapshot(state, time, position.index)
 
-    // The gaze script can change playback or unmount the avatar while sampling.
-    if (preview !== revision || frozenAt !== props.frozenAt) {
+    // A gaze callback can also redraw the appearance without changing playback.
+    if (preview !== revision || frozenAt !== props.frozenAt || currentFrame !== before) {
       return
     }
 
@@ -323,6 +340,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   }
 
   function detach() {
+    pointer = null
     window.removeEventListener('pointermove', onPointerMove)
     document.removeEventListener('pointerleave', onPointerLeave)
   }
@@ -368,26 +386,35 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       }
     }
 
+    // This frame covers earlier requests. A gaze or layer callback below can ask for another.
+    redraw = false
+
     if (tracking()) {
       aim()
     } else {
       release()
 
-      if (props.gaze) {
+      const { gaze } = props
+
+      if (gaze) {
         const active = revision
-        const look = props.gaze(clock - gazeSince)
+        const look = gaze(clock - gazeSince)
+
         if (active !== revision || props.frozenAt !== undefined) {
           return
         }
 
-        const remaining = Math.max(0, releaseUntil - clock)
-        engine.setLook(look, clock, Math.min(remaining, BotEngine.LOOK_MORPH))
+        // A script can replace or remove itself. Its last look must not override that change.
+        if (props.gaze === gaze) {
+          const remaining = Math.max(0, releaseUntil - clock)
+          engine.setLook(look, clock, Math.min(remaining, BotEngine.LOOK_MORPH))
+        }
       }
     }
 
     draw(clock)
 
-    if (props.paused && !tracking() && clock >= heldUntil && engine.quiet(clock)) {
+    if (props.paused && !redraw && !tracking() && clock >= heldUntil && engine.quiet(clock)) {
       stirring = false
       sync()
     }
@@ -406,7 +433,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   function updateGaze() {
     if (props.gaze) {
       gazeSince = clock
-      hold(0)
+      requestRedraw()
     } else {
       engine.setLook(null, clock)
       hold(BotEngine.LOOK_MORPH)
@@ -454,6 +481,14 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     const echoed = preview && !changedCycle && !changedFrozenAt && props.state === preview.state
     const changedState = leavingCycle || (props.state !== previous.state && !echoed)
     const resetPreview = changedCycle || changedState || changedFrozenAt
+
+    // A controlled preview can select a different still state without seeking the live player.
+    // An update that leaves the state prop alone is not an echo, even if it matches the preview.
+    if (changedState) {
+      previewState = undefined
+    } else if (echoed && props.state !== previous.state) {
+      previewState = props.state
+    }
 
     // A new selection cancels pending seek notifications. Redraws and state echoes preserve them.
     // apply() handles the revision change when selecting another block.
@@ -509,7 +544,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       }
 
       // A paused preview can differ from the live pose even when the state already matches.
-      hold(0)
+      requestRedraw()
     }
 
     // The clock keeps advancing while transitions settle, but block time stays put.
@@ -538,7 +573,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       (props.paused && !previous.paused) ||
       (props.frozenAt === undefined && previous.frozenAt !== undefined)
     ) {
-      hold(0)
+      requestRedraw()
     }
 
     const active = revision
@@ -550,9 +585,12 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     ) {
       // A frozen redraw invalidates a preview without superseding a seek in progress.
       lastReportedBlock = -1
-      const frame = snapshot(props.state ?? engine.state, frozenAt)
+      const before = currentFrame
 
-      if (active === revision && frozenAt === props.frozenAt) {
+      // Playback can leave the state prop behind, so only an echoed preview overrides the engine.
+      const frame = snapshot(previewState ?? engine.state, frozenAt)
+
+      if (active === revision && frozenAt === props.frozenAt && currentFrame === before) {
         draw(frozenAt, frame)
       }
     } else if (cut && frozenAt === undefined) {
