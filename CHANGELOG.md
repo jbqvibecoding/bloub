@@ -10,22 +10,16 @@
 ### Rendering fixes
 
 - Plush avatars display a flat silhouette until the first body and visible eyes have decoded together.
-
 - Plush eye slices now overlap at their inner edges to prevent bright seams on tilted eyes.
-
 - Animated plush eyes reuse their last texture layout while the gaze moves. Sleeping avatars skip open-eye layout.
-
 - Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.
-
 - The playground fits both previews to the narrower panel and shows the requested and displayed sizes. It adjusts background contrast for light and dark colors and restores the previous selection when a character cannot load.
-
 - Selecting another plush character mid-transition starts the new effect from the visible character as soon as its textures are ready.
-
 - While dragging a color picker on a loaded plush avatar, intermediate updates share one tint in progress. Each completed preview is followed by the most recently requested color.
 
 ### Playback fixes
 
-- When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.
+- Frozen redraws now use the active playback state even when the `state` option is unchanged. While frozen, `seek()` selects a playback position and sends callbacks. Use [`renderAt()`](./docs/animations.md#select-or-draw-a-frozen-frame) to draw a preview immediately.
 - Frozen frames and `renderAt()` previews now preserve expression changes made inside `gaze`. When a script removes itself, the avatar returns to its natural gaze.
 - Paused avatars now show the new pose when a `gaze` script replaces itself or a `layer` calls `seek()` on the last frame. To avoid continuous redraws, call `seek()` only when the target position changes.
 - In React and Vue, passing zero or a negative duration to `hold()` from a custom layer no longer restarts rendering after the avatar pauses.

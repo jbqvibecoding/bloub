@@ -106,3 +106,36 @@ it.each(Object.entries(adapters))('ignores retained controls after %s unmounts',
   expect(report).not.toHaveBeenCalled()
   expect(gaze).not.toHaveBeenCalled()
 })
+
+it.each(Object.entries(adapters))(
+  'separates frozen playback selection and explicit drawing in %s',
+  async (_, attach) => {
+    const target = document.createElement('div')
+    const report = vi.fn()
+    const { bot, dispose } = attach(target, {
+      frozenAt: 1,
+      onStateChange: report,
+    })
+
+    try {
+      expect(target.querySelectorAll('mask path[transform]')).toHaveLength(2)
+      flushSync(() => bot.seek(1))
+      flush()
+      flushSvelte()
+      await Promise.resolve()
+
+      expect(report).toHaveBeenLastCalledWith('thinking')
+      expect(target.querySelectorAll('mask path[transform]')).toHaveLength(2)
+
+      flushSync(() => bot.renderAt(3.4))
+      flush()
+      flushSvelte()
+      await Promise.resolve()
+
+      expect(target.querySelectorAll('mask path[transform]')).toHaveLength(0)
+      expect(target.querySelectorAll('circle')).toHaveLength(2)
+    } finally {
+      await dispose()
+    }
+  },
+)
