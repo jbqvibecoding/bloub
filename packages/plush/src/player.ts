@@ -185,9 +185,20 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   }
 
   function replaceBody(body: BodySpec, eyesReady: boolean) {
+    const frozen = props.frozenAt !== undefined
+
+    // Cancel an obsolete destination immediately, even if its replacement
+    // still needs to decode. Start the next effect from the visible face.
+    if (change.startTime !== -Infinity) {
+      if (body.key !== change.after.key) {
+        change = settled(current(), 'cut')
+      } else if (frozen) {
+        change = settled(change.after, 'cut')
+      }
+    }
+
     const previous = change.after
     const transition = props.transition ?? DEFAULT_TRANSITION
-    const frozen = props.frozenAt !== undefined
     const failed = failure?.body === previous ? failure : undefined
 
     // Switching away allows a retry even if the replacement never loads.
@@ -348,10 +359,6 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const freeze = props.frozenAt === undefined && next.frozenAt !== undefined
     props = { ...next }
     state = props.state ?? 'idle'
-
-    if (freeze && change.startTime !== -Infinity) {
-      change = settled(change.after, 'cut')
-    }
 
     if (previous !== state || freeze) {
       updateMotion(previous)

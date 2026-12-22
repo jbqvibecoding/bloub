@@ -7,6 +7,7 @@ import { ASSET_URLS } from './assets.js'
 import { PLUSH_CHARACTER_BY_ID, PLUSH_STATES } from './catalogue.js'
 import { createPlushDom } from './dom.js'
 import type { PlushProps } from './player.js'
+import { PLUSH_TRANSITIONS } from './transition.js'
 import * as tint from './tintImage.js'
 
 function bodyGeometry(host: HTMLElement) {
@@ -310,6 +311,42 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('vita-body')
   })
 
+  it.each(PLUSH_TRANSITIONS)('reaches the latest %s selection within one effect', async (transition) => {
+    const bot = mountPlush()
+    await bot.render({ character: 'nexo', transition })
+    await bot.render({ character: 'malu', transition })
+    bot.clock.tick(6)
+    await bot.render({ character: 'vita', transition })
+    bot.clock.tick(25)
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+    expect(bot.host.querySelector('image[href*="vita-eye"]')).toBeTruthy()
+    bot.clock.tick(65)
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+    expect(bot.host.querySelector('filter, canvas')).toBeNull()
+    expect(bot.clock.running).toBe(false)
+  })
+
+  it.each([5, 28])('keeps the visible side when a flip is interrupted after %i ticks', async (ticks) => {
+    const pending = pendingImage()
+    const bot = mountPlush(async (url) => {
+      if (url.includes('cloe-eye')) {
+        await pending.promise
+      }
+    })
+    await bot.render({ character: 'nexo' })
+    await bot.render({ character: 'vita' })
+    bot.clock.tick(ticks)
+    const visible = bot.body()?.getAttribute('href')
+    expect(visible).toContain(ticks === 5 ? 'nexo-body' : 'vita-body')
+    await bot.render({ character: 'cloe' })
+    bot.clock.tick(80)
+    expect(bot.body()?.getAttribute('href')).toBe(visible)
+    pending.resolve()
+    await setImmediate()
+    bot.clock.tick(25)
+    expect(bot.body()?.getAttribute('href')).toContain('cloe-body')
+  })
+
   it.each(['queued', 'flipping'])('waits for eyes enabled while a replacement is %s', async (phase) => {
     const pending = pendingImage()
     const bot = mountPlush(async (url) => {
@@ -330,7 +367,7 @@ describe('plush asset changes', () => {
     expect(bot.images.some((file) => file.includes('vita-eye'))).toBe(false)
     await bot.render({ character: 'vita' })
     bot.clock.tick(80)
-    expect(bot.body()?.getAttribute('href')).toContain(phase === 'queued' ? 'malu-body' : 'nexo-body')
+    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
     pending.resolve()
     await setImmediate()
     bot.clock.tick(80)

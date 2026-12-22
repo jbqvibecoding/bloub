@@ -33,6 +33,8 @@ Change `character`, `shape`, or `color` to trigger a transition. When switching 
 | `warp`       | Morph one texture into the other with WebGL 2. If initialization fails, the change is immediate. |
 | `cut`        | Switch as soon as the new textures are ready.                                                    |
 
+If you change the target during a transition, the visible character stays in place while the new textures load. The next transition starts from that character and skips the superseded target.
+
 The `/plush` entry exports `PLUSH_CHARACTERS` with each preset’s details. `PLUSH_SHAPES`, `PLUSH_TRANSITIONS`, and `PLUSH_STATES` list the supported IDs.
 
 ## Small plush avatars
