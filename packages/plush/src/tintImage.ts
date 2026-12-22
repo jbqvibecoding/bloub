@@ -4,7 +4,15 @@ import type { TintPart } from './tint.js'
 
 // Color pickers can generate many unique data URLs during a single drag.
 const MAX_TINTS = 32
-const cache = new Map<string, Promise<string>>()
+const cache = new Map<string, { pending: Promise<string>; ready: boolean }>()
+
+function tintKey(url: string, hex: string, part: TintPart) {
+  return `${part} ${hex.toLowerCase()} ${url}`
+}
+
+function hasBodyTint(url: string, hex: string) {
+  return cache.get(tintKey(url, hex, 'body'))?.ready === true
+}
 
 function toDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -37,27 +45,32 @@ async function renderTint(url: string, hex: string, part: TintPart) {
 }
 
 function tinted(url: string, hex: string, part: TintPart): Promise<string> {
-  const key = `${part} ${hex.toLowerCase()} ${url}`
+  const key = tintKey(url, hex, part)
   const cached = cache.get(key)
 
   if (cached) {
-    return cached
+    return cached.pending
   }
 
   if (cache.size >= MAX_TINTS) {
     cache.delete(cache.keys().next().value!)
   }
 
-  const pending = renderTint(url, hex, part)
-  cache.set(key, pending)
-  pending.catch(() => {
-    // An evicted request can fail after a replacement has started.
-    if (cache.get(key) === pending) {
-      cache.delete(key)
-    }
-  })
+  const entry = { pending: renderTint(url, hex, part), ready: false }
+  cache.set(key, entry)
+  void entry.pending.then(
+    () => {
+      entry.ready = true
+    },
+    () => {
+      // An evicted request can fail after a replacement has started.
+      if (cache.get(key) === entry) {
+        cache.delete(key)
+      }
+    },
+  )
 
-  return pending
+  return entry.pending
 }
 
-export { tinted }
+export { tinted, hasBodyTint }

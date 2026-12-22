@@ -643,6 +643,56 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
   })
 
+  it('coalesces colors on a cold start while keeping the requested flat color visible', async () => {
+    const bot = mountPlush()
+    const first = pendingImage<string>()
+    bot.load.mockReturnValueOnce(first.promise)
+    const base = { shape: 'ghost', frozenAt: 1 } as const
+
+    for (const color of ['blue', 'yellow', 'purple', '#123456']) {
+      await bot.render({ ...base, color })
+      expect(bot.body()).toBeNull()
+    }
+
+    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#123456')
+    expect(bot.load).toHaveBeenCalledOnce()
+    first.resolve('/unused.webp')
+    await setImmediate()
+    expect(bot.images).not.toContain('/unused.webp')
+    expect(bot.load).toHaveBeenCalledTimes(2)
+    expect(bot.body()?.getAttribute('href')).toContain('#123456')
+  })
+
+  it('cancels the slow preview deadline on teardown', async () => {
+    const bot = mountPlush()
+    bot.load.mockReturnValueOnce(pendingImage<string>().promise)
+    await bot.render({ color: 'purple', frozenAt: 1 })
+    await bot.render({ color: 'red', frozenAt: 1 })
+    bot.destroy()
+    vi.runAllTimers()
+    expect(bot.load).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('returns to a cached tint immediately and ignores the old preview when encoding finishes', async () => {
+    const bot = mountPlush()
+    const base = { shape: 'ghost', frozenAt: 1 } as const
+    await bot.render({ ...base, color: 'blue' })
+    const cached = bot.body()?.getAttribute('href')
+    await bot.render({ ...base, color: 'red' })
+    const delayed = pendingImage<string>()
+    bot.load.mockReturnValueOnce(delayed.promise)
+    await bot.render({ ...base, color: 'green' })
+    const ready = vi.spyOn(tint, 'hasBodyTint').mockReturnValue(true)
+    onTestFinished(() => ready.mockRestore())
+    await bot.render({ ...base, color: 'blue' })
+    expect(bot.body()?.getAttribute('href')).toBe(cached)
+    delayed.resolve('/obsolete.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toBe(cached)
+    expect(bot.images).not.toContain('/obsolete.webp')
+  })
+
   it('shows completed drag previews and only tints the latest queued color', async () => {
     const bot = mountPlush()
     const base = { shape: 'ghost', frozenAt: 1 } as const

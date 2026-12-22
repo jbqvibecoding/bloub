@@ -25,6 +25,7 @@ import {
 } from './motion.js'
 import type { DotsTrack, PadFade } from './motion.js'
 import { createResources } from './resources.js'
+import { hasBodyTint } from './tintImage.js'
 import { DEFAULT_TRANSITION, DURATION, transitionFrame } from './transition.js'
 import type { PlushTransition } from './transition.js'
 
@@ -65,6 +66,9 @@ interface PlushFrame {
   frame: BotFrame
 }
 
+// A slow encoder must not indefinitely block a more recent uncached choice.
+const MAX_PREVIEW_WAIT_MS = 100
+
 function settled(body: BodySpec, transition: PlushTransition): Change {
   return {
     before: body,
@@ -102,6 +106,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let loaded = false
   let status: TextureStatus = 'loading'
   let reported: TextureStatus | undefined
+  let previewTimer: ReturnType<typeof setTimeout> | undefined
   let tinting: { source: string; body: BodySpec } | undefined
   let failure: { body: BodySpec; superseded: boolean } | undefined
   let change = settled(describeBody(props, assets).body, props.transition ?? DEFAULT_TRANSITION)
@@ -280,6 +285,19 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     return destination
   }
 
+  function clearPreviewTimer() {
+    if (previewTimer !== undefined) {
+      clearTimeout(previewTimer)
+      previewTimer = undefined
+    }
+  }
+
+  function skipPreview() {
+    previewTimer = undefined
+    tinting = undefined
+    refresh()
+  }
+
   function prepare() {
     const { body, source, character } = describeBody(props, assets)
     // Blended effects switch their face immediately. Keep the dominant body
@@ -299,24 +317,38 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     const eyesReady = eyes === 'ready'
     status = 'loading'
 
-    // Finish a drag preview before tinting the latest color from props.
-    // A different shape or preset bypasses this wait.
-    if (!character && tinting?.source === source && tinting.body.key !== body.key) {
+    // Coalesce uncached colors on the same source. A ready tint can be
+    // displayed immediately without waiting for an obsolete encoder.
+    if (
+      !character &&
+      tinting?.source === source &&
+      tinting.body.key !== body.key &&
+      !hasBodyTint(source, body.ink)
+    ) {
       const preview = tinting.body
       const url = resources.bodyUrl(preview.key, source, preview.ink)
-      const images = url && resources.loadBodies(url, null)
+
+      // Skip decoding superseded colors before the first textured pose.
+      const images = loaded && url ? resources.loadBodies(url, null) : url
 
       if (images === undefined) {
+        if (!loaded) {
+          change = settled(body, 'cut')
+          fallback = body
+        }
+
+        previewTimer ??= setTimeout(skipPreview, MAX_PREVIEW_WAIT_MS)
         return decorations()
       }
 
-      if (url && images && eyesReady && current().key !== body.key) {
+      if (loaded && url && images && eyesReady && current().key !== body.key) {
         change = settled({ ...preview, url }, 'cut')
       }
     }
 
+    clearPreviewTimer()
     const url = resources.bodyUrl(body.key, source, character ? undefined : body.ink)
-    tinting = loaded && !character && url === undefined ? { source, body } : undefined
+    tinting = !character && url === undefined ? { source, body } : undefined
     body.url = url ?? null
 
     if (!loaded) {
@@ -483,6 +515,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       mounted = false
       unsubscribe()
       unmount()
+      clearPreviewTimer()
       tinting = undefined
       loaded = false
       displaySize = undefined
