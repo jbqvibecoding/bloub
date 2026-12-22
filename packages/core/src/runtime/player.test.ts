@@ -534,6 +534,27 @@ describe('playback and fixed frames', () => {
     expect(p.frame().dots).toHaveLength(2)
   })
 
+  it('measures tracking avatars before drawing any of them and remeasures on each frame', () => {
+    const timer = manualClock()
+    const events: string[] = []
+
+    for (const name of ['a', 'b']) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      const playback = createPlayer({ follow: true })
+      vi.spyOn(svg, 'getBoundingClientRect').mockImplementation(() => {
+        events.push('read ' + name)
+        return new DOMRect(10, 10, 100, 100)
+      })
+      onTestFinished(playback.mount(svg))
+      onTestFinished(playback.subscribe(() => events.push('draw ' + name)))
+    }
+
+    events.length = 0
+    timer.tick(2)
+    const frame = ['read a', 'read b', 'draw a', 'draw b']
+    expect(events).toEqual([...frame, ...frame])
+  })
+
   it('turns forward into pointer tracking without first spinning backwards', () => {
     const p = player({ follow: true })
 

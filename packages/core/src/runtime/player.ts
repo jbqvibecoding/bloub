@@ -157,7 +157,7 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     if (live && !unsubscribe && typeof requestAnimationFrame !== 'undefined') {
       last = undefined
-      unsubscribe = subscribeFrames(props.fps, tick)
+      unsubscribe = subscribeFrames(props.fps, tick, measure)
     } else if (!live) {
       halt()
     }
@@ -273,6 +273,9 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   }
 
   let pointer: { x: number; y: number } | null = null
+  let bounds: DOMRect | undefined
+  let halfWidth = 1
+  let halfHeight = 1
   let aiming = false
   let releaseUntil = -Infinity
   let turnSince = 0
@@ -309,8 +312,22 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     return props.follow && STATE_BY_ID.get(engine.state)?.baseFace
   }
 
+  function measure() {
+    bounds = tracking() ? svg?.getBoundingClientRect() : undefined
+
+    if (bounds) {
+      halfWidth = Math.max(1, window.innerWidth / 2)
+      halfHeight = Math.max(1, window.innerHeight / 2)
+    }
+  }
+
   function aim() {
-    const box = svg?.getBoundingClientRect()
+    // A cycle can enter a tracking state after this frame's measurements.
+    if (!bounds) {
+      measure()
+    }
+
+    const box = bounds
 
     if (!box || box.width === 0 || box.height === 0) {
       return
@@ -320,9 +337,6 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
       // Continue an active gaze or release from its current pose.
       turnSince = clock < releaseUntil || (props.gaze && clock > phase) ? -Infinity : clock
     }
-
-    const halfWidth = Math.max(1, window.innerWidth / 2)
-    const halfHeight = Math.max(1, window.innerHeight / 2)
 
     engine.setLook(
       lookTarget({

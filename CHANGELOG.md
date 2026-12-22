@@ -15,6 +15,8 @@
 
 - Animated plush eyes reuse their last texture layout while the gaze moves. Sleeping avatars skip open-eye layout.
 
+- Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.
+
 ### Playback fixes
 
 - When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.

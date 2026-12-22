@@ -2,7 +2,7 @@ type FrameListener = (ms: number) => void
 
 type Cadence = {
   budget: number
-  listeners: Set<FrameListener>
+  listeners: Map<FrameListener, (() => void) | undefined>
   raf: number
   sleeping: boolean
   next: number
@@ -22,7 +22,7 @@ function getCadence(key: number): Cadence {
   if (!cadence) {
     cadence = {
       budget: key > 0 ? 1000 / key : 0,
-      listeners: new Set(),
+      listeners: new Map(),
       raf: 0,
       sleeping: false,
       next: -Infinity,
@@ -71,7 +71,16 @@ function tick(cadence: Cadence, ms: number) {
   let error: { value: unknown } | null = null
 
   // New subscriptions should start on the next frame, even during an update.
-  const listeners = Array.from(cadence.listeners)
+  const listeners = Array.from(cadence.listeners.keys())
+
+  // Read all tracking bounds before any subscriber can invalidate layout.
+  for (const listener of listeners) {
+    try {
+      cadence.listeners.get(listener)?.()
+    } catch (value) {
+      error ??= { value }
+    }
+  }
 
   for (const listener of listeners) {
     if (!cadence.listeners.has(listener)) {
@@ -98,14 +107,18 @@ function stop(cadence: Cadence) {
   }
 }
 
-function subscribeFrames(fps: number | undefined, callback: FrameListener): () => void {
+function subscribeFrames(
+  fps: number | undefined,
+  callback: FrameListener,
+  measure?: () => void,
+): () => void {
   const key = fps !== undefined && Number.isFinite(fps) && fps > 0 ? fps : 0
   const cadence = getCadence(key)
   if (cadence.listeners.size === 0) {
     cadence.raf = requestAnimationFrame((ms) => tick(cadence, ms))
   }
 
-  cadence.listeners.add(callback)
+  cadence.listeners.set(callback, measure)
 
   return () => {
     if (!cadence.listeners.delete(callback) || cadence.listeners.size) {
