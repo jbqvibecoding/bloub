@@ -10,6 +10,18 @@ interface PadPiece {
   style?: { clipPath: string }
 }
 
+interface PadLayout {
+  w: number
+  h: number
+  pixel: number
+  pieces: readonly PadPiece[]
+  extent: { x: number; y: number }
+}
+
+// Keep only the last geometry for each pad. A moving gaze usually changes
+// the outer matrix without changing the crop rectangles or the lid bounds.
+const layouts = new WeakMap<PlushPad, PadLayout>()
+
 const STRIP_LENGTH = 0.5
 
 const STRIP_COUNT = 3
@@ -125,10 +137,19 @@ function padPieces(pad: PlushPad, w: number, h: number, bleed = 0): PadPiece[] {
   return out
 }
 
-function paintPieces(pad: PlushPad, w: number, h: number, pixel: number) {
+function layoutPad(pad: PlushPad, w: number, h: number, pixel: number): PadLayout {
+  const previous = layouts.get(pad)
+
+  if (previous && previous.w === w && previous.h === h && previous.pixel === pixel) {
+    return previous
+  }
+
   // Aim for just over a pixel of shared coverage. Limit it on tiny eyes
   // so the translucent shadow stays close to its original density.
-  return padPieces(pad, w, h, Math.min(Math.min(w, h) * 0.18, pixel * 0.65))
+  const pieces = padPieces(pad, w, h, Math.min(Math.min(w, h) * 0.18, pixel * 0.65))
+  const layout = { w, h, pixel, pieces, extent: padExtent(pieces) }
+  layouts.set(pad, layout)
+  return layout
 }
 
 function padExtent(pieces: readonly PadPiece[]): { x: number; y: number } {
@@ -143,5 +164,5 @@ function padExtent(pieces: readonly PadPiece[]): { x: number; y: number } {
   return { x, y }
 }
 
-export { STRIP_LENGTH, STRIP_COUNT, TEXTURE_UNITS, padPieces, paintPieces, padExtent }
+export { STRIP_LENGTH, STRIP_COUNT, TEXTURE_UNITS, padPieces, layoutPad }
 export type { PadPiece }

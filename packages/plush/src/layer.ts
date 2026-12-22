@@ -5,7 +5,7 @@ import type { BotLayerContext, SvgFactory } from '@meowsora/bloub-core/runtime'
 import type { PlushBodyProps } from './body.js'
 import type { PlushView } from './player.js'
 import type { PlushPad } from './catalogue.js'
-import { TEXTURE_UNITS, padExtent, paintPieces } from './slices.js'
+import { TEXTURE_UNITS, layoutPad } from './slices.js'
 import type { PadPiece } from './slices.js'
 import {
   dotsVisibility,
@@ -198,17 +198,15 @@ function renderEye<Node>(
     return null
   }
 
-  const pieces = paintPieces(pad, w, h, pixel)
   const axes = unsquash(m, eye.open)
   const correction = axes ? `matrix(${axes.map(r4).join(',')},0,0)` : undefined
-  const lid = lidMask(m, eye.open, eye.rest, { x: w / 2, y: h / 2 }, padExtent(pieces))
   const ox = r4(pad.dx * BODY_RADIUS + dx)
   const oy = r4(pad.dy * BODY_RADIUS + dy)
-  const cx = r4(ox + (lid?.x ?? 0))
-  const cy = r4(oy + (lid?.y ?? 0))
   const transform = `translate(${ox},${oy}) ${eye.matrix}${scale !== 1 ? ` scale(${scale})` : ''}`
 
-  function drawPad(p: PlushPad, slices: PadPiece[], opacity: number) {
+  function drawPad(p: PlushPad, slices: readonly PadPiece[], opacity: number) {
+    const texture = href(p.images[slices[0]!.src])
+
     return node(
       'g',
       { opacity: opacity < 1 ? opacity : undefined, transform: correction },
@@ -225,7 +223,7 @@ function renderEye<Node>(
             preserveAspectRatio: 'none',
           },
           node('image', {
-            href: href(p.images[s.src]),
+            href: texture,
             style: s.style,
             width: TEXTURE_UNITS,
             height: TEXTURE_UNITS,
@@ -240,8 +238,12 @@ function renderEye<Node>(
 
   if (sleep < 1) {
     const content: Node[] = []
+    const { pieces, extent } = layoutPad(pad, w, h, pixel)
+    const lid = lidMask(m, eye.open, eye.rest, { x: w / 2, y: h / 2 }, extent)
 
     if (lid) {
+      const cx = r4(ox + lid.x)
+      const cy = r4(oy + lid.y)
       const bands = lid.bands.map((band, key) =>
         node('rect', {
           key,
@@ -271,7 +273,7 @@ function renderEye<Node>(
     const layers: Node[] = []
 
     if (old) {
-      layers.push(drawPad(old, paintPieces(old, w, h, pixel), (1 - sleep) * (1 - fade)))
+      layers.push(drawPad(old, layoutPad(old, w, h, pixel).pieces, (1 - sleep) * (1 - fade)))
     }
 
     layers.push(drawPad(pad, pieces, (1 - sleep) * (old ? fade : 1)))

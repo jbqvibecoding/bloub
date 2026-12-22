@@ -54,7 +54,7 @@ import {
   thinkingDots,
 } from './motion'
 import type { PadFade, DotsTrack } from './motion'
-import { STRIP_LENGTH, STRIP_COUNT, TEXTURE_UNITS, padPieces, paintPieces } from './slices'
+import { STRIP_LENGTH, STRIP_COUNT, TEXTURE_UNITS, padPieces, layoutPad } from './slices'
 import type { PadPiece } from './slices'
 
 function filePath(name: string) {
@@ -417,7 +417,7 @@ describe('pad slices', () => {
     }
   }
 
-  function extent(ms: PadPiece[]): number[] {
+  function extent(ms: readonly PadPiece[]): number[] {
     return [
       Math.min(...ms.map((m) => m.x)),
       Math.max(...ms.map((m) => m.x + m.w)),
@@ -425,6 +425,17 @@ describe('pad slices', () => {
       Math.max(...ms.map((m) => m.y + m.h)),
     ]
   }
+
+  it('reuses only the latest layout for each pad at the same dimensions and resolution', () => {
+    const pad = GENERIC_PAD
+    const layout = layoutPad(pad, 20, 42, 1)
+    expect(layoutPad(pad, 20, 42, 1)).toBe(layout)
+    expect(layoutPad({ ...pad }, 20, 42, 1)).not.toBe(layout)
+    expect(layoutPad(pad, 20, 42, 2).pieces).not.toEqual(layout.pieces)
+    expect(layoutPad(pad, 20, 42, 1)).not.toBe(layout)
+    expect(layoutPad(pad, 21, 42, 1).extent).not.toEqual(layout.extent)
+    expect(layoutPad(pad, 21, 21, 1).pieces[0]?.src).toBe('x')
+  })
 
   it('overlaps adjacent paint clips without moving the outer bounds or stretching the texture', () => {
     for (const pad of eyePads) {
@@ -434,7 +445,7 @@ describe('pad slices', () => {
         [8, 56],
       ] as const) {
         const pieces = padPieces(pad, w, h)
-        const clips = paintPieces(pad, w, h, 1)
+        const clips = [...layoutPad(pad, w, h, 1).pieces]
         const axis = w >= h ? 'x' : 'y'
         const length = w >= h ? 'w' : 'h'
         const index = w >= h ? 2 : 3
