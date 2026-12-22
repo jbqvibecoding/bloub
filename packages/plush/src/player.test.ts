@@ -66,6 +66,7 @@ function mountPlush(loadTexture?: Parameters<typeof stubImages>[0]) {
 
   return {
     render,
+    destroy: () => avatar?.destroy(),
     images,
     host,
     load,
@@ -304,6 +305,62 @@ describe('responsive plush eyes', () => {
     expect(bot.load).toHaveBeenCalledOnce()
     expect(bot.images).toHaveLength(2)
   })
+
+  it.each([true, false])(
+    'uses the displayed SVG size for slice overlap when frozen is %s',
+    async (frozen) => {
+      let resize!: (width: number, height: number) => void
+      const disconnect = vi.fn()
+      const observe = vi.fn()
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = observe
+          disconnect = disconnect
+
+          unobserve = vi.fn()
+
+          constructor(callback: ResizeObserverCallback) {
+            resize = (width, height) =>
+              callback(
+                [
+                  {
+                    target: document.documentElement,
+                    borderBoxSize: [],
+                    contentBoxSize: [],
+                    contentRect: new DOMRect(0, 0, width, height),
+                    devicePixelContentBoxSize: [{ inlineSize: width * 2, blockSize: height * 2 }],
+                  },
+                ],
+                this,
+              )
+          }
+        },
+      )
+      const bot = mountPlush()
+      await bot.render({ character: 'nexo', size: 768, ...(frozen && { frozenAt: 1 }) })
+      const sliceLength = () => Number(bot.host.querySelector('svg svg')!.getAttribute('height'))
+      const original = sliceLength()
+      const images = bot.images.length
+      const running = bot.clock.running
+      expect(observe).toHaveBeenCalledOnce()
+      resize(384, 192)
+      const narrow = sliceLength()
+      expect(narrow).toBeGreaterThan(original)
+      resize(192, 192)
+      expect(sliceLength()).toBe(narrow)
+      resize(0, 0)
+      expect(sliceLength()).toBe(narrow)
+      resize(768, 768)
+      expect(sliceLength()).toBe(original)
+      expect(bot.images).toHaveLength(images)
+      expect(bot.clock.running).toBe(running)
+      bot.destroy()
+      expect(disconnect).toHaveBeenCalledOnce()
+      resize(100, 100)
+      expect(sliceLength()).toBe(original)
+    },
+  )
 
   it('finishes a flip with responsive eyes on the new body', async () => {
     const bot = mountPlush()

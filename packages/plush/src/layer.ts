@@ -198,7 +198,7 @@ function renderLayer<Node>(
         fade,
         sleep,
         href: props.padHref,
-        pixel: (2 * HALF_VIEWBOX) / ((size ?? 320) * eyeScale),
+        pixel: (2 * HALF_VIEWBOX) / ((props.displaySize ?? size ?? 320) * eyeScale),
         scale: eyeScale,
         dx: recoil?.[i]?.x ?? 0,
         dy: recoil?.[i]?.y ?? 0,

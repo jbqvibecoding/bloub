@@ -115,6 +115,11 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
   }
 
   let unitsPerPixel = 0
+  let mountedSize: ResizeObserver | null = null
+
+  function measurePixels(width: number) {
+    unitsPerPixel = width > 0 ? (HALF_VIEWBOX * 2) / width : 0
+  }
 
   function draw(seconds: number, still?: BotFrame) {
     frameAt = seconds
@@ -632,6 +637,9 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     }
 
     revision++
+    mountedSize?.disconnect()
+    mountedSize = null
+
     if (svg) {
       halt()
       detach()
@@ -640,10 +648,20 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
     svg = null
   }
 
-  function mount(element: SVGSVGElement) {
+  function mount(element: SVGSVGElement, onDisplaySize?: (size: number) => void) {
     svg = element
 
     try {
+      // Pixel-dependent layers must also resize while the animation is frozen.
+      if (onDisplaySize) {
+        mountedSize = observeWidth(element, (width, size) => {
+          if (svg === element) {
+            measurePixels(width)
+            onDisplaySize(size)
+          }
+        })
+      }
+
       follow()
 
       if (
@@ -688,9 +706,10 @@ function createPlayer(initial: AvatarProps, hasStateListener?: () => boolean) {
 
     try {
       observer?.observe(element)
-      size = observeWidth(element, (width) => {
-        unitsPerPixel = width > 0 ? (HALF_VIEWBOX * 2) / width : 0
-      })
+      if (!mountedSize) {
+        size = observeWidth(element, measurePixels)
+      }
+
       document.addEventListener('visibilitychange', sync)
       return stop
     } catch (error) {

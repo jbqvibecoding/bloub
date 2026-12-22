@@ -39,7 +39,7 @@ The `/plush` entry exports `PLUSH_CHARACTERS` with each preset’s details. `PLU
 
 ## Small plush avatars
 
-Pass the display width in CSS pixels as `size`. For example, `<PlushBot shape="ghost" size={24} />` widens the default eyes by 22%. CSS resizing alone leaves their proportions unchanged.
+Pass the display width in CSS pixels as `size`. For example, `<PlushBot shape="ghost" size={24} />` widens the default eyes by 22%. CSS resizing alone leaves their proportions unchanged. In browsers with `ResizeObserver`, mounted avatars adjust eye texture overlap to the displayed size, even when frozen.
 
 In `idle` and `thinking`, a tinted shape with two narrow eyes gains extra eye width and a little height. Eye spacing stays the same. Character presets and custom `BotExpression` objects keep their original proportions.
 

@@ -49,6 +49,8 @@ interface PlushView {
   pads: BodySpec['pads']
   padHref: BodySpec['href']
   padFade: PadFade
+  /** Rendered side in CSS pixels, if measured by the mounted player. */
+  displaySize: number | undefined
   eyeScale: number | undefined
   dot: string | null | undefined
   notif: string | null | undefined
@@ -96,6 +98,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   let zs = track(state === 'asleep')
   let padFade: PadFade = NO_PAD_FADE
   let mounted = false
+  let displaySize: number | undefined
   let loaded = false
   let status: TextureStatus = 'loading'
   let reported: TextureStatus | undefined
@@ -153,6 +156,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       pads: padsOf(body),
       padHref: body.href,
       padFade: frozen ? NO_PAD_FADE : padFade,
+      displaySize,
       eyeScale: props.eyeScale,
       dot: decorations?.dot,
       notif: decorations?.notif,
@@ -450,9 +454,23 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
     refresh()
   }
 
+  function resize(size: number) {
+    if (!mounted || !(size > 0) || !Number.isFinite(size)) {
+      return
+    }
+
+    const previous = displaySize ?? props.size ?? 320
+    displaySize = size
+
+    if (size !== previous) {
+      view = { ...view, displaySize }
+      publish()
+    }
+  }
+
   function mount(element: SVGSVGElement) {
     mounted = true
-    const unmount = player.mount(element)
+    const unmount = player.mount(element, resize)
     const unsubscribe = player.subscribe(tick)
 
     if (state === 'failed' && props.frozenAt === undefined) {
@@ -467,6 +485,7 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
       unmount()
       tinting = undefined
       loaded = false
+      displaySize = undefined
       reported = undefined
       resources.clear()
     }
