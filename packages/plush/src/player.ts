@@ -211,16 +211,6 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
   function replaceBody(body: BodySpec, eyesReady: boolean) {
     const frozen = props.frozenAt !== undefined
 
-    // Cancel an obsolete destination immediately, even if its replacement
-    // still needs to decode. Start the next effect from the visible face.
-    if (change.startTime !== -Infinity) {
-      if (body.key !== change.after.key) {
-        change = settled(current(), 'cut')
-      } else if (frozen) {
-        change = settled(change.after, 'cut')
-      }
-    }
-
     const previous = change.after
     const transition = props.transition ?? DEFAULT_TRANSITION
     const failed = failure?.body === previous ? failure : undefined
@@ -286,6 +276,17 @@ function createPlushPlayer(initial: PlushProps, assets: Readonly<Record<string, 
 
   function prepare() {
     const { body, source, character } = describeBody(props, assets)
+    // Blended effects switch their face immediately. Keep the dominant body
+    // on interruption, before pruning its textures for the new selection.
+    if (change.startTime !== -Infinity) {
+      if (body.key !== change.after.key) {
+        const { blend } = transitionFrame(change.transition, player.clock() - change.startTime)
+        change = settled(blend < 0.5 ? change.before : change.after, 'cut')
+      } else if (props.frozenAt !== undefined) {
+        change = settled(change.after, 'cut')
+      }
+    }
+
     const showEyes = state !== 'asleep' && props.eyeScale !== 0
     resources.selectEyes(body, current(), showEyes, props.frozenAt === undefined)
     const eyesReady = !showEyes || resources.eyesReady(body, padsOf(body), targetEyes(body))

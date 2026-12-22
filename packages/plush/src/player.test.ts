@@ -364,6 +364,39 @@ describe('plush asset changes', () => {
     expect(bot.clock.running).toBe(false)
   })
 
+  it.each(['dissolve', 'warp'] as const)(
+    'retains the dominant body when interrupting a %s before or after the blend crosses halfway',
+    async (transition) => {
+      const delayed = pendingImage()
+      const bot = mountPlush(async (url) => {
+        if (url.includes('cloe-body')) {
+          await delayed.promise
+        }
+      })
+      const start = { character: 'nexo', transition } as const
+      const next = { character: 'vita', transition } as const
+      const pending = { character: 'cloe', transition } as const
+      await bot.render(start)
+      await bot.render(next)
+      await bot.render(pending)
+      expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+      expect(bot.host.querySelector('image[href*="vita"], filter, canvas')).toBeNull()
+      bot.clock.tick(80)
+      expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+
+      await bot.render(next)
+      bot.clock.tick(8)
+      await bot.render(pending)
+      expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+      expect(bot.host.querySelector('image[href*="nexo"], filter, canvas')).toBeNull()
+      delayed.resolve()
+      await setImmediate()
+      bot.clock.tick(80)
+      expect(bot.body()?.getAttribute('href')).toContain('cloe-body')
+      expect(bot.clock.running).toBe(false)
+    },
+  )
+
   it.each([5, 28])('keeps the visible side when a flip is interrupted after %i ticks', async (ticks) => {
     const pending = pendingImage()
     const bot = mountPlush(async (url) => {

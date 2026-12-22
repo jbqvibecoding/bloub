@@ -14,7 +14,7 @@
 - Animated plush eyes reuse their last texture layout while the gaze moves. Sleeping avatars skip open-eye layout.
 - Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.
 - The playground fits both previews to the narrower panel and shows the requested and displayed sizes. It adjusts background contrast for light and dark colors and restores the previous selection when a character cannot load.
-- Selecting another plush character mid-transition starts the new effect from the visible character as soon as its textures are ready.
+- Selecting another plush character mid-transition starts the new effect from the visible character as soon as its textures are ready. Interrupted warp and dissolve effects keep the character with the larger share of the blend.
 - While dragging a color picker on a loaded plush avatar, intermediate updates share one tint in progress. Each completed preview is followed by the most recently requested color.
 
 ### Playback fixes
