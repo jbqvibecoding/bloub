@@ -11,6 +11,8 @@
 
 - Plush avatars display a flat silhouette until the first body and visible eyes have decoded together.
 
+- Plush eye slices now overlap at their inner edges to prevent bright seams on tilted eyes.
+
 ### Playback fixes
 
 - When a cycle advances or you switch blocks with `seek()` or `block`, `frozenAt` now shows the active state even if the `state` option is unchanged.

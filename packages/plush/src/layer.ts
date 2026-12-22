@@ -1,11 +1,11 @@
 import type { RenderedEye } from '@meowsora/bloub-core'
 import { NOTIF_BLUE, r2, r4 } from '@meowsora/bloub-core/internal'
-import { BODY_RADIUS } from '@meowsora/bloub-core'
+import { BODY_RADIUS, HALF_VIEWBOX } from '@meowsora/bloub-core'
 import type { BotLayerContext, SvgFactory } from '@meowsora/bloub-core/runtime'
 import type { PlushBodyProps } from './body.js'
 import type { PlushView } from './player.js'
 import type { PlushPad } from './catalogue.js'
-import { padExtent, padPieces } from './slices.js'
+import { TEXTURE_UNITS, padExtent, paintPieces } from './slices.js'
 import type { PadPiece } from './slices.js'
 import {
   dotsVisibility,
@@ -35,6 +35,7 @@ type EyeProps = {
   previous?: PlushPad
   fade: number
   sleep: number
+  pixel?: number
   scale: number
   dx: number
   dy: number
@@ -52,14 +53,6 @@ function r1(v: number) {
 const SEAM = '#1c1a1d'
 const SEAM_SHADOW = 0.42
 const SEAM_STROKE = 0.2
-
-const PLUS = {
-  mixBlendMode: 'plus-lighter',
-} as const
-
-const ISOLATE = {
-  isolation: 'isolate',
-} as const
 
 function ball<Node>(node: SvgFactory<Node>, { image, fill, x, y, r, opacity }: BallProps) {
   if (!image) {
@@ -137,6 +130,7 @@ function renderLayer<Node>(
         fade,
         sleep,
         href: props.padHref,
+        pixel: (2 * HALF_VIEWBOX) / ((size ?? 320) * eyeScale),
         scale: eyeScale,
         dx: recoil?.[i]?.x ?? 0,
         dy: recoil?.[i]?.y ?? 0,
@@ -190,7 +184,7 @@ function renderLayer<Node>(
 
 function renderEye<Node>(
   node: SvgFactory<Node>,
-  { id, eye, pad, previous, fade, sleep, scale, dx, dy, href }: EyeProps,
+  { id, eye, pad, previous, fade, sleep, pixel = 1, scale, dx, dy, href }: EyeProps,
 ) {
   const old = previous && previous.file !== pad.file && fade < 1 ? previous : null
   const m = eye.coefficients
@@ -204,7 +198,7 @@ function renderEye<Node>(
     return null
   }
 
-  const pieces = padPieces(pad, w, h)
+  const pieces = paintPieces(pad, w, h, pixel)
   const axes = unsquash(m, eye.open)
   const correction = axes ? `matrix(${axes.map(r4).join(',')},0,0)` : undefined
   const lid = lidMask(m, eye.open, eye.rest, { x: w / 2, y: h / 2 }, padExtent(pieces))
@@ -217,7 +211,7 @@ function renderEye<Node>(
   function drawPad(p: PlushPad, slices: PadPiece[], opacity: number) {
     return node(
       'g',
-      { opacity: opacity < 1 ? opacity : undefined, transform: correction, style: ISOLATE },
+      { opacity: opacity < 1 ? opacity : undefined, transform: correction },
       ...slices.map((s, key) =>
         node(
           'svg',
@@ -229,12 +223,12 @@ function renderEye<Node>(
             height: s.h,
             viewBox: s.viewBox,
             preserveAspectRatio: 'none',
-            style: PLUS,
           },
           node('image', {
             href: href(p.images[s.src]),
-            width: '1',
-            height: '1',
+            style: s.style,
+            width: TEXTURE_UNITS,
+            height: TEXTURE_UNITS,
             preserveAspectRatio: 'none',
           }),
         ),
@@ -277,7 +271,7 @@ function renderEye<Node>(
     const layers: Node[] = []
 
     if (old) {
-      layers.push(drawPad(old, padPieces(old, w, h), (1 - sleep) * (1 - fade)))
+      layers.push(drawPad(old, paintPieces(old, w, h, pixel), (1 - sleep) * (1 - fade)))
     }
 
     layers.push(drawPad(pad, pieces, (1 - sleep) * (old ? fade : 1)))
