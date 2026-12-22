@@ -112,7 +112,7 @@ it('gates the hosted SVG on the body and only the visible eye orientations', () 
   expect(masks()).toEqual(['/img/vita-body.webp'])
 })
 
-it.runIf(process.env.BLOUB_BROWSER)('hides the Vita placeholder when the last eye arrives', async () => {
+it.runIf(process.env.BLOUB_BROWSER)('hides the Vita fallback on load', { timeout: 30_000 }, async () => {
   const { chromium } = await import('playwright-core')
   const browser = await chromium.launch({ channel: 'chrome' })
   onTestFinished(() => browser.close())
