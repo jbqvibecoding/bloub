@@ -85,10 +85,14 @@ const pointer = {
   watchers: 0,
 }
 
-function trackPointer(event: PointerEvent) {
-  pointer.x = event.clientX
-  pointer.y = event.clientY
+function movePointer(clientX: number, clientY: number) {
+  pointer.x = clientX
+  pointer.y = clientY
   pointer.at = performance.now()
+}
+
+function trackPointer(event: PointerEvent) {
+  movePointer(event.clientX, event.clientY)
 }
 
 function losePointer() {
@@ -257,6 +261,30 @@ class AgentAvatar {
   play(gesture: Gesture) {
     this.#rig.play(gesture)
     this.#wake(2.2)
+  }
+
+  /**
+   * Look toward a point in the viewport, or beyond its edges. A desktop app can pass the position of
+   * the cursor anywhere on the screen. The eyes wander again a few seconds after the last call.
+   */
+  lookAt(clientX: number, clientY: number) {
+    movePointer(clientX, clientY)
+  }
+
+  /** Let the fur and the antenna trail while the window or the element moves, in CSS pixels. */
+  carry(dx: number, dy: number) {
+    const scale = FULL.size / (this.#cssSize || 1)
+    this.#rig.carry(dx * scale, dy * scale)
+    this.#wake(1.4)
+  }
+
+  /** End a press early, for example when the system takes over the drag of a window. */
+  release() {
+    if (this.#touch) {
+      this.#touch = null
+      this.#input.press = null
+      this.#wake(1.4)
+    }
   }
 
   /** Whether a point in the viewport touches the body, for windows that let other clicks through. */
@@ -545,9 +573,7 @@ class AgentAvatar {
 
   #pressUp = (event: PointerEvent) => {
     if (this.#touch?.id === event.pointerId) {
-      this.#touch = null
-      this.#input.press = null
-      this.#wake(1.4)
+      this.release()
     }
   }
 

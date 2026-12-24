@@ -36,6 +36,8 @@ it('reads objects and JSON text, and ignores anything malformed', () => {
   })
   expect(readMessage('{"type":"level","value":0.5}')).toEqual({ type: 'level', value: 0.5 })
   expect(readMessage({ type: 'play', gesture: 'nod' })).toEqual({ type: 'play', gesture: 'nod' })
+  expect(readMessage({ type: 'look', x: -40, y: 900 })).toEqual({ type: 'look', x: -40, y: 900 })
+  expect(readMessage({ type: 'release', extra: 1 })).toEqual({ type: 'release' })
 
   for (const data of [
     null,
@@ -45,9 +47,23 @@ it('reads objects and JSON text, and ignores anything malformed', () => {
     { type: 'update' },
     { type: 'update', options: null },
     { type: 'play', gesture: 'explode' },
+    { type: 'look', x: 1 },
+    { type: 'carry', x: '1', y: NaN },
   ]) {
     expect(readMessage(data)).toBeNull()
   }
+})
+
+it('restores defaults for null, which stands for undefined in JSON', () => {
+  const host = window as HostWindow
+  host.agentAvatarOptions = JSON.parse('{"state":"working","progress":0.5,"color":null,"ariaLabel":null}')
+  const bridge = connectHost(document.body, host)
+  const canvas = document.querySelector('canvas')!
+  expect(canvas.getAttribute('aria-label')).toBe('Agent: Working')
+  expect(canvas.getAttribute('aria-description')).toBe('50%')
+
+  bridge.update(JSON.parse('{"state":null,"progress":null}'))
+  expect(canvas.getAttribute('aria-label')).toBe('Agent: Idle')
 })
 
 it('talks to a WebKit host', () => {
@@ -96,8 +112,25 @@ it('tells a tap from a drag', () => {
   point('pointerup', 190, 200)
   expect(sent()).toEqual(['ready', 'tap', 'drag'])
 
+  // A window that moves itself ends the press, so the later release is not a tap.
+  point('pointerdown', 150, 200)
+  host.agentAvatar!.release()
+  point('pointerup', 150, 200)
+  expect(sent()).toEqual(['ready', 'tap', 'drag'])
+
+  // The app shows its own menu in place of the browser's.
+  const click = new MouseEvent('contextmenu', {
+    clientX: 150,
+    clientY: 200,
+    bubbles: true,
+    cancelable: true,
+  })
+  canvas.dispatchEvent(click)
+  expect(click.defaultPrevented).toBe(true)
+  expect(sent()).toEqual(['ready', 'tap', 'drag', 'menu'])
+
   // Presses on the transparent corners belong to whatever is behind the window.
   point('pointerdown', 5, 5)
   point('pointerup', 5, 5)
-  expect(sent()).toEqual(['ready', 'tap', 'drag'])
+  expect(sent()).toEqual(['ready', 'tap', 'drag', 'menu'])
 })

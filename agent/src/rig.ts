@@ -70,6 +70,9 @@ const SPARKS = 7
 
 const SNORES = 3
 
+/** Half of the angle that each sound wave covers, in radians. */
+const WAVE_SPAN = 0.8
+
 /** Seconds of nodding off before the eyes stay closed. */
 const NOD_OFF = 1.5
 
@@ -414,6 +417,21 @@ class Rig {
     if (this.#petting > 0.9 && !['failed', 'asleep', 'asking'].includes(this.#state)) {
       this.#joyUntil = Math.max(this.#joyUntil, this.#time + 0.9)
     }
+  }
+
+  /** Trail behind while the whole character is moved, for example with its window, in body units. */
+  carry(dx: number, dy: number) {
+    if (this.#input.reduced) {
+      return
+    }
+
+    const x = clamp(dx, -0.3, 0.3)
+    const y = clamp(dy, -0.3, 0.3)
+    this.#sway.velocity -= x * 7
+    this.#swing.velocity -= x * 15
+    this.#squash.velocity -= y * 2.4
+    this.#lagX.velocity -= x * 26
+    this.#lagY.velocity -= y * 26
   }
 
   *#springs(): Generator<Spring> {
@@ -1007,7 +1025,7 @@ class Rig {
     }
   }
 
-  /** Place the pom-pom, the thinking dots, the ring track, the sparks and the snores. */
+  /** Place the pom-pom, the thinking dots, the sound waves, the ring track, the sparks and the snores. */
   #writeBits() {
     const { track, main, pom, left, right } = this.#wires
     const { wires } = this.#input.optics
@@ -1037,6 +1055,31 @@ class Rig {
 
     if (this.#loops.listen.value > 0.01) {
       pom.radius *= 1 + this.#loops.listen.value * this.#level * 0.34
+    }
+
+    // The dots become two sound waves once they have closed in on the ball. An open microphone must
+    // never look like an unread message, not even in one color.
+    const hearing = clamp((this.#loops.listen.value - 0.3) / 0.7) * clamp(1 - think * 8)
+
+    if (hearing > 0.01) {
+      const reach = pom.radius + (0.13 + 0.08 * this.#level) * wires
+
+      for (const [middle, wave] of [
+        [Math.PI, left],
+        [0, right],
+      ] as const) {
+        const from = middle - WAVE_SPAN
+        const turn = (2 * WAVE_SPAN) / (WIRE_POINTS - 1)
+        traceWire(
+          wave,
+          x + Math.cos(from) * reach,
+          y + Math.sin(from) * reach,
+          2 * WAVE_SPAN * reach,
+          (i) => from + Math.PI / 2 + turn * i,
+        )
+        wave.radius = 0.034 * wires * hearing
+        wave.alpha = hearing
+      }
     }
 
     const shown = clamp(this.#loops.track.value)

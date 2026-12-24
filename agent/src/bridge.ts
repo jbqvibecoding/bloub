@@ -6,11 +6,18 @@ import type { Gesture } from './rig.js'
 /** Options a native app can send. They match `AgentAvatarOptions` without the target. */
 type HostOptions = Partial<Omit<AgentAvatarOptions, 'target'>>
 
-/** Message from a native app or a parent frame. */
+/** Message from a native app or a parent frame. Distances are in CSS pixels. */
 type HostMessage =
+  /** Change some options. `null` restores a default because JSON cannot carry `undefined`. */
   | { type: 'update'; options: HostOptions }
   | { type: 'level'; value: number | null }
   | { type: 'play'; gesture: Gesture }
+  /** The cursor moved to this point, measured from the top left corner of the page. */
+  | { type: 'look'; x: number; y: number }
+  /** The window moved by this much. */
+  | { type: 'carry'; x: number; y: number }
+  /** The system took over the pointer, so the page will not see its release. */
+  | { type: 'release' }
 
 /** Message from the avatar to its host. */
 type AvatarMessage =
@@ -20,11 +27,16 @@ type AvatarMessage =
   | { type: 'tap' }
   /** The character was pressed and dragged. A desktop companion can move its window now. */
   | { type: 'drag' }
+  /** The character received a secondary click or a long press that opens a menu. */
+  | { type: 'menu' }
 
 interface AvatarBridge {
   update(options: HostOptions): void
   level(value: number | null): void
   play(gesture: Gesture): void
+  look(x: number, y: number): void
+  carry(x: number, y: number): void
+  release(): void
   destroy(): void
 }
 
@@ -67,6 +79,11 @@ function createSender(host: HostWindow) {
   }
 }
 
+/** Turn the `null` values of a JSON object into `undefined`, which restores the defaults. */
+function readOptions(options: object): HostOptions {
+  return Object.fromEntries(Object.entries(options).map(([key, value]) => [key, value ?? undefined]))
+}
+
 /** Check a message before applying it. Some hosts deliver JSON text instead of an object. */
 function readMessage(data: unknown): HostMessage | null {
   let message = data
@@ -91,7 +108,7 @@ function readMessage(data: unknown): HostMessage | null {
   ) {
     return {
       type: 'update',
-      options: { ...message.options },
+      options: readOptions(message.options),
     }
   }
 
@@ -109,7 +126,21 @@ function readMessage(data: unknown): HostMessage | null {
     }
   }
 
-  return null
+  if (
+    (message.type === 'look' || message.type === 'carry') &&
+    'x' in message &&
+    'y' in message &&
+    Number.isFinite(message.x) &&
+    Number.isFinite(message.y)
+  ) {
+    return {
+      type: message.type,
+      x: message.x as number,
+      y: message.y as number,
+    }
+  }
+
+  return message.type === 'release' ? { type: 'release' } : null
 }
 
 /** Fill the page with one avatar and connect it to the app that shows the page. */
@@ -117,7 +148,7 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
   const send = createSender(host)
   const avatar = new AgentAvatar({
     interactive: true,
-    ...host.agentAvatarOptions,
+    ...readOptions(host.agentAvatarOptions ?? {}),
     target,
   })
   let press: { x: number; y: number } | null = null
@@ -129,6 +160,13 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
       avatar.level = message.value
     } else if (message?.type === 'play') {
       avatar.play(message.gesture)
+    } else if (message?.type === 'look') {
+      avatar.lookAt(message.x, message.y)
+    } else if (message?.type === 'carry') {
+      avatar.carry(message.x, message.y)
+    } else if (message?.type === 'release') {
+      press = null
+      avatar.release()
     }
   }
 
@@ -161,11 +199,23 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     press = null
   }
 
+  function openMenu(event: MouseEvent) {
+    // The browser's own menu offers nothing useful for an avatar.
+    event.preventDefault()
+    press = null
+    avatar.release()
+
+    if (avatar.contains(event.clientX, event.clientY)) {
+      send({ type: 'menu' })
+    }
+  }
+
   const { canvas } = avatar
   canvas.addEventListener('pointerdown', pressDown)
   canvas.addEventListener('pointermove', pressMove)
   canvas.addEventListener('pointerup', pressUp)
   canvas.addEventListener('pointercancel', pressCancel)
+  host.addEventListener('contextmenu', openMenu)
   host.addEventListener('message', receive)
   host.chrome?.webview?.addEventListener('message', receive)
 
@@ -173,9 +223,13 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     update: (options) => apply(readMessage({ type: 'update', options })),
     level: (value) => apply({ type: 'level', value }),
     play: (gesture) => apply(readMessage({ type: 'play', gesture })),
+    look: (x, y) => apply(readMessage({ type: 'look', x, y })),
+    carry: (x, y) => apply(readMessage({ type: 'carry', x, y })),
+    release: () => apply({ type: 'release' }),
     destroy() {
       host.removeEventListener('message', receive)
       host.chrome?.webview?.removeEventListener('message', receive)
+      host.removeEventListener('contextmenu', openMenu)
       avatar.destroy()
       delete host.agentAvatar
     },

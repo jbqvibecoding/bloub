@@ -1,0 +1,8 @@
+# `pnpm build` copies the embed page into the native packages.
+native/**/agent-avatar.html
+
+# Swift, .NET and Gradle output
+.build/
+.swiftpm/
+bin/
+obj/

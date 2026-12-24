@@ -7,6 +7,13 @@ import type { InputOptions } from 'rolldown'
 const root = resolve(import.meta.dirname, '..')
 const output = resolve(root, 'dist')
 
+/** Folders of the native packages that ship the embed page. Git ignores the copies. */
+const embeds = [
+  'native/apple/Sources/AgentAvatar/Resources',
+  'native/windows/AgentAvatar/Assets',
+  'native/android/src/main/assets',
+]
+
 const shared = {
   platform: 'browser',
   resolve: {
@@ -58,10 +65,14 @@ async function buildEmbed() {
       throw new Error(`embed/index.html must contain ${tag}`)
     }
 
-    writeFileSync(
-      resolve(output, 'agent-avatar.html'),
-      page.replace(tag, () => `<script>${script}</script>`),
-    )
+    const html = page.replace(tag, () => `<script>${script}</script>`)
+
+    for (const folder of [output, ...embeds.map((path) => resolve(root, path))]) {
+      mkdirSync(folder, {
+        recursive: true,
+      })
+      writeFileSync(resolve(folder, 'agent-avatar.html'), html)
+    }
   } finally {
     await bundle.close()
   }

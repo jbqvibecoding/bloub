@@ -42,6 +42,10 @@ describe('resolveCoat', () => {
     for (const value of [undefined, '', 'plaid', '#fff', 'toString', 'rgb(1, 2, 3)']) {
       expect(resolveCoat(value)).toBe(COATS.blue)
     }
+
+    for (const value of [null, 7, {}, { color: '#123456' }, { ...COATS.coral, tips: 'red' }]) {
+      expect(resolveCoat(value as never)).toBe(COATS.blue)
+    }
   })
 
   it('gives pale fur dark eyes', () => {

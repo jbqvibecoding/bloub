@@ -164,6 +164,11 @@ describe('Rig', () => {
     run(loud, 1, input('listening', { level: 1 }))
 
     expect(loud.pose.wires[4]!.radius).toBeGreaterThan(quiet.pose.wires[4]!.radius * 1.2)
+
+    // The sound waves move apart.
+    const gap = ({ wires }: Pose) => wires[3]!.points[48]! - wires[2]!.points[48]!
+    expect(gap(quiet.pose)).toBeGreaterThan(0.4)
+    expect(gap(loud.pose)).toBeGreaterThan(gap(quiet.pose) + 0.15)
     expect(loud.pose.fur.ripple).toBeGreaterThan(quiet.pose.fur.ripple + 0.3)
   })
 
@@ -186,6 +191,25 @@ describe('Rig', () => {
     expect(pressed).toBeLessThan(0.86)
     expect(eye).toBeLessThan(0.16)
     expect(rig.pose.body.sy).toBeGreaterThan(0.95)
+  })
+
+  it('trails behind while its window moves, then settles', () => {
+    const rig = new Rig(input('idle'))
+    const still = new Rig(input('idle'))
+
+    for (let i = 0; i < 20; i++) {
+      rig.carry(0.08, 0)
+      run(rig, FRAME, input('idle'))
+      run(still, FRAME, input('idle'))
+    }
+
+    // The tip of the antenna and the coat hang back while the window moves right.
+    expect(rig.pose.wires[1]!.points[92]).toBeLessThan(still.pose.wires[1]!.points[92]! - 0.05)
+    expect(rig.pose.fur.swayX).toBeLessThan(-0.2)
+
+    run(rig, 3, input('idle'))
+    run(still, 3, input('idle'))
+    expect(rig.pose.wires[1]!.points[92]).toBeCloseTo(still.pose.wires[1]!.points[92]!, 1)
   })
 
   it('smiles after some petting, but not while it needs an answer', () => {

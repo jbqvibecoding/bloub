@@ -95,10 +95,17 @@ function normal(x: number, y: number, z: number): [number, number, number] {
 /** Light from the upper left, a little in front of the character. */
 const LIGHT = normal(-0.45, -0.75, 0.62)
 
+function isCoat(value: Partial<Coat> | null): value is Coat {
+  const colors = [value?.color, value?.eyes, value?.pom, value?.tips ?? '#000000']
+
+  return colors.every((color) => typeof color === 'string' && HEX.test(color))
+}
+
 /** Resolve a preset, a hex color or a complete coat. Unknown values fall back to the default. */
 function resolveCoat(color: string | Coat = 'blue'): Coat {
   if (typeof color !== 'string') {
-    return color
+    // Coats can arrive from a native app as JSON.
+    return isCoat(color) ? color : COATS.blue
   }
 
   if (isCoatId(color)) {
