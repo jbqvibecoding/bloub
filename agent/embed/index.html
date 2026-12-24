@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <title>Agent avatar</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+
+      /* The avatar stays square and centered in any window or view. */
+      #avatar {
+        position: fixed;
+        inset: 0;
+        width: min(100vw, 100vh);
+        margin: auto;
+        aspect-ratio: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="avatar"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

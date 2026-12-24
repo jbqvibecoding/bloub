@@ -1,0 +1,10 @@
+export { AgentAvatar } from './avatar.js'
+export { COATS, COAT_IDS } from './coats.js'
+export { defineAgentAvatar } from './element.js'
+export { STATE_IDS } from './states.js'
+
+export type { AgentAvatarOptions, AvatarFinish } from './avatar.js'
+export type { Coat, CoatId } from './coats.js'
+export type { AgentAvatarElement } from './element.js'
+export type { Gesture } from './rig.js'
+export type { AgentState } from './states.js'

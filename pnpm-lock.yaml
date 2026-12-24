@@ -282,6 +282,12 @@ importers:
         specifier: ^3.5.48
         version: 3.5.48(typescript@7.1.2)
 
+  agent:
+    devDependencies:
+      '@meowsora/bloub-core':
+        specifier: workspace:*
+        version: link:../packages/core
+
   packages/core: {}
 
   packages/plush:

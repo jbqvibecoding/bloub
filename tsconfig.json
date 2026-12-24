@@ -25,6 +25,7 @@
     }
   },
   "include": [
+    "agent",
     "packages/*/src",
     "playground",
     "tools",
