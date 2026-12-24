@@ -372,6 +372,11 @@ class Rig {
       return
     }
 
+    // Entering a state ends any gesture, so catch up with a change made just before.
+    if (this.#input.state !== this.#state) {
+      this.#enter(this.#input.state)
+    }
+
     if (gesture === 'hello') {
       this.#joyUntil = this.#time + 1.7
       this.#jump(2.1)
@@ -466,6 +471,7 @@ class Rig {
     this.#state = state
     this.#since = 0
     this.#queue = []
+    this.#joyUntil = 0
     this.#glance = { yaw: 0, pitch: 0, until: this.#time + 0.7, step: 0 }
 
     // A blink hides the change of eye shape.

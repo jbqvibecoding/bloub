@@ -1,6 +1,7 @@
 import { clamp } from '@meowsora/bloub-core/internal'
 import { observeWidth, subscribeFrames } from '@meowsora/bloub-core/runtime'
 import { createPalette, resolveCoat } from './coats.js'
+import { DetailControl } from './detail.js'
 import { FULL, drawFlat, paintFlat } from './flat.js'
 import { FurRenderer } from './gl/renderer.js'
 import { Rig } from './rig.js'
@@ -64,16 +65,13 @@ const CALM: ReadonlySet<AgentState> = new Set(['idle', 'asking', 'notify', 'succ
 interface Shared {
   renderer: FurRenderer | null
   users: number
-  /** Share of the fibers to draw. Falls when frames arrive late. */
-  detail: number
-  late: number
+  control: DetailControl
 }
 
 const shared: Shared = {
   renderer: null,
   users: 0,
-  detail: 1,
-  late: 0,
+  control: new DetailControl(),
 }
 
 let unavailable = false
@@ -193,6 +191,9 @@ class AgentAvatar {
 
     this.#media?.addEventListener('change', this.#refresh)
     document.addEventListener('visibilitychange', this.#refresh)
+
+    // A graphics driver that restarts takes still pictures with it.
+    this.canvas.addEventListener('contextrestored', this.#refresh)
     this.canvas.addEventListener('pointerdown', this.#pressDown)
     this.canvas.addEventListener('pointermove', this.#pressMove)
     this.canvas.addEventListener('pointerup', this.#pressUp)
@@ -313,7 +314,7 @@ class AgentAvatar {
     if (--shared.users === 0) {
       shared.renderer?.dispose()
       shared.renderer = null
-      shared.detail = 1
+      shared.control = new DetailControl()
     }
   }
 
@@ -419,17 +420,13 @@ class AgentAvatar {
 
   #frame = (ms: number) => {
     const seconds = this.#time < 0 ? 1 / 60 : (ms - this.#time) / 1000
-    const late = this.#time >= 0 && seconds > 1.6 / this.#rate && seconds < 0.5
+
+    if (this.#time >= 0) {
+      shared.control.measure(ms, seconds, this.#rate)
+    }
+
     this.#time = ms
     this.#lively -= seconds
-
-    // Draw fewer fibers after a run of late frames. One slow frame proves nothing.
-    shared.late = clamp(shared.late + (late ? 1 : -0.5), 0, 24)
-
-    if (shared.late >= 24 && shared.detail > 0.25) {
-      shared.detail *= 0.6
-      shared.late = 0
-    }
 
     if (this.#stopPointer) {
       this.#gaze(ms)
@@ -495,7 +492,7 @@ class AgentAvatar {
         x: -FULL.x * scale,
         y: -FULL.y * scale,
       }
-      renderer.draw(pose, this.#palette, view, shared.detail)
+      renderer.draw(pose, this.#palette, view, shared.control.detail)
       context.globalAlpha = ghost?.gone ?? 1
       context.drawImage(renderer.canvas, 0, renderer.canvas.height - size, size, size, 0, 0, size, size)
       context.globalAlpha = 1

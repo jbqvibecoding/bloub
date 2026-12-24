@@ -138,12 +138,16 @@ class FurRenderer {
   #wires = new Map<number, FiberSet>()
   #balls = new Map<number, FiberSet>()
   #empty: WebGLVertexArrayObject | null = null
+  #ready = false
 
   private constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     this.canvas = canvas
     this.#gl = gl
     this.#prepare()
-    canvas.addEventListener('webglcontextlost', (event) => event.preventDefault())
+    canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault()
+      this.#ready = false
+    })
     canvas.addEventListener('webglcontextrestored', () => this.#prepare())
   }
 
@@ -175,7 +179,7 @@ class FurRenderer {
 
   /** Whether the browser has taken the context away. It may come back later. */
   get lost() {
-    return this.#gl.isContextLost()
+    return !this.#ready || this.#gl.isContextLost()
   }
 
   #prepare() {
@@ -208,6 +212,7 @@ class FurRenderer {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, skin.indices, gl.STATIC_DRAW)
     gl.bindVertexArray(null)
     this.#skin = { array, count: skin.indices.length }
+    this.#ready = true
   }
 
   #fibers(cache: Map<number, FiberSet>, count: number, stride: number, grow: () => Float32Array): FiberSet {

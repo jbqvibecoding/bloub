@@ -228,6 +228,26 @@ describe('Rig', () => {
     }
   })
 
+  it('never smiles into a new state, but greets right after entering one', () => {
+    const rig = new Rig(input('idle'))
+    rig.play('hello')
+    run(rig, 0.4, input('idle'))
+    expect(rig.pose.eyes[0].bend).toBeGreaterThan(0.05)
+    run(rig, 0.4, input('failed'))
+    expect(rig.pose.eyes[0].bend).toBeLessThan(0.03)
+
+    const change = input('failed')
+    const other = new Rig(change)
+    change.state = 'idle'
+    other.play('hello')
+    let height = 0
+    run(other, 0.5, change, ({ body }) => {
+      height = Math.min(height, body.y)
+    })
+    expect(height).toBeLessThan(-0.08)
+    expect(other.pose.eyes[0].bend).toBeGreaterThan(0.05)
+  })
+
   it('holds a still pose with reduced motion', () => {
     const rig = new Rig(input('thinking', { reduced: true }))
     const before = landmarks(rig.pose)
