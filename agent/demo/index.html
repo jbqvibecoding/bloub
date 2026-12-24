@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent avatar demo</title>
+  </head>
+  <body>
+    <main>
+      <section class="hero" aria-label="Avatar">
+        <h1>Agent avatar</h1>
+
+        <div class="stage">
+          <div id="avatar"></div>
+          <p class="hint mouse">Stroke the fur, press it, or let it follow your cursor.</p>
+          <p class="hint touch">Stroke the fur or press it.</p>
+        </div>
+
+        <div class="panel">
+          <div class="now" aria-live="polite">
+            <h2 id="name">Idle</h2>
+            <p id="when">Nothing to do. It breathes, blinks and looks around.</p>
+          </div>
+
+          <button id="run" class="primary" type="button">Run a sample task</button>
+
+          <div id="states" class="states" role="group" aria-label="State"></div>
+
+          <div class="slot">
+            <div id="gestures" class="row" role="group" aria-label="Reactions">
+              <button type="button" data-gesture="hello">Say hello</button>
+              <button type="button" data-gesture="nod">Nod</button>
+              <button type="button" data-gesture="shake">Shake head</button>
+            </div>
+
+            <div id="answer" class="row" role="group" aria-label="Answer" hidden></div>
+
+            <label id="progress-row" class="slider" hidden>
+              <span>Progress</span>
+              <input id="progress" type="range" min="0" max="100" value="40" />
+              <output id="progress-text" for="progress">40%</output>
+            </label>
+
+            <label id="level-row" class="slider" hidden>
+              <span>Loudness</span>
+              <input id="level" type="range" min="0" max="100" value="50" />
+              <output id="level-text" for="level">50%</output>
+            </label>
+          </div>
+
+          <div id="coats" class="coats" role="group" aria-label="Coat"></div>
+        </div>
+      </section>
+
+      <section class="field" aria-labelledby="devices">
+        <h2 id="devices">The same state on every device</h2>
+        <p class="lead">Drag the companions around their desktops. The conversation is a sample.</p>
+
+        <div class="devices">
+          <figure class="desktop mac">
+            <div class="screen" data-screen>
+              <div class="menubar">
+                <b>Agent</b><span>File</span><span>Edit</span><span>Window</span> <i data-glyph="menu"></i
+                ><time>Fri 9:41</time>
+              </div>
+              <div class="window">
+                <div class="lights"><i></i><i></i><i></i></div>
+                <div data-chat="56"></div>
+              </div>
+              <div class="pal" data-pal></div>
+            </div>
+            <figcaption><b>macOS</b> Menu bar icon, app window and floating companion</figcaption>
+          </figure>
+
+          <figure class="phone iphone">
+            <div class="screen">
+              <div class="status"><time>9:41</time><i class="island"></i><i class="battery"></i></div>
+              <div data-chat="168"></div>
+              <div class="composer"><span>Message</span><i></i></div>
+            </div>
+            <figcaption><b>iOS</b> Voice and chat screen</figcaption>
+          </figure>
+
+          <figure class="phone android">
+            <div class="screen">
+              <div class="status"><time>9:41</time><i data-glyph="menu"></i><i class="battery"></i></div>
+              <time class="clock">9:41</time>
+              <div class="card" data-notice></div>
+              <div class="dock"><i></i><b data-launcher></b><i></i><i></i></div>
+            </div>
+            <figcaption><b>Android</b> Status icon, notification and launcher</figcaption>
+          </figure>
+
+          <figure class="desktop windows">
+            <div class="screen" data-screen>
+              <div class="window">
+                <div class="title"><span>Agent</span><i>–</i><i>□</i><i>×</i></div>
+                <div data-chat="56"></div>
+              </div>
+              <div class="toast" data-notice></div>
+              <div class="pal" data-pal></div>
+              <div class="taskbar">
+                <span class="apps"><i></i><i></i><img data-app alt="" /><i></i></span>
+                <span class="tray"><i data-glyph="tray"></i><time>9:41</time></span>
+              </div>
+            </div>
+            <figcaption><b>Windows</b> Tray icon, app window and floating companion</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="sizes" aria-labelledby="sizes">
+        <h2 id="sizes">Readable at any size</h2>
+        <p class="lead">Below 28 pixels the fur gives way to flat shapes with larger eyes.</p>
+        <div id="scale" class="scale"></div>
+        <p class="lead">The app icon is the same fur up close.</p>
+        <div id="icons" class="scale"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
