@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Agent avatar
+
+- The repository now includes a [furry avatar for personal agents](./agent/README.md) with ten states, such as listening, working and asking for approval. Use it on the web or through the packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. Build it from the repository, because it is not published to npm.
+
 ### Framework compatibility
 
 - `@meowsora/bloub-react` now accepts React `^19.0.0` (previously `^19.3.1`). React 19.2 apps can keep their existing versions of `react` and `react-dom`.

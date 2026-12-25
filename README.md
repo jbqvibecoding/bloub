@@ -92,6 +92,17 @@ const avatar = new PlushBot({
 - [Server rendering](./docs/ssr.md) — render the first frame and serve textures from your app.
 - [Animation engine](./packages/core/README.md) — sample a frame at a specific time for a custom renderer.
 
+## Show what an AI agent is doing
+
+<p>
+  <img src="./agent/icons/stills/idle.png" width="120" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
+  <img src="./agent/icons/stills/thinking.png" width="120" alt="It looks up at three dots." />
+  <img src="./agent/icons/stills/asking.png" width="120" alt="It tilts its head under a question mark." />
+  <img src="./agent/icons/stills/success.png" width="120" alt="It smiles under a check mark." />
+</p>
+
+[`agent/`](./agent/README.md) contains a separate furry character for personal agents. It has ten states, from listening to asking for approval, and packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. It is part of this repository and not published to npm.
+
 ## License and credits
 
 The [MIT License](./LICENSE) covers Bloub and all bundled artwork.

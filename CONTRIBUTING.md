@@ -21,6 +21,7 @@ Open the URL printed by Vite. The React playground renders both styles side by s
 - `packages/plush/` contains the textures, presets and transitions. Run `pnpm assets` after changing the WebP files or `tools/assets.ts`.
 - `packages/vanilla/`, `packages/react/`, `packages/vue/`, `packages/solid/` and `packages/svelte/` implement the public APIs for each environment.
 - `playground/` contains the interactive React demo.
+- `agent/` contains the [agent avatar](./agent/README.md), its demo, its icons and the native packages in `agent/native/`. It uses the frame loop of `packages/core/` and is not published. Run `pnpm --filter agent-avatar icons` after changing how the character looks.
 - Component and engine tests live alongside the source. Cross-package tests live in `tests/integration/` and shared test utilities in `tests/helpers/`. Run `pnpm build` to build the workspace in dependency order.
 
 ## Test a package
