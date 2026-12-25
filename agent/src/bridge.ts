@@ -70,12 +70,13 @@ function createSender(host: HostWindow) {
   return (message: AvatarMessage) => {
     if (host.webkit?.messageHandlers?.agentAvatar) {
       host.webkit.messageHandlers.agentAvatar.postMessage(message)
-    } else if (host.chrome?.webview) {
-      host.chrome.webview.postMessage(message)
     } else if (host.agentAvatarHost) {
       host.agentAvatarHost.postMessage(JSON.stringify(message))
     } else if (host.ReactNativeWebView) {
       host.ReactNativeWebView.postMessage(JSON.stringify(message))
+    } else if (host.chrome?.webview) {
+      // Every WebView2 page has this channel. React Native and Flutter use it for their own messages.
+      host.chrome.webview.postMessage(message)
     } else if (host.parent !== host) {
       // The parent decides whether to trust this frame, so the message carries nothing private.
       host.parent.postMessage({ source: 'agent-avatar', ...message }, '*')

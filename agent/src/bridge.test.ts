@@ -82,6 +82,24 @@ it('talks to a WebKit host', () => {
   expect(host.agentAvatar).toBeUndefined()
 })
 
+it('prefers the channel of a framework to the general one of WebView2', () => {
+  const host = window as HostWindow
+  const webview = {
+    postMessage: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }
+  const ReactNativeWebView = { postMessage: vi.fn() }
+  vi.stubGlobal('chrome', { webview })
+  connectHost(document.body, host).destroy()
+  expect(webview.postMessage).toHaveBeenCalledOnce()
+
+  vi.stubGlobal('ReactNativeWebView', ReactNativeWebView)
+  connectHost(document.body, host).destroy()
+  expect(webview.postMessage).toHaveBeenCalledOnce()
+  expect(JSON.parse(ReactNativeWebView.postMessage.mock.lastCall![0])).toMatchObject({ type: 'ready' })
+})
+
 it('tells a tap from a drag', () => {
   const host = window as HostWindow
   const postMessage = vi.fn()
