@@ -10,6 +10,12 @@ interface AgentAvatarElement extends HTMLElement {
   play(gesture: Gesture): void
 }
 
+declare global {
+  interface HTMLElementTagNameMap {
+    'agent-avatar': AgentAvatarElement
+  }
+}
+
 const ATTRIBUTES = [
   'state',
   'progress',

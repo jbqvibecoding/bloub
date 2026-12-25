@@ -23,10 +23,14 @@ type HostMessage =
 type AvatarMessage =
   /** The avatar is on screen and accepts messages. */
   | { type: 'ready'; states: readonly string[] }
+  /** The character was pressed at this point, measured from the top left corner of the page. */
+  | { type: 'press'; x: number; y: number }
   /** The character was clicked or tapped. */
   | { type: 'tap' }
-  /** The character was pressed and dragged. A desktop companion can move its window now. */
+  /** The press turned into a drag. A desktop companion can move its window now. */
   | { type: 'drag' }
+  /** The press ended in any way, unless the system took over the pointer. */
+  | { type: 'lift' }
   /** The character received a secondary click or a long press that opens a menu. */
   | { type: 'menu' }
 
@@ -151,7 +155,8 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     ...readOptions(host.agentAvatarOptions ?? {}),
     target,
   })
-  let press: { x: number; y: number } | null = null
+  const { canvas } = avatar
+  let press: { x: number; y: number; moved: boolean } | null = null
 
   function apply(message: HostMessage | null) {
     if (message?.type === 'update') {
@@ -165,7 +170,10 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     } else if (message?.type === 'carry') {
       avatar.carry(message.x, message.y)
     } else if (message?.type === 'release') {
-      press = null
+      if (press) {
+        press.moved = true
+      }
+
       avatar.release()
     }
   }
@@ -174,35 +182,55 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     apply(readMessage(event.data))
   }
 
+  function endPress() {
+    if (press) {
+      press = null
+      send({ type: 'lift' })
+    }
+  }
+
   function pressDown(event: PointerEvent) {
-    press =
-      event.button === 0 && avatar.contains(event.clientX, event.clientY)
-        ? { x: event.clientX, y: event.clientY }
-        : null
+    if (event.button !== 0 || !avatar.contains(event.clientX, event.clientY)) {
+      return
+    }
+
+    // A window that follows the pointer lags behind it. Hear about the release anyway.
+    canvas.setPointerCapture(event.pointerId)
+    press = {
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+    }
+    send({
+      type: 'press',
+      x: press.x,
+      y: press.y,
+    })
   }
 
   function pressMove(event: PointerEvent) {
-    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_DISTANCE) {
-      press = null
+    if (
+      press &&
+      !press.moved &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_DISTANCE
+    ) {
+      press.moved = true
       send({ type: 'drag' })
     }
   }
 
   function pressUp() {
-    if (press) {
-      press = null
+    if (press && !press.moved) {
       send({ type: 'tap' })
     }
-  }
 
-  function pressCancel() {
-    press = null
+    endPress()
   }
 
   function openMenu(event: MouseEvent) {
     // The browser's own menu offers nothing useful for an avatar.
     event.preventDefault()
-    press = null
+    endPress()
     avatar.release()
 
     if (avatar.contains(event.clientX, event.clientY)) {
@@ -210,11 +238,10 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     }
   }
 
-  const { canvas } = avatar
   canvas.addEventListener('pointerdown', pressDown)
   canvas.addEventListener('pointermove', pressMove)
   canvas.addEventListener('pointerup', pressUp)
-  canvas.addEventListener('pointercancel', pressCancel)
+  canvas.addEventListener('pointercancel', endPress)
   host.addEventListener('contextmenu', openMenu)
   host.addEventListener('message', receive)
   host.chrome?.webview?.addEventListener('message', receive)

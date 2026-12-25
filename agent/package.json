@@ -21,6 +21,10 @@
       "types": "./dist/types/define.d.ts",
       "default": "./dist/define.js"
     },
+    "./electron": {
+      "types": "./dist/types/electron.d.ts",
+      "default": "./dist/electron.js"
+    },
     "./agent-avatar.html": "./dist/agent-avatar.html"
   },
   "scripts": {
@@ -29,6 +33,15 @@
     "icons": "node tools/icons.ts"
   },
   "devDependencies": {
-    "@meowsora/bloub-core": "workspace:*"
+    "@meowsora/bloub-core": "workspace:*",
+    "electron": "^45.8.2"
+  },
+  "peerDependencies": {
+    "electron": ">=30"
+  },
+  "peerDependenciesMeta": {
+    "electron": {
+      "optional": true
+    }
   }
 }

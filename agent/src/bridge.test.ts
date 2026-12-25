@@ -100,23 +100,32 @@ it('tells a tap from a drag', () => {
     canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0 }))
   }
 
-  const sent = () => postMessage.mock.calls.map(([message]) => JSON.parse(message).type)
+  function sent() {
+    const types = postMessage.mock.calls.map(([message]) => JSON.parse(message).type)
+    postMessage.mockClear()
+
+    return types
+  }
+
+  expect(sent()).toEqual(['ready'])
   point('pointerdown', 150, 200)
+  expect(JSON.parse(postMessage.mock.lastCall![0])).toEqual({ type: 'press', x: 150, y: 200 })
   point('pointermove', 152, 201)
   point('pointerup', 152, 201)
-  expect(sent()).toEqual(['ready', 'tap'])
+  expect(sent()).toEqual(['press', 'tap', 'lift'])
 
   point('pointerdown', 150, 200)
   point('pointermove', 170, 200)
   point('pointermove', 190, 200)
+  expect(sent()).toEqual(['press', 'drag'])
   point('pointerup', 190, 200)
-  expect(sent()).toEqual(['ready', 'tap', 'drag'])
+  expect(sent()).toEqual(['lift'])
 
   // A window that moves itself ends the press, so the later release is not a tap.
   point('pointerdown', 150, 200)
   host.agentAvatar!.release()
   point('pointerup', 150, 200)
-  expect(sent()).toEqual(['ready', 'tap', 'drag'])
+  expect(sent()).toEqual(['press', 'lift'])
 
   // The app shows its own menu in place of the browser's.
   const click = new MouseEvent('contextmenu', {
@@ -127,10 +136,10 @@ it('tells a tap from a drag', () => {
   })
   canvas.dispatchEvent(click)
   expect(click.defaultPrevented).toBe(true)
-  expect(sent()).toEqual(['ready', 'tap', 'drag', 'menu'])
+  expect(sent()).toEqual(['menu'])
 
   // Presses on the transparent corners belong to whatever is behind the window.
   point('pointerdown', 5, 5)
   point('pointerup', 5, 5)
-  expect(sent()).toEqual(['ready', 'tap', 'drag', 'menu'])
+  expect(sent()).toEqual([])
 })

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { rolldown } from 'rolldown'
 import type { InputOptions } from 'rolldown'
@@ -78,6 +78,43 @@ async function buildEmbed() {
   }
 }
 
+/** Bundle the companion and the tray icon for the main process of an Electron app. */
+async function buildElectron() {
+  // The page has a script of its own, and Electron loads sandboxed preload scripts as CommonJS.
+  const entries = [
+    ['electron.ts', 'electron.js', 'es'],
+    ['electron-preload.ts', 'electron-preload.cjs', 'cjs'],
+  ] as const
+
+  for (const [source, file, format] of entries) {
+    const bundle = await rolldown({
+      ...shared,
+      platform: 'node',
+      input: resolve(root, 'src', source),
+      external: ['electron'],
+    })
+
+    try {
+      await bundle.write({
+        file: resolve(output, file),
+        format,
+      })
+    } finally {
+      await bundle.close()
+    }
+  }
+
+  for (const folder of [
+    'native/apple/Sources/AgentAvatar/Resources',
+    'native/windows/AgentAvatar/Assets',
+  ]) {
+    cpSync(resolve(root, folder), resolve(output, 'tray'), {
+      recursive: true,
+      filter: (path) => !path.endsWith('.html'),
+    })
+  }
+}
+
 rmSync(output, {
   recursive: true,
   force: true,
@@ -85,7 +122,7 @@ rmSync(output, {
 mkdirSync(output, {
   recursive: true,
 })
-await Promise.all([buildModules(), buildEmbed()])
+await Promise.all([buildModules(), buildEmbed(), buildElectron()])
 execFileSync('tsc', ['-p', 'tsconfig.lib.json'], {
   cwd: root,
   stdio: 'inherit',
