@@ -9,7 +9,8 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/define.js"
+    "./dist/define.js",
+    "./embed/polyfills.ts"
   ],
   "types": "./dist/types/index.d.ts",
   "exports": {
