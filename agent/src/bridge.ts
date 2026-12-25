@@ -23,6 +23,12 @@ type HostMessage =
 type AvatarMessage =
   /** The avatar is on screen and accepts messages. */
   | { type: 'ready'; states: readonly string[] }
+  /**
+   * Edge of the area that reacts to clicks. It arrives before `ready` and after each change of shape
+   * or material. The pairs of x and y run clockwise, from 0 at the top left of the avatar to 1 at the
+   * bottom right.
+   */
+  | { type: 'outline'; points: readonly number[] }
   /** The character was pressed at this point, measured from the top left corner of the page. */
   | { type: 'press'; x: number; y: number }
   /** The character was clicked or tapped. */
@@ -159,9 +165,21 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
   const { canvas } = avatar
   let press: { x: number; y: number; moved: boolean } | null = null
 
+  function sendOutline() {
+    send({
+      type: 'outline',
+      points: avatar.outline,
+    })
+  }
+
   function apply(message: HostMessage | null) {
     if (message?.type === 'update') {
+      const { outline } = avatar
       avatar.update(message.options)
+
+      if (avatar.outline !== outline) {
+        sendOutline()
+      }
     } else if (message?.type === 'level') {
       avatar.level = message.value
     } else if (message?.type === 'play') {
@@ -263,6 +281,7 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     },
   }
   host.agentAvatar = bridge
+  sendOutline()
   send({
     type: 'ready',
     states: STATE_IDS,

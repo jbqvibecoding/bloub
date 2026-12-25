@@ -19,6 +19,8 @@ declare global {
 const ATTRIBUTES = [
   'state',
   'progress',
+  'shape',
+  'material',
   'color',
   'size',
   'follow',
@@ -49,9 +51,11 @@ function readAttributes(element: Element): Omit<AgentAvatarOptions, 'target'> {
   const motion = read('motion')
 
   return {
-    // The avatar replaces unknown states with `idle`.
+    // The avatar replaces unknown names with the default.
     state: (read('state') ?? undefined) as AgentAvatarOptions['state'],
     progress: readNumber(read('progress')),
+    shape: (read('shape') ?? undefined) as AgentAvatarOptions['shape'],
+    material: (read('material') ?? undefined) as AgentAvatarOptions['material'],
     color: read('color') ?? undefined,
     size: size !== undefined && size > 0 ? size : undefined,
     follow: readFlag(read('follow')),

@@ -1,5 +1,6 @@
 import { COATS, createPalette, resolveCoat } from '../src/coats.js'
-import { FULL, PEEK, UNIT, drawFlat, paintFlat } from '../src/flat.js'
+import { createFigure } from '../src/figure.js'
+import { FULL, UNIT, drawFlat, framePeek, paintFlat } from '../src/flat.js'
 import { FurRenderer } from '../src/gl/renderer.js'
 import { createRamp, fit, parseHex, toHex, toLch } from '../src/ramp.js'
 import { Rig } from '../src/rig.js'
@@ -328,7 +329,7 @@ const page: IconPage = {
   constants: {
     states: STATE_IDS,
     FULL,
-    PEEK,
+    PEEK: framePeek(createFigure()),
   },
   createColors,
   drawStill,

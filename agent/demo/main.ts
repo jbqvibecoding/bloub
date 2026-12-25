@@ -1,7 +1,7 @@
 import './style.css'
 import { AgentAvatar, COATS, COAT_IDS, STATE_IDS } from '../src/index.js'
 import { createPalette } from '../src/coats.js'
-import { PEEK, drawFlat, flatSvg } from '../src/flat.js'
+import { drawFlat, flatSvg, framePeek } from '../src/flat.js'
 import { Rig } from '../src/rig.js'
 import { COAT_NAMES, STATES, TEXT, describe } from './labels.js'
 import type { AgentAvatarOptions, AgentState, CoatId, Gesture } from '../src/index.js'
@@ -105,7 +105,7 @@ function drawIcon(state: AgentState, mono: boolean, size: number) {
   })
   const shapes = drawFlat(pose, createPalette(COATS[demo.coat]), mono ? { mono: 'currentColor' } : {})
 
-  return flatSvg(shapes, PEEK, size)
+  return flatSvg(shapes, framePeek(pose.figure), size)
 }
 
 function show(change: Partial<Demo>) {

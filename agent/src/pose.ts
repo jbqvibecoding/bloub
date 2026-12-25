@@ -1,4 +1,5 @@
 import { GROUND } from './body.js'
+import type { Figure } from './figure.js'
 
 /** Points along each bendable wire. */
 const WIRE_POINTS = 24
@@ -84,6 +85,8 @@ interface WirePose {
   length: number
   radius: number
   alpha: number
+  /** How firmly the first point sits in the body, from 0 to 1. A floating wire has 0. */
+  rooted: number
   /** Push on the fiber tips, in fiber lengths. */
   swayX: number
   swayY: number
@@ -99,6 +102,8 @@ interface ShadowPose {
 
 /** Everything needed to draw one frame. */
 interface Pose {
+  /** Shape and material. They change while the body is squashed. */
+  figure: Figure
   body: BodyPose
   eyes: readonly [EyePose, EyePose]
   fur: FurPose

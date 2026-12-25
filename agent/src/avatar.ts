@@ -2,13 +2,18 @@ import { clamp } from '@meowsora/bloub-core/internal'
 import { observeWidth, subscribeFrames } from '@meowsora/bloub-core/runtime'
 import { createPalette, resolveCoat } from './coats.js'
 import { DetailControl } from './detail.js'
-import { FULL, drawFlat, paintFlat, touchesBody } from './flat.js'
+import { resolveFigure } from './figure.js'
+import { FULL, drawFlat, paintFlat } from './flat.js'
 import { createFurPool } from './gl/pool.js'
 import { Rig } from './rig.js'
 import { STATES, isAgentState } from './states.js'
+import { reaches, touchArea, touches } from './touch.js'
 import type { Coat, CoatId } from './coats.js'
-import type { View } from './gl/renderer.js'
+import type { Figure } from './figure.js'
+import type { FurRenderer, View } from './gl/renderer.js'
+import type { AgentMaterial } from './materials.js'
 import type { Gesture, RigInput, Vector } from './rig.js'
+import type { AgentShape } from './shapes.js'
 import type { AgentState } from './states.js'
 
 /** How to draw the character. */
@@ -24,19 +29,23 @@ interface AgentAvatarOptions {
    * Leave it out when the amount of work is unknown, and the ring spins instead.
    */
   progress?: number | null | undefined
+  /** Outline of the body. Defaults to `round`. */
+  shape?: AgentShape | undefined
+  /** What the character is made of. Defaults to `fur`. */
+  material?: AgentMaterial | undefined
   /** Preset coat, six-digit hex color or complete coat. Defaults to `blue`. */
   color?: CoatId | (string & {}) | Coat | undefined
   /** Width and height in CSS pixels. Fills the width of the target when omitted. */
   size?: number | undefined
   /** Look toward the pointer. Defaults to `true`. */
   follow?: boolean | undefined
-  /** Let the pointer brush and press the fur. Defaults to `false`. */
+  /** Let the pointer brush and press the body. Defaults to `false`. */
   interactive?: boolean | undefined
   /** Contact shadow under the body. Defaults to `true`. */
   shadow?: boolean | undefined
   /**
-   * Draw fur or flat shapes. `auto`, the default, draws fur from 28 pixels up and falls back to
-   * flat shapes when WebGL 2 is unavailable.
+   * Draw the material or flat shapes. `auto`, the default, draws the material from 28 pixels up and
+   * falls back to flat shapes when WebGL 2 is unavailable. `fur` draws every material at any size.
    */
   finish?: AvatarFinish | undefined
   /**
@@ -50,9 +59,10 @@ interface AgentAvatarOptions {
   ariaLabel?: string | undefined
 }
 
-/** Smallest display size that still shows individual fibers, in CSS pixels. */
+/** Smallest display size that still shows the material, in CSS pixels. */
 const FUR_SIZE = 28
 
+/** Smallest display size at which flat shapes show tufts, in CSS pixels. */
 const TUFT_SIZE = 40
 
 const FADE = 160
@@ -121,6 +131,7 @@ class AgentAvatar {
   #options: AgentAvatarOptions
   #context: CanvasRenderingContext2D
   #rig: Rig
+  #figure: Figure
   #input: RigInput
   #palette = createPalette(resolveCoat())
   #cssSize = 0
@@ -160,7 +171,9 @@ class AgentAvatar {
 
     this.#context = context
     this.#media = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+    this.#figure = resolveFigure(options.shape, options.material)
     this.#input = {
+      figure: this.#figure,
       state: 'idle',
       progress: null,
       level: null,
@@ -217,6 +230,14 @@ class AgentAvatar {
     this.#input.level = value === null || !Number.isFinite(value) ? null : clamp(value)
   }
 
+  /**
+   * Edge of the area that reacts to clicks, as pairs of x and y. They run clockwise from 0 at the top
+   * left of the canvas to 1 at the bottom right. A new shape or material gives a new array.
+   */
+  get outline(): readonly number[] {
+    return touchArea(this.#figure).outline
+  }
+
   /** Change some options. Omitted ones keep their value, and `undefined` restores the default. */
   update(options: Partial<Omit<AgentAvatarOptions, 'target'>>) {
     if (this.#destroyed) {
@@ -226,6 +247,7 @@ class AgentAvatar {
     const before = this.#input.state
     const progress = this.#input.progress
     const color = this.#options.color
+    const figure = this.#figure
     Object.assign(this.#options, options)
 
     if (this.#input.reduced && !this.#ghost) {
@@ -234,7 +256,13 @@ class AgentAvatar {
 
     this.#read()
 
-    if (this.#input.state !== before || this.#options.color !== color) {
+    if (this.#figure !== figure && this.#rate > 0) {
+      // Growing a coat takes a moment. Do it before the body starts to move.
+      this.#renderer()?.prepare(this.#figure, this.#pixels / FULL.size, shared.control.detail)
+      this.#time = -1
+    }
+
+    if (this.#input.state !== before || this.#options.color !== color || this.#figure !== figure) {
       this.#wake(1.6)
     } else if (this.#input.progress !== progress) {
       this.#wake(0.8)
@@ -277,7 +305,7 @@ class AgentAvatar {
   contains(clientX: number, clientY: number): boolean {
     const { x, y } = this.#toBody(clientX, clientY)
 
-    return touchesBody(x, y)
+    return touches(this.#figure, x, y)
   }
 
   /** Stop the animation, release listeners and remove the canvas. */
@@ -304,7 +332,10 @@ class AgentAvatar {
   }
 
   #read() {
-    const { state, progress, color, size, motion = 'auto', ariaLabel, interactive } = this.#options
+    const { state, progress, shape, material, color, size, motion = 'auto' } = this.#options
+    const { ariaLabel, interactive } = this.#options
+    this.#figure = resolveFigure(shape, material)
+    this.#input.figure = this.#figure
     this.#input.state = isAgentState(state) ? state : 'idle'
     this.#input.progress =
       typeof progress === 'number' && Number.isFinite(progress) ? clamp(progress) : null
@@ -447,20 +478,28 @@ class AgentAvatar {
     }
   }
 
-  #draw() {
-    const { finish = 'auto', shadow = true } = this.#options
-    const size = this.#pixels
-    const furry = finish === 'fur' || (finish === 'auto' && this.#cssSize >= FUR_SIZE)
-    const renderer = furry ? shared.pool.get() : null
-    const context = this.#context
-    const { pose } = this.#rig
-    const ghost = this.#ghost
+  /** The renderer of materials, or `null` to draw flat shapes. */
+  #renderer(): FurRenderer | null {
+    const { finish = 'auto' } = this.#options
+    const rich = finish === 'fur' || (finish === 'auto' && this.#cssSize >= FUR_SIZE)
+    const renderer = rich ? shared.pool.get() : null
 
-    // Nothing else redraws a still avatar once the browser can draw fur again.
-    if (furry && !renderer && this.#input.reduced) {
+    // Nothing else redraws a still avatar once the browser can draw materials again.
+    if (rich && !renderer && this.#input.reduced) {
       window.clearTimeout(this.#retry)
       this.#retry = window.setTimeout(this.#refresh, shared.pool.delay() + 50)
     }
+
+    return renderer
+  }
+
+  #draw() {
+    const { shadow = true } = this.#options
+    const size = this.#pixels
+    const renderer = this.#renderer()
+    const context = this.#context
+    const { pose } = this.#rig
+    const ghost = this.#ghost
 
     if (!shadow) {
       pose.shadow.alpha = 0
@@ -474,22 +513,22 @@ class AgentAvatar {
       context.drawImage(ghost.canvas, 0, 0)
     }
 
-    if (renderer) {
-      const scale = size / FULL.size
-      const view: View = {
-        width: size,
-        height: size,
-        scale,
-        x: -FULL.x * scale,
-        y: -FULL.y * scale,
-      }
-      renderer.draw(pose, this.#palette, view, shared.control.detail)
+    const scale = size / FULL.size
+    const view: View = {
+      width: size,
+      height: size,
+      scale,
+      x: -FULL.x * scale,
+      y: -FULL.y * scale,
+    }
+
+    if (renderer?.draw(pose, this.#palette, view, shared.control.detail)) {
       context.globalAlpha = ghost?.gone ?? 1
       context.drawImage(renderer.canvas, 0, renderer.canvas.height - size, size, size, 0, 0, size, size)
       context.globalAlpha = 1
     } else {
       context.globalAlpha = 1
-      paintFlat(context, drawFlat(pose, this.#palette, { tufts: this.#cssSize >= TUFT_SIZE }), FULL, size)
+      paintFlat(context, drawFlat(pose, this.#palette, { detail: this.#cssSize >= TUFT_SIZE }), FULL, size)
     }
   }
 
@@ -523,7 +562,7 @@ class AgentAvatar {
 
     const at = this.#toBody(event.clientX, event.clientY)
 
-    if (Math.hypot(at.x / 1.12, at.y / 1.05) > 1) {
+    if (!reaches(this.#figure, at.x, at.y)) {
       return
     }
 
@@ -548,7 +587,7 @@ class AgentAvatar {
       this.#touch.last = at
       this.#input.press = at
     } else if (event.pointerType !== 'touch') {
-      if (this.#hover && Math.hypot(at.x, at.y) < 1.15) {
+      if (this.#hover && reaches(this.#figure, at.x, at.y)) {
         // A passing pointer ruffles the coat more gently than a hand.
         const { x, y } = this.#hover
         this.#rig.brush({ x: (x + at.x) / 2, y: (y + at.y) / 2 }, at)

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { TAU, radiusAtAngle } from '@meowsora/bloub-core/internal'
+import { createFigure } from './figure.js'
 import { FULL } from './flat.js'
+import { MATERIAL_IDS } from './materials.js'
+import { deform } from './pose.js'
 import { Rig } from './rig.js'
+import { SHAPE_IDS } from './shapes.js'
+import { STEP } from './springs.js'
 import { STATE_IDS } from './states.js'
-import type { Pose } from './pose.js'
+import type { EyePose, Pose } from './pose.js'
 import type { RigInput } from './rig.js'
 import type { AgentState } from './states.js'
 
@@ -24,9 +30,15 @@ function input(state: AgentState, options: Partial<RigInput> = {}): RigInput {
   }
 }
 
-function run(rig: Rig, seconds: number, options: RigInput, visit?: (pose: Pose) => void) {
-  for (let i = 0; i < Math.round(seconds / FRAME); i++) {
-    const pose = rig.advance(FRAME, options)
+function run(
+  rig: Rig,
+  seconds: number,
+  options: RigInput,
+  visit?: (pose: Pose) => void,
+  frame: number = FRAME,
+) {
+  for (let i = 0; i < Math.round(seconds / frame); i++) {
+    const pose = rig.advance(frame, options)
     visit?.(pose)
   }
 }
@@ -53,7 +65,37 @@ function landmarks({ wires, eyes, body }: Pose) {
   ]
 }
 
-function extent({ wires }: Pose) {
+/** Smallest distance from the edge of an eye to the outline of the body. */
+function eyeMargin({ figure, eyes }: Pose) {
+  function margin({ x, y, ax, ay, bx, by, width, height }: EyePose, angle: number) {
+    const radius = Math.min(width, height) / 2
+    const u = Math.cos(angle) * radius + Math.sign(Math.cos(angle)) * (width / 2 - radius)
+    const v = Math.sin(angle) * radius + Math.sign(Math.sin(angle)) * (height / 2 - radius)
+    const right = x + ax * u + bx * v
+    const down = y + ay * u + by * v - figure.y
+
+    return radiusAtAngle(figure.radii, Math.atan2(down, right)) - Math.hypot(right, down)
+  }
+
+  return Math.min(
+    ...eyes.flatMap((eye) => Array.from({ length: 24 }, (_, i) => margin(eye, (i / 24) * TAU))),
+  )
+}
+
+/** Largest distance of the coat from the middle of the canvas. */
+function spread({ figure, body, fur }: Pose) {
+  const reach = figure.radii.map((radius, i) => {
+    const angle = (i / figure.radii.length) * TAU
+    const length = radius + fur.length * 0.9
+    const [x] = deform(body, Math.cos(angle) * length, Math.sin(angle) * length + figure.y)
+
+    return Math.abs(x)
+  })
+
+  return Math.max(...reach)
+}
+
+function extent({ wires, figure }: Pose) {
   const box = { left: 0, right: 0, top: 0, bottom: 0 }
 
   for (const { points, radius, alpha } of wires) {
@@ -63,7 +105,7 @@ function extent({ wires }: Pose) {
 
     for (let i = 0; i < points.length; i += 4) {
       // Fibers reach past the radius of the wire.
-      const reach = radius * 1.25
+      const reach = radius * (figure.pile ? 1.25 : 1)
       box.left = Math.min(box.left, points[i]! - reach)
       box.right = Math.max(box.right, points[i]! + reach)
       box.top = Math.min(box.top, points[i + 1]! - reach)
@@ -116,6 +158,118 @@ describe('Rig', () => {
       expect(top).toBeGreaterThan(FULL.y)
       expect(Math.abs(pose.body.x) + pose.body.sx).toBeLessThan(FULL.size / 2 - 0.12)
     })
+  })
+
+  it.each([
+    ...SHAPE_IDS.map((shape) => createFigure(shape)),
+    ...MATERIAL_IDS.map((material) => createFigure('triangle', material)),
+  ])('keeps $shape made of $material inside the canvas', (figure) => {
+    for (const state of STATE_IDS) {
+      const options = { figure, level: state === 'listening' ? 1 : null }
+      const rig = new Rig(input('idle', options))
+      let top = 0
+      let side = 0
+
+      run(rig, 5, input(state, options), (pose) => {
+        const { left, right, top: height } = extent(pose)
+        top = Math.min(top, height)
+        side = Math.max(side, -left, right, spread(pose))
+      })
+
+      // A wave of the loudest voice may lose half a pixel.
+      expect(top, state).toBeGreaterThan(FULL.y - 0.01)
+      expect(side, state).toBeLessThan(FULL.size / 2)
+    }
+  })
+
+  it.each(SHAPE_IDS)('keeps the eyes on %s wherever they look', (shape) => {
+    const optics = { eyes: 1.26, wires: 1.08 }
+
+    for (const state of STATE_IDS) {
+      for (const [x, y] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ] as const) {
+        const options = input(state, { figure: createFigure(shape), look: { x, y }, optics })
+        const rig = new Rig(options)
+        run(rig, 0.8, options, (pose) => {
+          expect(eyeMargin(pose), `${state} looking at ${x}, ${y}`).toBeGreaterThan(0.02)
+        })
+      }
+    }
+  })
+
+  it('changes shape and material while the body is flat', () => {
+    const before = input('idle', { figure: createFigure('round', 'fur') })
+    const after = input('idle', { figure: createFigure('octopus', 'clay') })
+    const rig = new Rig(before)
+    let height = 1
+    let changes = 0
+    let last = rig.pose.figure
+
+    run(rig, 1.2, after, ({ figure, body }) => {
+      if (figure !== last) {
+        height = body.sy
+        changes++
+        last = figure
+      }
+    })
+
+    expect(changes).toBe(1)
+    expect(last).toBe(after.figure)
+    expect(height).toBeLessThan(0.7)
+    expect(rig.pose.body.sy).toBeCloseTo(1, 1)
+    expect(rig.pose.fur.length).toBe(0)
+  })
+
+  it('turns around when the old shape returns halfway', () => {
+    const before = input('idle')
+    const rig = new Rig(before)
+    run(rig, 0.08, input('idle', { figure: createFigure('ghost') }))
+    const flat = rig.pose.body.sy
+    run(rig, 0.8, before, ({ figure }) => {
+      expect(figure).toBe(createFigure())
+    })
+
+    expect(flat).toBeLessThan(0.9)
+    expect(rig.pose.body.sy).toBeGreaterThan(0.95)
+  })
+
+  it('never jumps when states, shapes and materials change at any moment', () => {
+    const rig = new Rig(input('idle'))
+    let last = landmarks(rig.pose)
+    let figure = createFigure()
+    let seed = 11
+
+    for (let i = 0; i < 160; i++) {
+      seed = (seed * 16807) % 2147483647
+      const state = STATE_IDS[seed % STATE_IDS.length]!
+
+      if (seed % 5 > 1) {
+        figure = createFigure(
+          SHAPE_IDS[seed % SHAPE_IDS.length],
+          MATERIAL_IDS[(seed >> 5) % MATERIAL_IDS.length],
+        )
+      }
+
+      function check(pose: Pose) {
+        const next = landmarks(pose)
+
+        for (const [part, value] of next.entries()) {
+          const limit = part < 6 ? 0.22 : 0.1
+          expect(Number.isFinite(value)).toBe(true)
+          expect(Math.abs(value - last[part]!), `${state} moved landmark ${part}`).toBeLessThan(limit)
+        }
+
+        expect(spread(pose)).toBeLessThan(FULL.size / 2 + 0.02)
+        last = next
+      }
+
+      // Single steps tell a jump from a fast movement.
+      run(rig, 0.03 + (seed % 40) / 60, input(state, { figure }), check, STEP)
+    }
   })
 
   it('never jumps when states change at any moment', () => {
@@ -254,8 +408,13 @@ describe('Rig', () => {
     run(rig, 2, input('thinking', { reduced: true }))
     expect(landmarks(rig.pose)).toEqual(before)
 
-    rig.advance(0, input('success', { reduced: true }))
-    expect(rig.pose.eyes[0].bend).toBeCloseTo(0.1)
+    const figure = createFigure('capsule', 'jelly')
+    rig.advance(0, input('success', { reduced: true, figure }))
+    expect(rig.pose.eyes[0].bend).toBeGreaterThan(0.09)
     expect(rig.pose.body.y).toBe(-0)
+    expect(rig.pose.figure).toBe(figure)
+    expect(landmarks(rig.pose)).toEqual(
+      landmarks(new Rig(input('success', { reduced: true, figure })).pose),
+    )
   })
 })

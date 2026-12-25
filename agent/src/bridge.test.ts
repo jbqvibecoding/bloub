@@ -92,12 +92,45 @@ it('prefers the channel of a framework to the general one of WebView2', () => {
   const ReactNativeWebView = { postMessage: vi.fn() }
   vi.stubGlobal('chrome', { webview })
   connectHost(document.body, host).destroy()
-  expect(webview.postMessage).toHaveBeenCalledOnce()
+  expect(webview.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'ready' }))
+  webview.postMessage.mockClear()
 
   vi.stubGlobal('ReactNativeWebView', ReactNativeWebView)
   connectHost(document.body, host).destroy()
-  expect(webview.postMessage).toHaveBeenCalledOnce()
+  expect(webview.postMessage).not.toHaveBeenCalled()
   expect(JSON.parse(ReactNativeWebView.postMessage.mock.lastCall![0])).toMatchObject({ type: 'ready' })
+})
+
+it('tells the host which area reacts to clicks', () => {
+  const host = window as HostWindow
+  const postMessage = vi.fn()
+  host.webkit = { messageHandlers: { agentAvatar: { postMessage } } }
+  host.agentAvatarOptions = { shape: 'triangle' }
+  const bridge = connectHost(document.body, host)
+
+  function sent() {
+    const messages = postMessage.mock.calls.map(([message]) => message)
+    postMessage.mockClear()
+
+    return messages
+  }
+
+  // The outline is there before the host shows the avatar.
+  const [first, second] = sent()
+  expect(first).toMatchObject({ type: 'outline' })
+  expect(first.points).toHaveLength(144)
+  expect(second).toMatchObject({ type: 'ready' })
+
+  bridge.update({ state: 'working', color: 'coral' })
+  expect(sent()).toEqual([])
+  bridge.update({ shape: 'capsule' })
+  bridge.update({ shape: 'capsule' })
+  const [next, ...others] = sent()
+  expect(next).toMatchObject({ type: 'outline' })
+  expect(next.points).not.toEqual(first.points)
+  expect(others).toEqual([])
+  bridge.update({ material: 'clay' })
+  expect(sent()).toHaveLength(1)
 })
 
 it('tells a tap from a drag', () => {
@@ -125,7 +158,7 @@ it('tells a tap from a drag', () => {
     return types
   }
 
-  expect(sent()).toEqual(['ready'])
+  expect(sent()).toEqual(['outline', 'ready'])
   point('pointerdown', 150, 200)
   expect(JSON.parse(postMessage.mock.lastCall![0])).toEqual({ type: 'press', x: 150, y: 200 })
   point('pointermove', 152, 201)

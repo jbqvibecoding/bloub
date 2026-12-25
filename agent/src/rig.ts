@@ -1,8 +1,11 @@
 import { TAU, clamp, createRng, eyePoses, lerp, loopNoise } from '@meowsora/bloub-core/internal'
+import { GROUND } from './body.js'
+import { createFigure } from './figure.js'
 import { GLYPHS, RING, placeBall, traceWire } from './glyphs.js'
 import { MAX_STROKES, WIRE_POINTS, deform } from './pose.js'
 import { STEP, Spring, motion } from './springs.js'
 import { STATES, TONES } from './states.js'
+import type { Figure } from './figure.js'
 import type { Pose, WirePose } from './pose.js'
 import type { Motion } from './springs.js'
 import type { AgentState, EyeLook, Tone } from './states.js'
@@ -17,6 +20,8 @@ interface Vector {
 
 /** Everything the outside world can tell the rig. */
 interface RigInput {
+  /** Shape and material. Defaults to the round body with fur. */
+  figure?: Figure
   state: AgentState
   /** Completed share of the current task from 0 to 1, or `null` when unknown. */
   progress: number | null
@@ -56,15 +61,8 @@ const DEGREE = Math.PI / 180
 
 const EYE_KEYS: readonly EyeKey[] = ['width', 'height', 'tilt', 'bend', 'lid', 'slant']
 
-const FIBER_LENGTH = 0.16
-
-const FIBER_LAY = 0.72
-
 /** Overall brightness of the coat at rest. */
 const EXPOSURE = 1.15
-
-/** Top of the head on the resting body. */
-const CROWN = { x: 0, y: -0.93 } as const
 
 const SPARKS = 7
 
@@ -75,6 +73,12 @@ const WAVE_SPAN = 0.8
 
 /** Seconds of nodding off before the eyes stay closed. */
 const NOD_OFF = 1.5
+
+/** Share of its height that the body loses while its shape or material changes. */
+const FOLD = 0.42
+
+/** Seconds from the start of a change until the body is flat enough to swap it. */
+const FOLD_TIME = 0.15
 
 // Moments that read well when a state is shown as a still.
 const STILLS: Record<AgentState, number> = {
@@ -98,6 +102,15 @@ const BODY = motion(0.5, 0.3)
 const DROWSY = motion(1.5, 0.1)
 
 const SOFT = motion(0.42)
+
+const FOLDING = motion(0.24)
+
+const UNFOLDING = motion(0.42, 0.45)
+
+/** The root of the antenna hides behind a lower head before the body shrinks to it. */
+const DUCKING = motion(0.16)
+
+const RISING = motion(0.3, 0.3)
 
 // The tip of the antenna is lighter, so it arrives later and swings longer.
 const WHIP: readonly Motion[] = Array.from({ length: WIRE_POINTS }, (_, i) => {
@@ -127,6 +140,7 @@ function createWire(): WirePose {
     length: 0,
     radius: 0,
     alpha: 0,
+    rooted: 0,
     swayX: 0,
     swayY: 0,
     tones: new Float32Array(TONES.length),
@@ -150,6 +164,18 @@ class Rig {
   #since = 0
   #carry = 0
   #queue: { at: number; run: () => void }[] = []
+
+  // Shape and material. The next one waits until the body is flat.
+  #figure: Figure
+  #next: Figure | null = null
+  #swapAt = 0
+  #fold = new Spring(0, FOLDING)
+  #top: Spring
+  #base: Spring
+  #faceY: Spring
+  #faceWidth: Spring
+  #faceHeight: Spring
+  #faceEyes: Spring
 
   // Body
   #tilt = new Spring(0, BODY)
@@ -214,12 +240,14 @@ class Rig {
   #wireLength = new Spring(GLYPHS.idle.length, motion(0.36, 0.24))
   #wireRadius = new Spring(GLYPHS.idle.radius, SOFT)
   #attach = new Spring(1, SOFT)
-  #floatX = new Spring(CROWN.x, motion(0.5, 0.45))
-  #floatY = new Spring(CROWN.y, motion(0.5, 0.45))
+  #floatX = new Spring(0, motion(0.5, 0.45))
+  #floatY = new Spring(0, motion(0.5, 0.45))
   #spin = new Spring(0, motion(0.6, 0.1))
   #swing = new Spring(0, motion(0.52, 0.72))
-  #crownX: number = CROWN.x
+  #crownX = 0
   #crownSpeed = 0
+  /** Height of the head as far as the shape and the fold decide it. */
+  #perch = 0
   #pomX = new Spring(0, motion(0.38, 0.3))
   #pomY = new Spring(0, motion(0.38, 0.3))
   #pomRadius = new Spring(GLYPHS.idle.pomRadius, motion(0.4, 0.5))
@@ -240,6 +268,14 @@ class Rig {
     this.#input = input
     this.#state = input.state
     this.#random = createRng(seed)
+    this.#figure = input.figure ?? createFigure()
+    const { top, base, face } = this.#figure
+    this.#top = new Spring(top, RISING)
+    this.#base = new Spring(base, motion(0.3, 0.2))
+    this.#faceY = new Spring(face.y, motion(0.3, 0.2))
+    this.#faceWidth = new Spring(face.width, motion(0.3, 0.2))
+    this.#faceHeight = new Spring(face.height, motion(0.3, 0.2))
+    this.#faceEyes = new Spring(face.eyes, motion(0.3, 0.2))
     const eyePose = () => ({
       x: 0,
       y: 0,
@@ -257,12 +293,13 @@ class Rig {
     const { track, main, pom, left, right } = this.#wires
 
     this.pose = {
+      figure: this.#figure,
       body: { x: 0, y: 0, roll: 0, lean: 0, bend: 0, dip: 0, sx: 1, sy: 1, turnX: 0, turnY: 0 },
       eyes: [eyePose(), eyePose()],
       fur: {
-        length: FIBER_LENGTH,
-        lay: FIBER_LAY,
-        clump: 0.2,
+        length: 0,
+        lay: 0,
+        clump: 0,
         swayX: 0,
         swayY: 0,
         wind: 0,
@@ -295,6 +332,7 @@ class Rig {
   /** Advance by some seconds and refresh `pose`. Long gaps are cut short. */
   advance(seconds: number, input: RigInput = this.#input): Pose {
     this.#input = input
+    this.#change(input.figure ?? createFigure())
 
     if (input.reduced) {
       if (input.state !== this.#state) {
@@ -324,6 +362,7 @@ class Rig {
 
   /** Jump to a representative still of the current state. */
   settle() {
+    this.#wear(this.#next ?? this.#figure)
     this.#queue = []
     this.#sparks = []
     this.#time = 0
@@ -440,6 +479,8 @@ class Rig {
   }
 
   *#springs(): Generator<Spring> {
+    yield* [this.#fold, this.#top, this.#base]
+    yield* [this.#faceY, this.#faceWidth, this.#faceHeight, this.#faceEyes]
     yield* [this.#tilt, this.#sway, this.#width, this.#height, this.#dip, this.#squash, this.#breath]
     yield* [this.#yaw, this.#pitch, this.#roll, this.#turnX, this.#turnY, this.#joy]
     yield* [this.#puff, this.#lay, this.#exposure, this.#lagX, this.#lagY, this.#press]
@@ -464,6 +505,40 @@ class Rig {
       this.#rise = speed
       this.#squash.velocity += speed * 1.5
     })
+  }
+
+  /** Start to change into another figure, or turn around halfway. */
+  #change(figure: Figure) {
+    if (figure === (this.#next ?? this.#figure)) {
+      return
+    }
+
+    if (figure === this.#figure) {
+      this.#wear(figure)
+
+      return
+    }
+
+    if (!this.#next) {
+      this.#swapAt = this.#time + FOLD_TIME
+      this.#fold.motion = FOLDING
+      this.#top.motion = DUCKING
+
+      // The eyes are closed while they move to their new place.
+      this.#blinkAt = this.#time + FOLD_TIME * 0.4
+    }
+
+    this.#next = figure
+  }
+
+  /** Show a figure and let the body spring back. */
+  #wear(figure: Figure) {
+    this.#figure = figure
+    this.#next = null
+    this.pose.figure = figure
+    this.#fold.motion = UNFOLDING
+    this.#top.motion = RISING
+    this.#squash.motion = motion(...figure.spring)
   }
 
   #enter(state: AgentState) {
@@ -621,6 +696,15 @@ class Rig {
     const drowsy = state === 'asleep' && this.#since < NOD_OFF
     const glyph = GLYPHS[drowsy ? 'idle' : state]
     const joy = this.#joy.value
+    const { base, face, top } = this.#next ?? this.#figure
+
+    this.#fold.target = this.#next ? 1 : 0
+    this.#top.target = Math.max(top, this.#figure.top)
+    this.#base.target = base
+    this.#faceY.target = face.y
+    this.#faceWidth.target = face.width
+    this.#faceHeight.target = face.height
+    this.#faceEyes.target = face.eyes
 
     this.#tilt.target = rest.tilt * DEGREE
     this.#width.target = rest.width
@@ -723,6 +807,10 @@ class Rig {
       }
 
       this.#queue.splice(due, 1)[0]!.run()
+    }
+
+    if (this.#next && time >= this.#swapAt) {
+      this.#wear(this.#next)
     }
 
     // Follow the voice quickly and let go slowly.
@@ -864,18 +952,20 @@ class Rig {
     const breath = this.#breath.value * Math.sin(this.#breathPhase)
     const stretch = 1 + this.#squash.value + breath + clamp(this.#rise * 0.03, -0.05, 0.07)
     const pressed = 1 - 0.2 * press
+    const fold = this.#fold.value
     body.x = 0
     body.y = -this.#lift
     body.roll = this.#tilt.value * 0.45 + this.#sway.value * 0.35 - this.#pressX * press * 0.05
     body.lean = this.#tilt.value * 0.4 + this.#sway.value * 0.5 - this.#pressX * press * 0.04
     body.bend = this.#sway.value * 0.12 + this.#turnX.value * 0.0006
     body.dip = this.#dip.value
-    body.sx = (this.#width.value * (1 + 0.12 * press)) / Math.sqrt(Math.max(0.5, stretch))
-    body.sy = this.#height.value * stretch * pressed
+    body.sx =
+      ((this.#width.value * (1 + 0.12 * press)) / Math.sqrt(Math.max(0.5, stretch))) * (1 + 0.1 * fold)
+    body.sy = this.#height.value * stretch * pressed * (1 - FOLD * fold)
     body.turnX = Math.sin(this.#turnX.value * DEGREE) * 0.3
     body.turnY = -Math.sin(this.#turnY.value * DEGREE) * 0.24
 
-    const [x, y] = deform(body, CROWN.x, CROWN.y)
+    const [x, y] = deform(body, 0, this.#top.value)
     const speed = (x - this.#crownX) / STEP
     const pull = speed - this.#crownSpeed
 
@@ -889,6 +979,11 @@ class Rig {
     this.#lagY.target = clamp(this.#rise, -3, 3) * 0.2 - this.#squash.velocity * 0.1
     this.#floatX.target = x
 
+    // The head carries floating symbols along while its shape changes.
+    const perch = (GROUND - this.#top.value) * (1 - FOLD * fold)
+    this.#floatY.shift(this.#perch - perch)
+    this.#perch = perch
+
     // Symbols stay behind during a hop, which keeps them inside the canvas.
     this.#floatY.target = y + this.#lift * 0.75
   }
@@ -897,7 +992,7 @@ class Rig {
   #root(): Vector {
     const { wires } = this.#input.optics
     const attach = this.#attach.value
-    const [x, y] = deform(this.pose.body, CROWN.x, CROWN.y)
+    const [x, y] = deform(this.pose.body, 0, this.#top.value)
 
     return {
       x: lerp(this.#floatX.value, x, attach) + this.#wireX.value * lerp(wires, 1, attach),
@@ -937,6 +1032,7 @@ class Rig {
     // A wire that has been pulled into the head should not leave a stub.
     main.radius = Math.max(0, this.#wireRadius.value) * wires * clamp(this.#wireLength.value / 0.14)
     main.alpha = clamp(this.#wireLength.value / 0.06)
+    main.rooted = clamp(attach)
     main.swayX = this.#lagX.value * 0.5
     main.swayY = this.#lagY.value * 0.5
   }
@@ -966,13 +1062,15 @@ class Rig {
   #write() {
     const { fur, shadow, body } = this.pose
     const { listen, work, speak } = this.#loops
+    const { pile, trim } = this.#figure
     const press = Math.max(0, this.#press.value)
     this.#pomAnchor = this.#anchor()
     this.#writeEyes(press)
     this.#writeBits()
 
-    fur.length = FIBER_LENGTH * Math.max(0.4, this.#puff.value)
-    fur.lay = clamp(FIBER_LAY * this.#lay.value)
+    fur.length = (pile?.length ?? 0) * trim * Math.max(0.4, this.#puff.value)
+    fur.lay = clamp((pile?.lay ?? 0) * this.#lay.value)
+    fur.clump = pile?.clump ?? 0
     fur.exposure = this.#exposure.value
     fur.swayX = this.#lagX.value
     fur.swayY = this.#lagY.value
@@ -988,7 +1086,7 @@ class Rig {
 
     const height = clamp(this.#lift / 0.5)
     shadow.x = body.x + body.lean * 0.2
-    shadow.width = 1.12 * body.sx * (1 - 0.3 * height)
+    shadow.width = this.#base.value * body.sx * (1 - 0.3 * height)
     shadow.alpha = 0.36 * (1 - 0.6 * height)
   }
 
@@ -1001,6 +1099,7 @@ class Rig {
       roll: this.#roll.value,
     }
     const sockets = eyePoses(gaze, 1, 17)
+    const size = this.#faceEyes.value
 
     for (const [side, eye] of this.#eyes.entries()) {
       const pose = this.pose.eyes[side as 0 | 1]
@@ -1014,17 +1113,17 @@ class Rig {
       const tilt = get('tilt') * DEGREE
       const cos = Math.cos(tilt)
       const sin = Math.sin(tilt)
-      pose.x = socket.x
-      pose.y = socket.y
+      pose.x = socket.x * this.#faceWidth.value
+      pose.y = socket.y * this.#faceHeight.value + this.#faceY.value
       pose.ax = socket.a * cos + socket.c * sin
       pose.ay = socket.b * cos + socket.d * sin
       pose.bx = socket.c * cos - socket.a * sin
       pose.by = socket.d * cos - socket.b * sin
       pose.width =
-        Math.max(0.02, get('width') * (1 + 0.1 * lid + 0.12 * squeeze)) * lerp(1, optics.eyes, 0.8)
-      const height = Math.max(0.03, get('height')) * optics.eyes
-      pose.height = Math.max(Math.min(height, 0.055 * optics.eyes), height * open)
-      pose.bend = get('bend') * optics.eyes - 0.03 * lid * clamp(get('height') * 4 - 0.4)
+        Math.max(0.02, get('width') * (1 + 0.1 * lid + 0.12 * squeeze)) * lerp(1, optics.eyes, 0.8) * size
+      const height = Math.max(0.03, get('height')) * optics.eyes * size
+      pose.height = Math.max(Math.min(height, 0.055 * optics.eyes * size), height * open)
+      pose.bend = get('bend') * optics.eyes * size - 0.03 * lid * clamp(get('height') * 4 - 0.4)
       pose.lid = clamp(get('lid')) * open
       pose.slant = Math.tan(get('slant') * DEGREE)
       pose.alpha = 1
@@ -1177,5 +1276,5 @@ function drawSnore(wire: WirePose, cx: number, cy: number, size: number, tilt: n
   wire.length = size * 3.5
 }
 
-export { CROWN, Rig }
+export { Rig }
 export type { Gesture, Optics, RigInput, Vector }

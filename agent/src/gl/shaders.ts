@@ -1,8 +1,5 @@
 import { GROUND } from '../body.js'
-import { MAX_STROKES, WIRE_POINTS } from '../pose.js'
-
-/** Ribbon segments per body fiber. */
-const FIBER_SEGMENTS = 5
+import { WIRE_POINTS } from '../pose.js'
 
 /** Ribbon segments per wire fiber. */
 const WIRE_SEGMENTS = 3
@@ -15,6 +12,25 @@ precision highp int;
 const COLOR = `
 vec3 toDisplay(vec3 c) {
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+`
+
+const NOISE = `
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+float grain(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
 }
 `
 
@@ -43,141 +59,12 @@ vec4 project(vec2 p) {
 }
 `
 
-const SKIN_VERTEX = `${HEADER}${BODY}${COLOR}
-layout(location = 0) in vec3 aRoot;
-layout(location = 1) in vec3 aNormal;
-uniform vec3 uLight;
-uniform vec3 uDeep;
-uniform vec3 uBase;
-uniform float uExposure;
-out vec4 vColor;
-
-void main() {
-  vec2 p = aRoot.xy * 0.99 + uTurn * aRoot.z;
-  float wrap = dot(aNormal, uLight) * 0.5 + 0.5;
-  vec3 color = mix(uDeep * 0.7, uBase * 0.6, wrap * wrap) * uExposure;
-  vColor = vec4(toDisplay(color), smoothstep(0.0, 0.07, aNormal.z));
-  gl_Position = project(deform(p));
-}
-`
-
 const SKIN_FRAGMENT = `${HEADER}
 in vec4 vColor;
 out vec4 color;
 
 void main() {
   color = vec4(vColor.rgb * vColor.a, vColor.a);
-}
-`
-
-const FIBER_VERTEX = `${HEADER}${BODY}${COLOR}
-const float FLOOR = ${(GROUND + 0.01).toFixed(4)};
-layout(location = 0) in vec4 aRoot;
-layout(location = 1) in vec4 aNormal;
-layout(location = 2) in vec4 aComb;
-layout(location = 3) in vec4 aRandom;
-uniform vec4 uFur;
-uniform vec4 uSway;
-uniform vec4 uRipple;
-uniform vec4 uSwirl;
-uniform vec4 uPress;
-uniform vec4 uStrokes[${MAX_STROKES}];
-uniform vec3 uLight;
-uniform vec3 uDeep;
-uniform vec3 uBase;
-uniform vec3 uTip;
-uniform vec3 uRim;
-uniform float uExposure;
-uniform float uSoft;
-out vec3 vColor;
-out vec3 vEdge;
-
-void main() {
-  float s = float(gl_VertexID >> 1) / ${FIBER_SEGMENTS.toFixed(1)};
-  float side = float(gl_VertexID & 1) * 2.0 - 1.0;
-  vec2 at = aRoot.xy;
-  vec3 normal = aNormal.xyz;
-  vec2 comb = aComb.xy;
-  float fiber = uFur.x * aRoot.w;
-  float lay = uFur.y;
-  float glow = 0.0;
-
-  // Every influence below is a push on the tip, in fiber lengths.
-  vec2 push = uSway.xy;
-  push += uSway.z * vec2(
-    sin(uSway.w * 1.7 + at.x * 3.1 + at.y * 1.3 + aRandom.z * 1.6),
-    0.5 * cos(uSway.w * 1.3 + at.y * 3.7 + aRandom.z * 1.9)
-  );
-
-  float ring = length(at);
-  float crest = uRipple.x * sin(ring * uRipple.y - uRipple.z) * smoothstep(0.02, 0.3, ring);
-  push += at / max(ring, 0.05) * crest * 0.9;
-  fiber *= 1.0 + 0.3 * crest;
-  glow += max(crest, 0.0) * 0.8;
-
-  float gust = uSwirl.x * exp(uSwirl.z * (cos(atan(at.y, at.x) - uSwirl.y) - 1.0)) * smoothstep(0.1, 0.55, ring);
-  push += vec2(-at.y, at.x) * gust * 1.3;
-  glow += gust * 0.45;
-
-  float parted = 0.0;
-
-  for (int i = 0; i < ${MAX_STROKES}; i++) {
-    vec2 d = at - uStrokes[i].xy;
-    float near = exp(-dot(d, d) * 24.0);
-    push += uStrokes[i].zw * near;
-    parted += length(uStrokes[i].zw) * near;
-  }
-
-  vec2 away = at - uPress.xy;
-  float dent = uPress.z * exp(-dot(away, away) * uPress.w);
-  push += away * 4.0 * dent;
-  fiber *= 1.0 - 0.3 * dent;
-
-  push /= 1.0 + 0.55 * length(push);
-
-  vec2 origin = at + uTurn * max(aRoot.z, 0.0);
-  vec2 a = fiber * mix(normal.xy, comb, lay * 0.8);
-  vec2 b = fiber * (comb * lay * 0.3 - normal.xy * 0.12 + push * 0.85) + aComb.zw * uFur.z;
-  float curl = fiber * 0.07 * sin(s * 5.2 + aRandom.z * 6.283) * s;
-  vec2 across = normalize(vec2(-a.y, a.x) + 1e-5);
-  vec2 p = origin + a * s + b * s * s + across * curl;
-  vec2 along = normalize(a + 2.0 * b * s + 1e-5);
-  vec2 q = deform(p);
-  vec2 tangent = normalize(deform(p + along * 0.01) - q);
-
-  // The floor flattens fibers that would poke through it.
-  float below = max(q.y - FLOOR, 0.0);
-  q.y -= below * 0.8;
-
-  // Keep subpixel fibers one pixel wide and lower their coverage instead.
-  float wanted = 0.5 * uFur.w * aNormal.w * uPx * mix(1.0, 0.24, s * s);
-  float width = max(wanted, 0.55);
-  float coverage = min(1.0, wanted / width) * (1.0 - smoothstep(0.82, 1.0, s) * 0.75);
-  vEdge = vec3(side * (width + 0.8), width, coverage);
-  gl_Position = project(q + vec2(-tangent.y, tangent.x) * vEdge.x / uPx);
-
-  vec3 strand = normalize(vec3(a + 2.0 * b * s, fiber * normal.z * (1.0 - 0.85 * lay * s) + 1e-4));
-  vec3 facing = normalize(normal + strand * 0.35);
-  float wrap = clamp(dot(facing, uLight) * 0.5 + 0.5, 0.0, 1.0);
-  float lit = wrap * wrap;
-  float open = smoothstep(0.0, 0.8, s);
-  vec3 color = mix(uDeep, uBase, mix(open, 1.0, uSoft) * (0.3 + 0.7 * wrap));
-  color = mix(color, uTip, smoothstep(0.35 - 0.3 * uSoft, 1.0, s) * clamp(lit * 0.8 + glow, 0.0, 0.95));
-
-  vec3 halfway = normalize(uLight + vec3(0.0, 0.0, 1.0));
-  float slope = dot(strand, halfway);
-  float sheen = pow(sqrt(max(0.0, 1.0 - slope * slope)), 26.0);
-  color += uTip * sheen * 0.16 * lit * open;
-
-  float outline = 1.0 - clamp(normal.z * 1.35, 0.0, 1.0);
-  float back = clamp(dot(normal.xy, normalize(uLight.xy)), 0.0, 1.0);
-  color = mix(color, uRim, outline * outline * back * back * smoothstep(0.1, 0.9, s) * 0.85);
-
-  float shade = 1.0 + open * 0.2 * aRandom.x + 0.13 * aRandom.w;
-  shade *= mix(0.72, 1.06, smoothstep(0.8, -0.6, normal.y));
-  shade *= 1.0 - 0.5 * dent;
-  shade *= 1.0 + 0.1 * parted;
-  vColor = toDisplay(color * shade * uExposure);
 }
 `
 
@@ -236,8 +123,10 @@ float eyeDistance(vec2 q, vec2 extent, float bend, vec2 lid) {
 }
 `
 
+// uSocket holds the offset away from the light, the reach, the strength and the brightness.
 const EYE_SHADOW_FRAGMENT = `${HEADER}${COLOR}${EYE_DISTANCE}
 uniform vec3 uDeep;
+uniform vec4 uSocket;
 in vec2 vLocal;
 in vec2 vLight;
 flat in vec4 vShape;
@@ -245,13 +134,13 @@ flat in vec3 vLid;
 out vec4 color;
 
 void main() {
-  float d = eyeDistance(vLocal + vLight * 0.035, vShape.xy, vShape.z, vLid.xy);
-  float alpha = (1.0 - smoothstep(-0.03, 0.13, d)) * 0.78 * vShape.w;
-  color = vec4(toDisplay(uDeep * 0.32) * alpha, alpha);
+  float d = eyeDistance(vLocal + vLight * uSocket.x, vShape.xy, vShape.z, vLid.xy);
+  float alpha = (1.0 - smoothstep(-0.03, uSocket.y, d)) * uSocket.z * vShape.w;
+  color = vec4(toDisplay(uDeep * uSocket.w) * alpha, alpha);
 }
 `
 
-const EYE_FRAGMENT = `${HEADER}${COLOR}${EYE_DISTANCE}
+const EYE_FRAGMENT = `${HEADER}${COLOR}${NOISE}${EYE_DISTANCE}
 uniform float uPx;
 uniform vec3 uFelt;
 uniform vec3 uFeltShade;
@@ -260,23 +149,6 @@ in vec2 vLight;
 flat in vec4 vShape;
 flat in vec3 vLid;
 out vec4 color;
-
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-
-float grain(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
 
 void main() {
   float d = eyeDistance(vLocal, vShape.xy, vShape.z, vLid.xy);
@@ -349,7 +221,7 @@ void main() {
 
   // Twisted wire leaves a spiral of longer fibers, like a pipe cleaner.
   float twist = 0.5 + 0.5 * sin(t / radius * 2.6 + atan(aFiber.z, aFiber.y) + aFiber.w);
-  float fiber = radius * (0.66 + 0.26 * twist * uWire.w) * aRandom.w;
+  float fiber = radius * (0.66 + 0.26 * twist * uWire.w) * aRandom.w * uTuft.w;
   vec2 lean = forward * 0.32 * uWire.w + aRandom.xy * mix(0.4, 0.9, max(normal.z, 0.0));
   vec2 a = (normal.xy + lean * mix(0.35, 0.85, max(normal.z, 0.0))) * fiber;
   vec2 b = (lean * 0.4 + uTuft.xy) * fiber;
@@ -429,26 +301,30 @@ void main() {
 
 const SHADOW_FRAGMENT = `${HEADER}
 uniform vec4 uShadow;
+uniform vec3 uTint;
 in vec2 vLocal;
 out vec4 color;
 
 void main() {
   float d = clamp(1.0 - length(vLocal), 0.0, 1.0);
-  color = vec4(0.0, 0.0, 0.0, d * d * (3.0 - 2.0 * d) * uShadow.z);
+  float alpha = d * d * (3.0 - 2.0 * d) * uShadow.z;
+  color = vec4(uTint * alpha, alpha);
 }
 `
 
 export {
+  BODY,
+  COLOR,
+  EYE_DISTANCE,
   EYE_FRAGMENT,
   EYE_SHADOW_FRAGMENT,
   EYE_VERTEX,
-  FIBER_SEGMENTS,
-  FIBER_VERTEX,
+  HEADER,
+  NOISE,
   RIBBON_FRAGMENT,
   SHADOW_FRAGMENT,
   SHADOW_VERTEX,
   SKIN_FRAGMENT,
-  SKIN_VERTEX,
   WIRE_CORE_FRAGMENT,
   WIRE_CORE_VERTEX,
   WIRE_SEGMENTS,

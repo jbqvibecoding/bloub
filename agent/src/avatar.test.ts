@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentAvatar, STATE_IDS, defineAgentAvatar } from './index.js'
+import { AgentAvatar, MATERIAL_IDS, SHAPE_IDS, STATE_IDS, defineAgentAvatar } from './index.js'
+import { readAttributes } from './element.js'
 import { manualClock } from '../../tests/helpers/clock.js'
-import type { AgentAvatarElement } from './index.js'
+import type { AgentAvatarElement, AgentAvatarOptions } from './index.js'
 
 // happy-dom has no canvas. Count the drawing calls that matter and ignore the rest.
 const paint = {
@@ -119,20 +120,54 @@ describe('AgentAvatar', () => {
     avatar.destroy()
   })
 
+  it('changes shape and material and falls back to the default', () => {
+    const clock = manualClock()
+    const avatar = mount({ shape: 'triangle', material: 'clay' })
+    const other = mount()
+    vi.spyOn(avatar.canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 300,
+    } as DOMRect)
+
+    // The upper right shoulder belongs to a round body and lies beside a triangle.
+    expect(avatar.contains(150, 190)).toBe(true)
+    expect(avatar.contains(222, 140)).toBe(false)
+    avatar.update({ shape: undefined, material: undefined })
+    expect(avatar.contains(222, 140)).toBe(true)
+    expect(avatar.outline).toBe(other.outline)
+
+    for (const shape of SHAPE_IDS) {
+      for (const material of MATERIAL_IDS) {
+        avatar.update({ shape, material })
+        frame(clock, 200)
+      }
+    }
+
+    avatar.update({ shape: 'pyramid' as never, material: 'gold' as never })
+    expect(avatar.outline).toBe(other.outline)
+    avatar.destroy()
+    other.destroy()
+  })
+
   it('stops the animation loop with reduced motion', () => {
     const clock = manualClock()
     const avatar = mount({ motion: 'reduced', finish: 'flat' })
     frame(clock, 400)
     expect(animating(clock)).toBe(false)
 
-    // A new state dissolves in, then the loop stops again.
-    const before = paint.fills
-    avatar.update({ state: 'success' })
-    expect(paint.fills).toBeGreaterThan(before)
-    frame(clock, 600)
-    expect(animating(clock)).toBe(true)
-    frame(clock, 800)
-    expect(animating(clock)).toBe(false)
+    // A new state or shape dissolves in, then the loop stops again.
+    for (const [i, change] of [{ state: 'success' }, { shape: 'cloud' }, { material: 'jelly' }].entries()) {
+      const before = paint.fills
+      avatar.update(change as Partial<AgentAvatarOptions>)
+      expect(paint.fills).toBeGreaterThan(before)
+      frame(clock, 600 + i * 1000)
+      expect(animating(clock)).toBe(true)
+      frame(clock, 800 + i * 1000)
+      expect(animating(clock)).toBe(false)
+    }
+
     avatar.destroy()
   })
 
@@ -176,7 +211,10 @@ describe('<agent-avatar>', () => {
     expect(canvas.style.width).toBe('64px')
 
     element.setAttribute('state', 'success')
+    element.setAttribute('shape', 'ghost')
+    element.setAttribute('material', 'felt')
     expect(canvas.getAttribute('aria-label')).toBe('Agent: Done')
+    expect(readAttributes(element)).toMatchObject({ shape: 'ghost', material: 'felt', size: 64 })
     element.level = 0.4
     expect(element.level).toBe(0.4)
 

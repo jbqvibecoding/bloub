@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, Tray, app, nativeImage, screen } from 'electron'
-import { FULL, touchesBody } from './flat.js'
+import { resolveFigure } from './figure.js'
+import { FULL } from './flat.js'
 import { STATES } from './states.js'
+import { touches } from './touch.js'
 import type { Menu, Point } from 'electron'
 import type { AvatarMessage, HostMessage, HostOptions } from './bridge.js'
 import type { Gesture } from './rig.js'
@@ -266,7 +268,8 @@ class AgentCompanion {
     // A press that slides off the body still belongs to the character.
     if (!this.#grip) {
       const scale = FULL.size / this.#size
-      const solid = touchesBody(point.x * scale + FULL.x, point.y * scale + FULL.y)
+      const figure = resolveFigure(this.#options.shape, this.#options.material)
+      const solid = touches(figure, point.x * scale + FULL.x, point.y * scale + FULL.y)
 
       if (solid !== this.#solid) {
         this.#solid = solid
