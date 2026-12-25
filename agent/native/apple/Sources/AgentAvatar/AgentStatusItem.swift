@@ -15,8 +15,14 @@
       }
     }
 
-    public init(state: AgentState = .idle) {
+    private let label: (AgentState) -> String
+
+    /// - Parameters:
+    ///   - state: What the agent is doing.
+    ///   - label: Describes a state in the tooltip and to VoiceOver. Defaults to English.
+    public init(state: AgentState = .idle, label: @escaping (AgentState) -> String = { $0.label }) {
       self.state = state
+      self.label = label
       item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
       refresh()
     }
@@ -25,8 +31,8 @@
       let image = Bundle.module.image(forResource: "menubar-\(state.rawValue)")
       image?.isTemplate = true
       item.button?.image = image
-      item.button?.toolTip = state.label
-      item.button?.setAccessibilityLabel(state.label)
+      item.button?.toolTip = label(state)
+      item.button?.setAccessibilityLabel(label(state))
     }
   }
 #endif

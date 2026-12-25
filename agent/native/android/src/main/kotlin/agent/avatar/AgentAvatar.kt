@@ -15,6 +15,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  *
  * @param progress Completed share of the task from 0 to 1 while working, if known.
  * @param coat Name of a preset coat or a color such as `#4f6bff`.
+ * @param label Describes the state to assistive technology. `null` does so in English.
  * @param controller Sends loudness and reactions to this avatar.
  */
 @Composable
@@ -23,6 +24,7 @@ fun AgentAvatar(
     modifier: Modifier = Modifier,
     progress: Float? = null,
     coat: String = "blue",
+    label: String? = null,
     controller: AgentAvatarController? = null,
     onTap: (() -> Unit)? = null,
 ) {
@@ -37,6 +39,7 @@ fun AgentAvatar(
             view.state = state
             view.progress = progress
             view.coat = coat
+            view.accessibleName = label
             view.onTap = onTap
             controller?.attach(view)
         },

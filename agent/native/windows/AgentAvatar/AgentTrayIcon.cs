@@ -7,10 +7,14 @@ namespace AgentAvatar;
 public sealed class AgentTrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon = new();
+    private readonly Func<AgentState, string> _label;
     private AgentState _state;
 
-    public AgentTrayIcon(AgentState state = AgentState.Idle)
+    /// <param name="state">What the agent is doing.</param>
+    /// <param name="label">Describes a state in the tooltip. Defaults to English.</param>
+    public AgentTrayIcon(AgentState state = AgentState.Idle, Func<AgentState, string>? label = null)
     {
+        _label = label ?? (value => value.Label());
         _icon.MouseClick += (_, e) =>
         {
             if (e.Button == MouseButtons.Left)
@@ -33,7 +37,7 @@ public sealed class AgentTrayIcon : IDisposable
             _state = value;
             var previous = _icon.Icon;
             _icon.Icon = Load(value);
-            _icon.Text = value.Label();
+            _icon.Text = _label(value);
             previous?.Dispose();
         }
     }

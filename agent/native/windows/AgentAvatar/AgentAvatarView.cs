@@ -109,6 +109,16 @@ public sealed class AgentAvatarView : Decorator, IDisposable
         _web = null;
     }
 
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.Property == AutomationProperties.NameProperty)
+        {
+            ScheduleUpdate();
+        }
+    }
+
     private static DependencyProperty Option<T>(string name, T value) =>
         DependencyProperty.Register(
             name,

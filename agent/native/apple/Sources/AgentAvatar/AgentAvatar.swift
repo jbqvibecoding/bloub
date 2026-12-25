@@ -10,6 +10,7 @@ public struct AgentAvatar: View {
   private let state: AgentState
   private let progress: Double?
   private let color: String
+  private let label: String?
   private let controller: AgentAvatarController?
   private let action: (() -> Void)?
 
@@ -17,18 +18,21 @@ public struct AgentAvatar: View {
   ///   - state: What the agent is doing.
   ///   - progress: Completed share of the task from 0 to 1 while `working`, if known.
   ///   - color: Name of a preset coat or a color such as `#4f6bff`.
+  ///   - label: Describes the state to VoiceOver. Defaults to English.
   ///   - controller: Sends loudness and reactions to this avatar.
   ///   - action: Called after a click or tap on the character.
   public init(
     _ state: AgentState,
     progress: Double? = nil,
     color: String = "blue",
+    label: String? = nil,
     controller: AgentAvatarController? = nil,
     action: (() -> Void)? = nil
   ) {
     self.state = state
     self.progress = progress
     self.color = color
+    self.label = label
     self.controller = controller
     self.action = action
   }
@@ -37,7 +41,7 @@ public struct AgentAvatar: View {
     AvatarHost(state: state, progress: progress, color: color, controller: controller, action: action)
       .aspectRatio(1, contentMode: .fit)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text(state.label))
+      .accessibilityLabel(Text(label ?? state.label))
       .accessibilityAddTraits(action == nil ? .isImage : .isButton)
       .accessibilityAction { action?() }
   }
