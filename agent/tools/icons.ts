@@ -37,15 +37,8 @@ const LAYER: Framing = { x: -1.08, y: -1.02, size: 2.16 }
 /** The whole character inside the safe zone of an Android launcher icon. */
 const SAFE: Framing = { x: -2.35, y: -2.7, size: 4.7 }
 
-const BACKDROP = ['#3f5af0', '#2a3fc4'] as const
-
-/** The coat at night. */
-const NIGHT = {
-  color: '#3148c8',
-  tips: '#4f9fd8',
-  eyes: '#fff3dc',
-  pom: '#ffd89b',
-}
+/** Preset coat or hex color of the colored icons, for example `pnpm icons coral`. */
+const COAT = process.argv[2] ?? 'blue'
 
 function write(path: string, data: string | Uint8Array) {
   mkdirSync(dirname(path), {
@@ -119,6 +112,11 @@ await page.addScriptTag({
 
 const { states, FULL, PEEK } = await page.evaluate(() => (window as never as IconPage).constants)
 
+const { coat, backdrop, night, nightBackdrop } = await page.evaluate(
+  (name) => (window as never as IconPage).createColors(name),
+  COAT,
+)
+
 async function draw(still: Still) {
   const data = Buffer.from(
     await page.evaluate((input) => (window as never as IconPage).drawStill(input), still),
@@ -140,7 +138,7 @@ for (const state of states) {
   ] as const) {
     const png = await draw({
       state,
-      coat: 'blue',
+      coat,
       framing: PEEK,
       optics: TINY,
       size,
@@ -159,7 +157,7 @@ for (const state of states) {
       size,
       png: await draw({
         state,
-        coat: 'blue',
+        coat,
         framing: PEEK,
         optics: TINY,
         size,
@@ -187,14 +185,14 @@ for (const part of ['coat', 'eyes'] as const) {
     resolve(ANDROID, `drawable-nodpi/agent_launcher_${name}.webp`),
     await draw({
       state: 'idle',
-      coat: 'blue',
+      coat,
       framing: LAYER,
       optics: FACE_OPTICS,
       finish: 'fur',
       size: 432,
       part,
       type: 'image/webp',
-      ...(part === 'coat' && { background: BACKDROP }),
+      ...(part === 'coat' && { background: backdrop }),
     }),
   )
 }
@@ -219,10 +217,10 @@ write(
 function drawIcon(size: number, options: Partial<Still>) {
   return draw({
     state: 'idle',
-    coat: 'blue',
+    coat,
     framing: FACE,
     optics: size < 48 ? { eyes: 1.5, wires: 1 } : FACE_OPTICS,
-    background: BACKDROP,
+    background: backdrop,
     finish: 'fur',
     size,
     ...options,
@@ -268,10 +266,7 @@ write(
 
 // iOS app icon. The system rounds the corners and tints the gray version.
 write(resolve(catalog, 'ios.png'), await drawIcon(1024, {}))
-write(
-  resolve(catalog, 'ios-dark.png'),
-  await drawIcon(1024, { coat: NIGHT, background: ['#1c2a86', '#121a5c'] }),
-)
+write(resolve(catalog, 'ios-dark.png'), await drawIcon(1024, { coat: night, background: nightBackdrop }))
 write(resolve(catalog, 'ios-tinted.png'), await drawIcon(1024, { gray: true }))
 
 const appearances = ['ios.png', 'ios-dark.png', 'ios-tinted.png'].map((filename, i) => ({
@@ -304,7 +299,7 @@ for (const state of states) {
     resolve(APP, `stills/${state}.png`),
     await draw({
       state,
-      coat: 'blue',
+      coat,
       framing: FULL,
       optics: { eyes: 1.1, wires: 1.08 },
       finish: 'fur',

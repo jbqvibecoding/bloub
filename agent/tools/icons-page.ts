@@ -1,6 +1,7 @@
-import { createPalette, resolveCoat } from '../src/coats.js'
+import { COATS, createPalette, resolveCoat } from '../src/coats.js'
 import { FULL, PEEK, UNIT, drawFlat, paintFlat } from '../src/flat.js'
 import { FurRenderer } from '../src/gl/renderer.js'
+import { createRamp, fit, parseHex, toHex, toLch } from '../src/ramp.js'
 import { Rig } from '../src/rig.js'
 import { STATE_IDS } from '../src/states.js'
 import type { Coat } from '../src/coats.js'
@@ -32,6 +33,16 @@ interface Still {
 
 type VectorStill = Pick<Still, 'state' | 'framing' | 'optics' | 'size'>
 
+/** Colors of the app icon. */
+interface IconColors {
+  coat: Coat
+  /** Color between the fibers at the top and the bottom. */
+  backdrop: readonly [string, string]
+  /** The same coat for the dark icon on iOS. */
+  night: Coat
+  nightBackdrop: readonly [string, string]
+}
+
 /** Functions that `icons.ts` calls in the browser. */
 interface IconPage {
   constants: {
@@ -39,6 +50,8 @@ interface IconPage {
     FULL: Framing
     PEEK: Framing
   }
+  /** Derive all colors from a preset coat or a hex color. */
+  createColors(coat: string): IconColors
   /** Return the image in Base64. */
   drawStill(still: Still): string
   /** Return an Android vector drawable. */
@@ -47,6 +60,33 @@ interface IconPage {
 
 /** Fur needs several samples per pixel to stay smooth. */
 const OVERSAMPLING = 2
+
+/** Scale the lightness and the chroma of a color. */
+function shade(color: string, lightness: number, chroma: number) {
+  const [l, c, h] = toLch(parseHex(color))
+
+  return toHex(fit([l * lightness, c * chroma, h]))
+}
+
+function createColors(name: string): IconColors {
+  const coat = resolveCoat(name)
+  const { color } = coat
+
+  if (name !== 'blue' && coat === COATS.blue) {
+    throw new Error(`${name} is neither a preset coat nor a color such as #4f6bff.`)
+  }
+
+  return {
+    coat,
+    backdrop: [shade(color, 0.92, 1), shade(color, 0.75, 0.93)],
+    night: {
+      ...coat,
+      color: shade(color, 0.79, 0.9),
+      tips: shade(coat.tips ?? toHex(createRamp(color).tip), 0.79, 1),
+    },
+    nightBackdrop: [shade(color, 0.58, 0.69), shade(color, 0.44, 0.53)],
+  }
+}
 
 function createCanvas(size: number, opaque = false) {
   const canvas = document.createElement('canvas')
@@ -290,6 +330,7 @@ const page: IconPage = {
     FULL,
     PEEK,
   },
+  createColors,
   drawStill,
   drawVector,
 }
