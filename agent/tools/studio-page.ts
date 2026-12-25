@@ -2,23 +2,34 @@ import { COATS, createPalette, resolveCoat } from '../src/coats.js'
 import { createFigure } from '../src/figure.js'
 import { FULL, UNIT, drawFlat, framePeek, paintFlat } from '../src/flat.js'
 import { FurRenderer } from '../src/gl/renderer.js'
+import { MATERIAL_IDS, isAgentMaterial } from '../src/materials.js'
 import { createRamp, fit, parseHex, toHex, toLch } from '../src/ramp.js'
 import { Rig } from '../src/rig.js'
+import { SHAPE_IDS, isAgentShape } from '../src/shapes.js'
 import { STATE_IDS } from '../src/states.js'
 import type { Coat } from '../src/coats.js'
 import type { Framing } from '../src/flat.js'
+import type { AgentMaterial } from '../src/materials.js'
 import type { Optics } from '../src/rig.js'
+import type { AgentShape } from '../src/shapes.js'
 import type { AgentState } from '../src/states.js'
 
-/** One still image of the character. */
-interface Still {
-  state: AgentState
+/** What the character looks like. */
+interface Look {
   coat: string | Coat
+  shape: AgentShape
+  material: AgentMaterial
+}
+
+/** One still image of the character. */
+interface Still extends Look {
+  state: AgentState
   framing: Framing
   optics: Optics
   /** Final width and height in pixels. */
   size: number
-  finish: 'fur' | 'flat' | 'mono'
+  /** Draw the material itself, flat colors, or a single color that the system replaces. */
+  finish: 'material' | 'flat' | 'mono'
   shadow?: boolean
   /** Colors behind the character from top to bottom. */
   background?: readonly [string, string]
@@ -28,15 +39,23 @@ interface Still {
   gray?: boolean
   /** Cut out a rounded tile. macOS icons also need a margin and a shadow around it. */
   tile?: 'mac' | 'windows'
-  /** Return compressed WebP, a PNG with full color, or bare pixels for the smaller encoder. */
+  /** Return a finished image, or bare pixels for the encoder in `png.ts`. */
   type?: 'image/webp' | 'image/png' | 'pixels'
 }
 
-type VectorStill = Pick<Still, 'state' | 'framing' | 'optics' | 'size'>
+type VectorStill = Pick<Still, 'state' | 'shape' | 'material' | 'framing' | 'optics' | 'size'>
 
-/** Colors of the app icon. */
-interface IconColors {
-  coat: Coat
+/** One picture of a sheet with the name below it. */
+interface Sample {
+  name: string
+  still: Still
+}
+
+/** Everything that the icons take from the look of the character. */
+interface IconLook {
+  look: Look
+  /** The head for menu bars and notification areas. */
+  peek: Framing
   /** Color between the fibers at the top and the bottom. */
   backdrop: readonly [string, string]
   /** The same coat for the dark icon on iOS. */
@@ -44,23 +63,29 @@ interface IconColors {
   nightBackdrop: readonly [string, string]
 }
 
-/** Functions that `icons.ts` calls in the browser. */
-interface IconPage {
-  constants: {
+/** Functions that the tools call in the browser. */
+interface StudioPage {
+  getConstants(): {
     states: readonly AgentState[]
+    shapes: readonly AgentShape[]
+    materials: readonly AgentMaterial[]
     FULL: Framing
-    PEEK: Framing
   }
-  /** Derive all colors from a preset coat or a hex color. */
-  createColors(coat: string): IconColors
+  /** Check the names of a look and derive the colors of its icons. */
+  createLook(coat: string, shape: string, material: string): IconLook
   /** Return the image in Base64. */
   drawStill(still: Still): string
   /** Return an Android vector drawable. */
   drawVector(still: VectorStill): string
+  /** Arrange stills in rows and return them as WebP in Base64. */
+  drawSheet(samples: readonly Sample[], columns: number): string
 }
 
 /** Fur needs several samples per pixel to stay smooth. */
 const OVERSAMPLING = 2
+
+/** Height of a line with names in a sheet, relative to the pictures above it. */
+const CAPTION = 0.2
 
 /** Scale the lightness and the chroma of a color. */
 function shade(color: string, lightness: number, chroma: number) {
@@ -69,7 +94,7 @@ function shade(color: string, lightness: number, chroma: number) {
   return toHex(fit([l * lightness, c * chroma, h]))
 }
 
-function createColors(name: string): IconColors {
+function createLook(name: string, shape: string, material: string): IconLook {
   const coat = resolveCoat(name)
   const { color } = coat
 
@@ -77,8 +102,21 @@ function createColors(name: string): IconColors {
     throw new Error(`${name} is neither a preset coat nor a color such as #4f6bff.`)
   }
 
+  if (!isAgentShape(shape)) {
+    throw new Error(`${shape} is not a shape. Choose ${SHAPE_IDS.join(', ')}.`)
+  }
+
+  if (!isAgentMaterial(material)) {
+    throw new Error(`${material} is not a material. Choose ${MATERIAL_IDS.join(', ')}.`)
+  }
+
   return {
-    coat,
+    look: {
+      coat,
+      shape,
+      material,
+    },
+    peek: framePeek(createFigure(shape, material)),
     backdrop: [shade(color, 0.92, 1), shade(color, 0.75, 0.93)],
     night: {
       ...coat,
@@ -156,9 +194,10 @@ function tilePath(size: number) {
   return path
 }
 
-function createPose(state: AgentState, optics: Optics) {
+function createPose({ state, shape, material, optics }: VectorStill) {
   return new Rig({
     state,
+    figure: createFigure(shape, material),
     progress: state === 'working' ? 0.7 : null,
     level: null,
     look: null,
@@ -171,12 +210,12 @@ function createPose(state: AgentState, optics: Optics) {
 let renderer: FurRenderer | null = null
 
 function drawCharacter(still: Still, size: number) {
-  const { state, coat, framing, optics, finish, part, shadow = false } = still
+  const { coat, framing, finish, part, shadow = false } = still
   const { canvas, context } = createCanvas(size)
   const palette = createPalette(resolveCoat(coat))
-  const pose = createPose(state, optics)
+  const pose = createPose(still)
 
-  if (finish !== 'fur') {
+  if (finish !== 'material') {
     paintFlat(context, drawFlat(pose, palette, finish === 'mono' ? { mono: '#000000' } : {}), framing, size)
 
     return canvas
@@ -228,10 +267,10 @@ function drawCharacter(still: Still, size: number) {
   return canvas
 }
 
-/** Draw one image and return it in Base64. */
-function drawStill(still: Still) {
-  const { size, finish, background, tile, gray = false, type = 'pixels' } = still
-  const large = size * (finish === 'fur' ? Math.max(OVERSAMPLING, Math.ceil(128 / size)) : 1)
+/** Draw one image at its final size. */
+function paintStill(still: Still) {
+  const { size, finish, background, tile, gray = false } = still
+  const large = size * (finish === 'material' ? Math.max(OVERSAMPLING, Math.ceil(128 / size)) : 1)
   const opaque = background !== undefined && !tile
   const { canvas, context } = createCanvas(large, opaque)
 
@@ -268,7 +307,19 @@ function drawStill(still: Still) {
 
   context.drawImage(drawCharacter(still, inner), 0, 0)
 
-  const image = shrink(canvas, size, opaque)
+  return shrink(canvas, size, opaque)
+}
+
+/** Encode a canvas without the prefix of a data URL. */
+function encode(canvas: HTMLCanvasElement, type: 'image/webp' | 'image/png') {
+  const url = canvas.toDataURL(type, 0.86)
+
+  return url.slice(url.indexOf(',') + 1)
+}
+
+function drawStill(still: Still) {
+  const { size, type = 'pixels' } = still
+  const image = paintStill(still)
 
   if (type === 'pixels') {
     const { data } = image.getContext('2d')!.getImageData(0, 0, size, size)
@@ -277,14 +328,36 @@ function drawStill(still: Still) {
     return (new Uint8Array(data.buffer) as Uint8Array & { toBase64(): string }).toBase64()
   }
 
-  const url = image.toDataURL(type, 0.86)
+  return encode(image, type)
+}
 
-  return url.slice(url.indexOf(',') + 1)
+function drawSheet(samples: readonly Sample[], columns: number) {
+  const { size } = samples[0]!.still
+  const height = Math.round(size * (1 + CAPTION))
+  const canvas = document.createElement('canvas')
+  canvas.width = columns * size
+  canvas.height = Math.ceil(samples.length / columns) * height
+  const context = canvas.getContext('2d')!
+  context.textAlign = 'center'
+  context.font = `${Math.round(size * 0.11)}px system-ui, sans-serif`
+
+  // This gray is readable on light and dark pages.
+  context.fillStyle = '#7b8194'
+
+  for (const [i, { name, still }] of samples.entries()) {
+    const x = (i % columns) * size
+    const y = Math.floor(i / columns) * height
+    context.drawImage(paintStill(still), x, y)
+    context.fillText(name, x + size / 2, y + size * 1.1)
+  }
+
+  return encode(canvas, 'image/webp')
 }
 
 /** Write the character as an Android vector. Android reads only the alpha of notification icons. */
-function drawVector({ state, framing, optics, size }: VectorStill) {
-  const shapes = drawFlat(createPose(state, optics), createPalette(resolveCoat()), {
+function drawVector(still: VectorStill) {
+  const { framing, size } = still
+  const shapes = drawFlat(createPose(still), createPalette(resolveCoat()), {
     mono: '#FFFFFFFF',
   })
   const paths = shapes.map(({ d, width, hollow, alpha }) => {
@@ -325,16 +398,18 @@ ${paths.join('\n')}
 `
 }
 
-const page: IconPage = {
-  constants: {
+const page: StudioPage = {
+  getConstants: () => ({
     states: STATE_IDS,
+    shapes: SHAPE_IDS,
+    materials: MATERIAL_IDS,
     FULL,
-    PEEK: framePeek(createFigure()),
-  },
-  createColors,
+  }),
+  createLook,
   drawStill,
   drawVector,
+  drawSheet,
 }
 Object.assign(window, page)
 
-export type { IconPage, Still, VectorStill }
+export type { Look, Still, StudioPage, VectorStill }

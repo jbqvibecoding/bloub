@@ -2,7 +2,7 @@
   "name": "agent-avatar",
   "version": "0.1.0",
   "private": true,
-  "description": "Animated furry avatar that shows what a personal agent is doing, for desktop and mobile apps.",
+  "description": "Animated avatar that shows what a personal agent is doing, for desktop and mobile apps.",
   "license": "MIT",
   "files": [
     "dist"
@@ -31,6 +31,7 @@
   "scripts": {
     "build": "node tools/build.ts",
     "dev": "vite demo",
+    "gallery": "node tools/gallery.ts",
     "icons": "node tools/icons.ts"
   },
   "devDependencies": {

@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
-import { rolldown } from 'rolldown'
+import { parseArgs } from 'node:util'
 import { encodePng } from './png.ts'
+import { openStudio } from './studio.ts'
 import type { Framing } from '../src/flat.js'
-import type { IconPage, Still, VectorStill } from './icons-page.js'
+import type { Look, Still, VectorStill } from './studio-page.js'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -23,8 +23,11 @@ const TINY = {
   peek: 1,
 }
 
-/** A patch of fur with two eyes. The coat fills the whole icon, so any system mask fits. */
+/** Two eyes and the material around them, which fills the whole icon. Any system mask fits. */
 const FACE: Framing = { x: -0.72, y: -0.66, size: 1.44 }
+
+/** The outline lies outside of the picture. This one leaves no gaps in the corners. */
+const FACE_SHAPE = 'round'
 
 const FACE_OPTICS = {
   eyes: 1.22,
@@ -37,8 +40,20 @@ const LAYER: Framing = { x: -1.08, y: -1.02, size: 2.16 }
 /** The whole character inside the safe zone of an Android launcher icon. */
 const SAFE: Framing = { x: -2.35, y: -2.7, size: 4.7 }
 
-/** Preset coat or hex color of the colored icons, for example `pnpm icons coral`. */
-const COAT = process.argv[2] ?? 'blue'
+// For example `pnpm icons coral --shape ghost --material clay`
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    shape: {
+      type: 'string',
+      default: 'round',
+    },
+    material: {
+      type: 'string',
+      default: 'fur',
+    },
+  },
+})
 
 function write(path: string, data: string | Uint8Array) {
   mkdirSync(dirname(path), {
@@ -87,47 +102,27 @@ function encodeIcns(images: readonly { type: string; png: Buffer }[]) {
   return Buffer.concat([head, body])
 }
 
-const bundle = await rolldown({
-  input: resolve(root, 'tools/icons-page.ts'),
-  platform: 'browser',
-  resolve: {
-    extensionAlias: {
-      '.js': ['.ts', '.js'],
-    },
-  },
-})
-const { output } = await bundle.generate({
-  format: 'iife',
-})
-await bundle.close()
-
-await using browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--enable-unsafe-swiftshader'],
-})
-const page = await browser.newPage()
-await page.addScriptTag({
-  content: output[0].code,
-})
-
-const { states, FULL, PEEK } = await page.evaluate(() => (window as never as IconPage).constants)
-
-const { coat, backdrop, night, nightBackdrop } = await page.evaluate(
-  (name) => (window as never as IconPage).createColors(name),
-  COAT,
+await using studio = await openStudio()
+const { states, FULL } = await studio.call('getConstants')
+const { look, peek, backdrop, night, nightBackdrop } = await studio.call(
+  'createLook',
+  positionals[0] ?? 'blue',
+  values.shape,
+  values.material,
 )
 
-async function draw(still: Still) {
-  const data = Buffer.from(
-    await page.evaluate((input) => (window as never as IconPage).drawStill(input), still),
-    'base64',
-  )
+async function draw(options: Omit<Still, keyof Look> & Partial<Look>) {
+  const still: Still = { ...look, ...options }
+  const data = Buffer.from(await studio.call('drawStill', still), 'base64')
 
-  return still.type ? data : encodePng(data, still.size)
+  // Long fur hides that an image has only 256 colors. Smoother materials would show steps.
+  return still.type
+    ? data
+    : encodePng(data, still.size, still.finish !== 'material' || still.material === 'fur')
 }
 
-function drawVector(still: VectorStill) {
-  return page.evaluate((input) => (window as never as IconPage).drawVector(input), still)
+function drawVector(still: Omit<VectorStill, keyof Look>) {
+  return studio.call('drawVector', { ...look, ...still })
 }
 
 // Menu bar images on macOS. The system recolors them and picks the density.
@@ -138,8 +133,7 @@ for (const state of states) {
   ] as const) {
     const png = await draw({
       state,
-      coat,
-      framing: PEEK,
+      framing: peek,
       optics: TINY,
       size,
       finish: 'mono',
@@ -157,8 +151,7 @@ for (const state of states) {
       size,
       png: await draw({
         state,
-        coat,
-        framing: PEEK,
+        framing: peek,
         optics: TINY,
         size,
         finish: 'flat',
@@ -174,7 +167,7 @@ for (const state of states) {
 for (const state of states) {
   write(
     resolve(ANDROID, `drawable/ic_stat_agent_${state}.xml`),
-    await drawVector({ state, framing: PEEK, optics: TINY, size: 24 }),
+    await drawVector({ state, framing: peek, optics: TINY, size: 24 }),
   )
 }
 
@@ -185,10 +178,10 @@ for (const part of ['coat', 'eyes'] as const) {
     resolve(ANDROID, `drawable-nodpi/agent_launcher_${name}.webp`),
     await draw({
       state: 'idle',
-      coat,
+      shape: FACE_SHAPE,
       framing: LAYER,
       optics: FACE_OPTICS,
-      finish: 'fur',
+      finish: 'material',
       size: 432,
       part,
       type: 'image/webp',
@@ -217,11 +210,11 @@ write(
 function drawIcon(size: number, options: Partial<Still>) {
   return draw({
     state: 'idle',
-    coat,
+    shape: FACE_SHAPE,
     framing: FACE,
     optics: size < 48 ? { eyes: 1.5, wires: 1 } : FACE_OPTICS,
     background: backdrop,
-    finish: 'fur',
+    finish: 'material',
     size,
     ...options,
   })
@@ -299,10 +292,9 @@ for (const state of states) {
     resolve(APP, `stills/${state}.png`),
     await draw({
       state,
-      coat,
       framing: FULL,
       optics: { eyes: 1.1, wires: 1.08 },
-      finish: 'fur',
+      finish: 'material',
       size: 256,
       shadow: true,
     }),
