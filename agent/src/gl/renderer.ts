@@ -138,17 +138,11 @@ class FurRenderer {
   #wires = new Map<number, FiberSet>()
   #balls = new Map<number, FiberSet>()
   #empty: WebGLVertexArrayObject | null = null
-  #ready = false
 
   private constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     this.canvas = canvas
     this.#gl = gl
     this.#prepare()
-    canvas.addEventListener('webglcontextlost', (event) => {
-      event.preventDefault()
-      this.#ready = false
-    })
-    canvas.addEventListener('webglcontextrestored', () => this.#prepare())
   }
 
   /** Create a renderer, or return `null` when WebGL 2 is unavailable. */
@@ -177,16 +171,17 @@ class FurRenderer {
     }
   }
 
-  /** Whether the browser has taken the context away. It may come back later. */
+  /**
+   * Whether the browser has taken the context away, for example because the graphics driver
+   * restarted. Create another renderer then. A restored context would not help, because Chromium
+   * keeps copying the last frame from before the loss.
+   */
   get lost() {
-    return !this.#ready || this.#gl.isContextLost()
+    return this.#gl.isContextLost()
   }
 
   #prepare() {
     const gl = this.#gl
-    this.#furs.clear()
-    this.#wires.clear()
-    this.#balls.clear()
     this.#programs = new Map([
       ['shadow', link(gl, SHADOW_VERTEX, SHADOW_FRAGMENT)],
       ['skin', link(gl, SKIN_VERTEX, SKIN_FRAGMENT)],
@@ -212,7 +207,6 @@ class FurRenderer {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, skin.indices, gl.STATIC_DRAW)
     gl.bindVertexArray(null)
     this.#skin = { array, count: skin.indices.length }
-    this.#ready = true
   }
 
   #fibers(cache: Map<number, FiberSet>, count: number, stride: number, grow: () => Float32Array): FiberSet {

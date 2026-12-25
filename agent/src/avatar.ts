@@ -2,8 +2,8 @@ import { clamp } from '@meowsora/bloub-core/internal'
 import { observeWidth, subscribeFrames } from '@meowsora/bloub-core/runtime'
 import { createPalette, resolveCoat } from './coats.js'
 import { DetailControl } from './detail.js'
-import { FULL, drawFlat, paintFlat } from './flat.js'
-import { FurRenderer } from './gl/renderer.js'
+import { FULL, drawFlat, paintFlat, touchesBody } from './flat.js'
+import { createFurPool } from './gl/pool.js'
 import { Rig } from './rig.js'
 import { STATES, isAgentState } from './states.js'
 import type { Coat, CoatId } from './coats.js'
@@ -62,19 +62,12 @@ const BOREDOM = 3.5
 
 const CALM: ReadonlySet<AgentState> = new Set(['idle', 'asking', 'notify', 'success', 'failed', 'asleep'])
 
-interface Shared {
-  renderer: FurRenderer | null
-  users: number
-  control: DetailControl
-}
-
-const shared: Shared = {
-  renderer: null,
+/** What all avatars on the page have in common. */
+const shared = {
   users: 0,
+  pool: createFurPool(),
   control: new DetailControl(),
 }
-
-let unavailable = false
 
 const pointer = {
   x: 0,
@@ -111,15 +104,6 @@ function watchPointer() {
   }
 }
 
-function getRenderer() {
-  if (!shared.renderer && !unavailable) {
-    shared.renderer = FurRenderer.create()
-    unavailable = shared.renderer === null
-  }
-
-  return shared.renderer?.lost ? null : shared.renderer
-}
-
 /** Enlarge the eyes and the antenna at small sizes, where they carry the whole expression. */
 function opticsFor(size: number) {
   const small = clamp((72 - size) / 48)
@@ -154,6 +138,7 @@ class AgentAvatar {
   #hover: Vector | null = null
   /** Last frame before a change with reduced motion, and how much of it has dissolved. */
   #ghost: { canvas: HTMLCanvasElement; from: number; gone: number } | null = null
+  #retry = 0
   #destroyed = false
 
   constructor(options: AgentAvatarOptions) {
@@ -292,7 +277,7 @@ class AgentAvatar {
   contains(clientX: number, clientY: number): boolean {
     const { x, y } = this.#toBody(clientX, clientY)
 
-    return Math.hypot(x / 1.1, (y - 0.02) / 1.02) <= 1 || (Math.abs(x) < 0.4 && y > -1.75 && y < 0)
+    return touchesBody(x, y)
   }
 
   /** Stop the animation, release listeners and remove the canvas. */
@@ -302,6 +287,7 @@ class AgentAvatar {
     }
 
     this.#destroyed = true
+    window.clearTimeout(this.#retry)
     this.#stopFrames?.()
     this.#stopPointer?.()
     this.#resize?.disconnect()
@@ -312,8 +298,7 @@ class AgentAvatar {
 
     // Browsers limit the number of live WebGL contexts, so return this one with its last user.
     if (--shared.users === 0) {
-      shared.renderer?.dispose()
-      shared.renderer = null
+      shared.pool.release()
       shared.control = new DetailControl()
     }
   }
@@ -466,10 +451,16 @@ class AgentAvatar {
     const { finish = 'auto', shadow = true } = this.#options
     const size = this.#pixels
     const furry = finish === 'fur' || (finish === 'auto' && this.#cssSize >= FUR_SIZE)
-    const renderer = furry ? getRenderer() : null
+    const renderer = furry ? shared.pool.get() : null
     const context = this.#context
     const { pose } = this.#rig
     const ghost = this.#ghost
+
+    // Nothing else redraws a still avatar once the browser can draw fur again.
+    if (furry && !renderer && this.#input.reduced) {
+      window.clearTimeout(this.#retry)
+      this.#retry = window.setTimeout(this.#refresh, shared.pool.delay() + 50)
+    }
 
     if (!shadow) {
       pose.shadow.alpha = 0

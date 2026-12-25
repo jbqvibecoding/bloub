@@ -54,6 +54,11 @@ const EYE_POINTS = 40
 /** Top and bottom of the gradient, which spans the resting body. */
 const SPAN = [-105, 96] as const
 
+/** Whether a point touches the resting body or the antenna. The native companions repeat this test. */
+function touchesBody(x: number, y: number) {
+  return Math.hypot(x / 1.1, (y - 0.02) / 1.02) <= 1 || (Math.abs(x) < 0.4 && y > -1.75 && y < 0)
+}
+
 function outline(pose: Pose, inset = 1): Point[] {
   return BODY_RADII.map((radius, i) => {
     const angle = (i / BODY_RADII.length) * TAU
@@ -314,5 +319,5 @@ function flatSvg(shapes: readonly FlatShape[], framing: Framing, size: number): 
   )
 }
 
-export { FULL, PEEK, UNIT, drawFlat, flatSvg, paintFlat }
+export { FULL, PEEK, UNIT, drawFlat, flatSvg, paintFlat, touchesBody }
 export type { FlatOptions, FlatPalette, FlatShape, Framing }

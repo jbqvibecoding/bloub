@@ -121,7 +121,7 @@ describe('AgentAvatar', () => {
 
   it('stops the animation loop with reduced motion', () => {
     const clock = manualClock()
-    const avatar = mount({ motion: 'reduced' })
+    const avatar = mount({ motion: 'reduced', finish: 'flat' })
     frame(clock, 400)
     expect(animating(clock)).toBe(false)
 
@@ -134,6 +134,19 @@ describe('AgentAvatar', () => {
     frame(clock, 800)
     expect(animating(clock)).toBe(false)
     avatar.destroy()
+  })
+
+  it('tries to draw fur again later when nothing moves', () => {
+    manualClock()
+    const avatar = mount({ motion: 'reduced' })
+    vi.advanceTimersByTime(5000)
+    const before = paint.fills
+    vi.advanceTimersByTime(600_000)
+    expect(paint.fills).toBeGreaterThan(before)
+    expect(vi.getTimerCount()).toBe(1)
+
+    avatar.destroy()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('listens to the pointer only while following it', () => {
