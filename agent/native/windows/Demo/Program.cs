@@ -37,11 +37,33 @@ internal static class Program
             trayMenu.Items.Add(label, null, (_, _) => action());
         }
 
+        void AddChoices<T>(string label, Action<T> choose) where T : struct, Enum
+        {
+            var list = new MenuItem
+            {
+                Header = label,
+            };
+
+            foreach (var value in Enum.GetValues<T>())
+            {
+                var item = new MenuItem
+                {
+                    Header = value.ToString(),
+                };
+                item.Click += (_, _) => choose(value);
+                list.Items.Add(item);
+            }
+
+            menu.Items.Add(list);
+        }
+
         foreach (var state in Enum.GetValues<AgentState>())
         {
             Add(state.Label(), () => Choose(state));
         }
 
+        AddChoices<AgentShape>("Shape", shape => companion.Avatar.Shape = shape);
+        AddChoices<AgentMaterial>("Material", material => companion.Avatar.Material = material);
         Add("Quit", app.Shutdown);
         companion.Menu = menu;
         companion.Avatar.Tapped += (_, _) => companion.Avatar.Play(AgentGesture.Hello);

@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { MATERIAL_IDS } from './materials.js'
+import { SHAPE_IDS } from './shapes.js'
 import { STATES, STATE_IDS } from './states.js'
 
 const native = resolve(import.meta.dirname, '../native')
@@ -47,17 +49,19 @@ describe('native packages', () => {
     expect({ ...Object.fromEntries(names), ...others }).toEqual(labels)
   })
 
-  it('know the same gestures', () => {
-    const gestures = ['hello', 'nod', 'shake']
-
+  it.each([
+    ['gestures', 'AgentState', 'AgentGesture', ['hello', 'nod', 'shake']],
+    ['shapes', 'AgentFigure', 'AgentShape', SHAPE_IDS],
+    ['materials', 'AgentFigure', 'AgentMaterial', MATERIAL_IDS],
+  ] as const)('know the same %s', (_, file, type, names) => {
     for (const [path, start, end] of [
-      ['apple/Sources/AgentAvatar/AgentState.swift', /enum AgentGesture[^{]*\{/, '}'],
-      ['android/src/main/kotlin/agent/avatar/AgentState.kt', /enum class AgentGesture\s*\{/, '}'],
-      ['windows/AgentAvatar/AgentState.cs', /enum AgentGesture\s*\{/, '}'],
-      ['flutter/lib/agent_avatar.dart', /enum AgentGesture\s*\{/, '}'],
-      ['react-native/src/index.tsx', /type AgentGesture =/, '\n\n'],
+      [`apple/Sources/AgentAvatar/${file}.swift`, `enum ${type}[^{]*\\{`, '}'],
+      [`android/src/main/kotlin/agent/avatar/${file}.kt`, `enum class ${type}\\s*\\{`, '}'],
+      [`windows/AgentAvatar/${file}.cs`, `enum ${type}\\s*\\{`, '}'],
+      ['flutter/lib/agent_avatar.dart', `enum ${type}\\s*\\{`, '}'],
+      ['react-native/src/index.tsx', `type ${type} =`, '\n\n'],
     ] as const) {
-      expect(readMembers(path, start, end), path).toEqual(gestures)
+      expect(readMembers(path, new RegExp(start), end), path).toEqual(names)
     }
   })
 

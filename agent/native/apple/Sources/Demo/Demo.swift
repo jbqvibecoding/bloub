@@ -32,6 +32,9 @@
       }
 
       menu.addItem(.separator())
+      menu.addItem(submenu("Shape", AgentShape.allCases.map(\.rawValue), #selector(chooseShape)))
+      menu.addItem(submenu("Material", AgentMaterial.allCases.map(\.rawValue), #selector(chooseMaterial)))
+      menu.addItem(.separator())
       menu.addItem(
         NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate), keyEquivalent: "q")
       )
@@ -39,6 +42,34 @@
       companion.menu = menu
       companion.avatar.onTap = { [companion] in companion.avatar.play(.hello) }
       companion.show()
+    }
+
+    private func submenu(_ title: String, _ values: [String], _ action: Selector) -> NSMenuItem {
+      let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+      let menu = NSMenu()
+
+      for value in values {
+        let choice = NSMenuItem(title: value.capitalized, action: action, keyEquivalent: "")
+        choice.target = self
+        choice.representedObject = value
+        menu.addItem(choice)
+      }
+
+      item.submenu = menu
+
+      return item
+    }
+
+    @objc private func chooseShape(_ item: NSMenuItem) {
+      if let id = item.representedObject as? String, let shape = AgentShape(rawValue: id) {
+        companion.avatar.shape = shape
+      }
+    }
+
+    @objc private func chooseMaterial(_ item: NSMenuItem) {
+      if let id = item.representedObject as? String, let material = AgentMaterial(rawValue: id) {
+        companion.avatar.material = material
+      }
     }
 
     @objc private func choose(_ item: NSMenuItem) {

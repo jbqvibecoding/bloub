@@ -31,17 +31,57 @@ type AgentState =
 /** A short reaction that plays over the current state. */
 type AgentGesture = 'hello' | 'nod' | 'shake'
 
+/** Outline of the body. The names match the shapes of the web avatar. */
+type AgentShape =
+  /** A ball that is a little wider than tall and rests on a flat base. */
+  | 'round'
+  | 'circle'
+  | 'squircle'
+  | 'hexagon'
+  /** A hexagon with very soft corners. */
+  | 'cushion'
+  | 'triangle'
+  /** A pill that lies on its side. */
+  | 'capsule'
+  | 'cloud'
+  | 'droplet'
+  /** A dome with a wavy hem. */
+  | 'ghost'
+  /** A wide bell with a scalloped edge. */
+  | 'jellyfish'
+  /** A round head on four feet. */
+  | 'octopus'
+
+/** What the character is made of. The names match the materials of the web avatar. */
+type AgentMaterial =
+  /** Long shaggy fur that falls from the crown. */
+  | 'fur'
+  /** The dense, very fine fibers of a cuddly toy. */
+  | 'plush'
+  /** Small curls like those of a poodle. */
+  | 'curly'
+  /** A short upright pile that glows along the outline. */
+  | 'velvet'
+  /** Matte modeling clay with fingerprints. */
+  | 'clay'
+  /** Clear fruit jelly with bubbles. It wobbles more than the others. */
+  | 'jelly'
+
 interface AgentAvatarProps {
   /** What the agent is doing. Defaults to `idle`. */
   state?: AgentState
   /** Completed share of the task from 0 to 1 while `working`, or `null` when it is unknown. */
   progress?: number | null
+  /** Outline of the body. Defaults to `round`. */
+  shape?: AgentShape
+  /** What the character is made of. Defaults to `fur`. */
+  material?: AgentMaterial
   /** Name of a preset coat, such as `coral`, or a color such as `#4f6bff`. Defaults to `blue`. */
   color?: string
   /** Describes the state to assistive technology. Defaults to English. */
   label?: string
   /**
-   * Let people brush and press the fur. Defaults to `true`. Turn it off in scrolling lists. Taps
+   * Let people brush and press the body. Defaults to `true`. Turn it off in scrolling lists. Taps
    * still work there.
    */
   interactive?: boolean
@@ -102,10 +142,20 @@ function call(web: WebView | null, name: string, argument: string) {
  * ```
  */
 const AgentAvatar = forwardRef<AgentAvatarHandle, AgentAvatarProps>(function AgentAvatar(
-  { state = 'idle', progress = null, color = 'blue', label, interactive = true, onTap, style },
+  {
+    state = 'idle',
+    progress = null,
+    shape = 'round',
+    material = 'fur',
+    color = 'blue',
+    label,
+    interactive = true,
+    onTap,
+    style,
+  },
   ref,
 ) {
-  const options = JSON.stringify({ state, progress, color })
+  const options = JSON.stringify({ state, progress, shape, material, color })
   const web = useRef<WebView>(null)
   const level = useRef<number | null>(null)
   const [page, setPage] = useState(() => ({ id: 0, html: fillPage(options) }))
@@ -193,4 +243,4 @@ const AgentAvatar = forwardRef<AgentAvatarHandle, AgentAvatarProps>(function Age
 })
 
 export { AgentAvatar }
-export type { AgentAvatarHandle, AgentAvatarProps, AgentGesture, AgentState }
+export type { AgentAvatarHandle, AgentAvatarProps, AgentGesture, AgentMaterial, AgentShape, AgentState }

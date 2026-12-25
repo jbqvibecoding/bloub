@@ -9,6 +9,8 @@ import SwiftUI
 public struct AgentAvatar: View {
   private let state: AgentState
   private let progress: Double?
+  private let shape: AgentShape
+  private let material: AgentMaterial
   private let color: String
   private let label: String?
   private let controller: AgentAvatarController?
@@ -17,6 +19,8 @@ public struct AgentAvatar: View {
   /// - Parameters:
   ///   - state: What the agent is doing.
   ///   - progress: Completed share of the task from 0 to 1 while `working`, if known.
+  ///   - shape: Outline of the body.
+  ///   - material: What the character is made of.
   ///   - color: Name of a preset coat or a color such as `#4f6bff`.
   ///   - label: Describes the state to VoiceOver. Defaults to English.
   ///   - controller: Sends loudness and reactions to this avatar.
@@ -24,6 +28,8 @@ public struct AgentAvatar: View {
   public init(
     _ state: AgentState,
     progress: Double? = nil,
+    shape: AgentShape = .round,
+    material: AgentMaterial = .fur,
     color: String = "blue",
     label: String? = nil,
     controller: AgentAvatarController? = nil,
@@ -31,6 +37,8 @@ public struct AgentAvatar: View {
   ) {
     self.state = state
     self.progress = progress
+    self.shape = shape
+    self.material = material
     self.color = color
     self.label = label
     self.controller = controller
@@ -38,12 +46,20 @@ public struct AgentAvatar: View {
   }
 
   public var body: some View {
-    AvatarHost(state: state, progress: progress, color: color, controller: controller, action: action)
-      .aspectRatio(1, contentMode: .fit)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text(label ?? state.label))
-      .accessibilityAddTraits(action == nil ? .isImage : .isButton)
-      .accessibilityAction { action?() }
+    AvatarHost(
+      state: state,
+      progress: progress,
+      shape: shape,
+      material: material,
+      color: color,
+      controller: controller,
+      action: action
+    )
+    .aspectRatio(1, contentMode: .fit)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(label ?? state.label))
+    .accessibilityAddTraits(action == nil ? .isImage : .isButton)
+    .accessibilityAction { action?() }
   }
 }
 
@@ -76,13 +92,21 @@ public final class AgentAvatarController {
 private struct AvatarHost {
   let state: AgentState
   let progress: Double?
+  let shape: AgentShape
+  let material: AgentMaterial
   let color: String
   let controller: AgentAvatarController?
   let action: (() -> Void)?
 
   @MainActor
   func makeView() -> AgentAvatarView {
-    let view = AgentAvatarView(state: state, progress: progress, color: color)
+    let view = AgentAvatarView(
+      state: state,
+      progress: progress,
+      shape: shape,
+      material: material,
+      color: color
+    )
     update(view)
 
     return view
@@ -92,6 +116,8 @@ private struct AvatarHost {
   func update(_ view: AgentAvatarView) {
     view.state = state
     view.progress = progress
+    view.shape = shape
+    view.material = material
     view.color = color
     view.onTap = action
 

@@ -23,6 +23,10 @@ public sealed class AgentAvatarView : Decorator, IDisposable
 
     public static readonly DependencyProperty ProgressProperty = Option<double?>(nameof(Progress), null);
 
+    public static readonly DependencyProperty ShapeProperty = Option(nameof(Shape), AgentShape.Round);
+
+    public static readonly DependencyProperty MaterialProperty = Option(nameof(Material), AgentMaterial.Fur);
+
     public static readonly DependencyProperty CoatProperty = Option(nameof(Coat), "blue");
 
     private WebView2CompositionControl? _web;
@@ -50,6 +54,20 @@ public sealed class AgentAvatarView : Decorator, IDisposable
     {
         get => (double?)GetValue(ProgressProperty);
         set => SetValue(ProgressProperty, value);
+    }
+
+    /// <summary>Outline of the body.</summary>
+    public AgentShape Shape
+    {
+        get => (AgentShape)GetValue(ShapeProperty);
+        set => SetValue(ShapeProperty, value);
+    }
+
+    /// <summary>What the character is made of.</summary>
+    public AgentMaterial Material
+    {
+        get => (AgentMaterial)GetValue(MaterialProperty);
+        set => SetValue(MaterialProperty, value);
     }
 
     /// <summary>Name of a preset coat, such as <c>coral</c>, or a color such as <c>#4f6bff</c>.</summary>
@@ -208,6 +226,8 @@ public sealed class AgentAvatarView : Decorator, IDisposable
     {
         state = State.Id(),
         progress = Progress,
+        shape = Shape.ToString().ToLowerInvariant(),
+        material = Material.ToString().ToLowerInvariant(),
         color = Coat,
         ariaLabel = AutomationProperties.GetName(this) is { Length: > 0 } name ? name : null,
     };

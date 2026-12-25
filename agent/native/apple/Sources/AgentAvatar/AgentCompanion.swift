@@ -7,7 +7,7 @@
   /// the whole screen. Clicks beside the body reach the window behind it. Neither needs a permission.
   @MainActor
   public final class AgentCompanion {
-    /// Change the state, the color and the click action here.
+    /// Change the state, the look and the click action here.
     public let avatar: AgentAvatarView
 
     /// Shown after a secondary click on the character.
@@ -24,12 +24,14 @@
     ///   - name: Key that stores the position. Use a different one for each companion.
     public init(
       state: AgentState = .idle,
+      shape: AgentShape = .round,
+      material: AgentMaterial = .fur,
       color: String = "blue",
       size: CGFloat = 160,
       name: String = "AgentCompanion"
     ) {
       let frame = NSRect(x: 0, y: 0, width: size, height: size)
-      avatar = AgentAvatarView(state: state, color: color)
+      avatar = AgentAvatarView(state: state, shape: shape, material: material, color: color)
       avatar.frame = frame
       avatar.autoresizingMask = [.width, .height]
 
@@ -112,7 +114,7 @@
       let point = CGPoint(x: cursor.x - panel.frame.minX, y: panel.frame.maxY - cursor.y)
 
       if NSEvent.pressedMouseButtons == 0 {
-        panel.ignoresMouseEvents = !touchesBody(point)
+        panel.ignoresMouseEvents = !avatar.touchesBody(point)
       }
 
       // The cursor can report hundreds of positions per second. The eyes need far fewer.
@@ -120,16 +122,6 @@
         lastLook = event.timestamp
         avatar.look(at: point)
       }
-    }
-
-    /// Whether a point lies on the character. This matches `AgentAvatar.contains` on the web.
-    private func touchesBody(_ point: CGPoint) -> Bool {
-      // The frame is three body radii wide. The body's center lies at (1.5, 1.9) in that unit.
-      let unit = panel.frame.width / 3
-      let x = point.x / unit - 1.5
-      let y = point.y / unit - 1.9
-
-      return hypot(x / 1.1, (y - 0.02) / 1.02) <= 1 || (abs(x) < 0.4 && y > -1.75 && y < 0)
     }
 
     private func startDrag() {

@@ -34,11 +34,15 @@ public sealed class CompanionWindow : Window
     /// <param name="coat">Name of a preset coat or a color such as <c>#4f6bff</c>.</param>
     /// <param name="size">Width and height in device-independent pixels.</param>
     /// <param name="name">File name that stores the position. Use a different one for each companion.</param>
+    /// <param name="shape">Outline of the body.</param>
+    /// <param name="material">What the character is made of.</param>
     public CompanionWindow(
         AgentState state = AgentState.Idle,
         string coat = "blue",
         double size = 160,
-        string name = "companion")
+        string name = "companion",
+        AgentShape shape = AgentShape.Round,
+        AgentMaterial material = AgentMaterial.Fur)
     {
         var app = Assembly.GetEntryAssembly()?.GetName().Name ?? "AgentAvatar";
         _positionFile = Path.Combine(
@@ -49,6 +53,8 @@ public sealed class CompanionWindow : Window
         Avatar = new AgentAvatarView
         {
             State = state,
+            Shape = shape,
+            Material = material,
             Coat = coat,
         };
         Content = Avatar;
@@ -74,7 +80,7 @@ public sealed class CompanionWindow : Window
         IsVisibleChanged += (_, _) => _eyes.IsEnabled = IsVisible;
     }
 
-    /// <summary>Change the state, the coat and the click handler here.</summary>
+    /// <summary>Change the state, the look and the click handler here.</summary>
     public AgentAvatarView Avatar { get; }
 
     /// <summary>Shown after a secondary click on the character.</summary>

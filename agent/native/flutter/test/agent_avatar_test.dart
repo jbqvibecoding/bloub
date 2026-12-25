@@ -116,7 +116,7 @@ void main() {
       page.html,
       contains(
         '<head><script>window.agentAvatarOptions = '
-        r'{"state":"working","progress":0.4,"color":"<\/script>"}',
+        r'{"state":"working","progress":0.4,"shape":"round","material":"fur","color":"<\/script>"}',
       ),
     );
     expect(page.html, contains('window.agentAvatarHost'));
@@ -134,15 +134,26 @@ void main() {
     expect(page.calls, isEmpty);
 
     page.send('ready');
-    expect(page.calls, ['update({"state":"listening","progress":null,"color":"blue"})', 'level(0.5)']);
+    expect(page.calls, [
+      'update({"state":"listening","progress":null,"shape":"round","material":"fur","color":"blue"})',
+      'level(0.5)',
+    ]);
     page.calls.clear();
     controller.level = null;
     controller.play(AgentGesture.nod);
-    await show(tester, AgentAvatar(state: AgentState.speaking, controller: controller));
+    await show(
+      tester,
+      AgentAvatar(
+        state: AgentState.speaking,
+        shape: AgentShape.ghost,
+        material: AgentMaterial.clay,
+        controller: controller,
+      ),
+    );
     expect(page.calls, [
       'level(null)',
       'play("nod")',
-      'update({"state":"speaking","progress":null,"color":"blue"})',
+      'update({"state":"speaking","progress":null,"shape":"ghost","material":"clay","color":"blue"})',
     ]);
 
     await tester.pumpWidget(const SizedBox());

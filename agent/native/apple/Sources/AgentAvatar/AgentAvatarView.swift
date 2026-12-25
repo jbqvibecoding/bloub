@@ -31,6 +31,24 @@ public final class AgentAvatarView: WKWebView {
     }
   }
 
+  /// Outline of the body.
+  public var shape: AgentShape {
+    didSet {
+      if shape != oldValue {
+        setNeedsUpdate()
+      }
+    }
+  }
+
+  /// What the character is made of.
+  public var material: AgentMaterial {
+    didSet {
+      if material != oldValue {
+        setNeedsUpdate()
+      }
+    }
+  }
+
   /// Name of a preset coat, such as `coral`, or a color such as `#4f6bff`.
   public var color: String {
     didSet {
@@ -58,7 +76,7 @@ public final class AgentAvatarView: WKWebView {
     }
   }
 
-  /// Let people brush and press the fur. Turn it off to pass touches to the views behind.
+  /// Let people brush and press the body. Turn it off to pass touches to the views behind.
   public var isInteractive = true {
     didSet {
       #if canImport(UIKit)
@@ -79,12 +97,22 @@ public final class AgentAvatarView: WKWebView {
   /// Where the character was pressed last, measured from the top left corner.
   private(set) var pressedPoint = CGPoint.zero
 
+  /// Edge of the character in shares of the drawing. Empty until the page has loaded.
+  private var outline = CGMutablePath()
   private var isReady = false
   private var isUpdateScheduled = false
 
-  public init(state: AgentState = .idle, progress: Double? = nil, color: String = "blue") {
+  public init(
+    state: AgentState = .idle,
+    progress: Double? = nil,
+    shape: AgentShape = .round,
+    material: AgentMaterial = .fur,
+    color: String = "blue"
+  ) {
     self.state = state
     self.progress = progress
+    self.shape = shape
+    self.material = material
     self.color = color
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
@@ -134,6 +162,21 @@ public final class AgentAvatarView: WKWebView {
     send("release()")
   }
 
+  /// Whether a point lies on the character. The origin is the top left corner.
+  func touchesBody(_ point: CGPoint) -> Bool {
+    // The drawing is square and centered in the view.
+    let side = min(bounds.width, bounds.height)
+
+    guard side > 0 else {
+      return false
+    }
+
+    let x = (point.x - (bounds.width - side) / 2) / side
+    let y = (point.y - (bounds.height - side) / 2) / side
+
+    return outline.contains(CGPoint(x: x, y: y))
+  }
+
   #if !canImport(UIKit)
     // Without this, the first click on an inactive window only activates it.
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
@@ -149,6 +192,8 @@ public final class AgentAvatarView: WKWebView {
     [
       "state": state.rawValue,
       "progress": progress ?? NSNull(),
+      "shape": shape.rawValue,
+      "material": material.rawValue,
       "color": color,
       "ariaLabel": accessibleName ?? NSNull(),
     ]
@@ -222,6 +267,13 @@ public final class AgentAvatarView: WKWebView {
       isReady = true
       send("update(options)", ["options": options])
       send("level(value)", ["value": level ?? NSNull()])
+    case "outline":
+      if let points = message["points"] as? [Double] {
+        let corners = stride(from: 0, to: points.count - 1, by: 2)
+        outline = CGMutablePath()
+        outline.addLines(between: corners.map { CGPoint(x: points[$0], y: points[$0 + 1]) })
+        outline.closeSubpath()
+      }
     case "press":
       if let x = message["x"] as? Double, let y = message["y"] as? Double {
         pressedPoint = CGPoint(x: x, y: y)

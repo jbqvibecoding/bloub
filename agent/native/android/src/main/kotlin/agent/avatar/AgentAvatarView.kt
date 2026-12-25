@@ -3,6 +3,8 @@ package agent.avatar
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Path
+import android.graphics.Region
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -15,10 +17,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.min
 
 /**
@@ -51,6 +52,24 @@ class AgentAvatarView
                 }
             }
 
+        /** Outline of the body. */
+        var shape: AgentShape = AgentShape.ROUND
+            set(value) {
+                if (field != value) {
+                    field = value
+                    scheduleUpdate()
+                }
+            }
+
+        /** What the character is made of. */
+        var material: AgentMaterial = AgentMaterial.FUR
+            set(value) {
+                if (field != value) {
+                    field = value
+                    scheduleUpdate()
+                }
+            }
+
         /** Name of a preset coat, such as `coral`, or a color such as `#4f6bff`. */
         var coat: String = "blue"
             set(value) {
@@ -69,7 +88,7 @@ class AgentAvatarView
                 }
             }
 
-        /** Let people brush and press the fur. Turn it off to pass touches to the parent. */
+        /** Let people brush and press the body. Turn it off to pass touches to the parent. */
         var isInteractive: Boolean = true
 
         /** Name for assistive technology. `null` describes the state in English. */
@@ -89,6 +108,9 @@ class AgentAvatarView
         private val main = Handler(Looper.getMainLooper())
         private val page by lazy { context.assets.open("agent-avatar.html").bufferedReader().use { it.readText() } }
         private var web: WebView? = null
+
+        /** Area of the character on a grid across the drawing. Empty until the page has loaded. */
+        private val body = Region()
         private var isReady = false
         private var isUpdateScheduled = false
 
@@ -176,6 +198,8 @@ class AgentAvatarView
             JSONObject()
                 .put("state", state.id)
                 .put("progress", progress?.takeIf { it.isFinite() } ?: JSONObject.NULL)
+                .put("shape", shape.name.lowercase())
+                .put("material", material.name.lowercase())
                 .put("color", coat)
 
         /** Send all changes made in one pass of the main loop together. */
@@ -202,35 +226,60 @@ class AgentAvatarView
 
         private fun Float?.toJson() = this?.takeIf { it.isFinite() }?.toString() ?: "null"
 
-        private fun receive(message: String) {
-            val type =
+        private fun receive(text: String) {
+            val message =
                 try {
-                    JSONObject(message).optString("type")
+                    JSONObject(text)
                 } catch (_: JSONException) {
                     return
                 }
 
-            if (type == "ready") {
-                // Repeat what changed while the page was loading.
-                isReady = web != null
-                call("update", options().toString())
-                call("level", level.toJson())
-            } else if (type == "tap" && onTap != null) {
-                performClick()
+            when (message.optString("type")) {
+                "ready" -> {
+                    // Repeat what changed while the page was loading.
+                    isReady = web != null
+                    call("update", options().toString())
+                    call("level", level.toJson())
+                }
+                "outline" -> message.optJSONArray("points")?.let(::readOutline)
+                "tap" -> {
+                    if (onTap != null) {
+                        performClick()
+                    }
+                }
             }
         }
 
-        /** Whether a point lies on the character. This matches `AgentAvatar.contains` on the web. */
+        /** Remember the edge of the character. The points are pairs in shares of the drawing. */
+        private fun readOutline(points: JSONArray) {
+            val path = Path()
+
+            for (index in 0 until points.length() step 2) {
+                val x = points.optDouble(index).toFloat() * GRID
+                val y = points.optDouble(index + 1).toFloat() * GRID
+
+                if (index == 0) {
+                    path.moveTo(x, y)
+                } else {
+                    path.lineTo(x, y)
+                }
+            }
+
+            path.close()
+            body.setPath(path, Region(0, 0, GRID, GRID))
+        }
+
+        /** Whether a point of this view lies on the character. */
         private fun touchesBody(
             left: Float,
             top: Float,
         ): Boolean {
-            // The square is three body radii wide. The body's center lies at (1.5, 1.9) in that unit.
-            val size = min(width, height)
-            val x = (left - (width - size) / 2f) / size * 3 - 1.5f
-            val y = (top - (height - size) / 2f) / size * 3 - 1.9f
+            // The drawing is square and centered in the view.
+            val cell = min(width, height).toFloat() / GRID
+            val x = (left - width / 2f) / cell + GRID / 2
+            val y = (top - height / 2f) / cell + GRID / 2
 
-            return hypot(x / 1.1f, (y - 0.02f) / 1.02f) <= 1 || (abs(x) < 0.4f && y > -1.75f && y < 0)
+            return body.contains(x.toInt(), y.toInt())
         }
 
         private inner class Host {
@@ -263,5 +312,10 @@ class AgentAvatarView
 
                 return true
             }
+        }
+
+        private companion object {
+            /** Number of cells along each side of the drawing. */
+            const val GRID = 1000
         }
     }
