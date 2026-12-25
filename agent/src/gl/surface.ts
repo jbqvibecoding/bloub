@@ -35,7 +35,8 @@ vec3 relief(vec2 at) {
   float wave = 0.03 * uRipple.x * smoothstep(0.02, 0.3, ring);
   vec3 r = wave * vec3(ahead * uRipple.y * cos(phase), sin(phase));
 
-  float turn = atan(d.y, d.x) - uSwirl.y;
+  // The angle of the very center is undefined, so look beside it.
+  float turn = atan(d.y, d.x + 1e-5) - uSwirl.y;
   float gust = uSwirl.x * exp(uSwirl.z * 2.0 * (cos(turn) - 1.0)) * smoothstep(0.1, 0.7, ring);
   r += 0.055 * gust * vec3(vec2(ahead.y, -ahead.x) * uSwirl.z * 2.0 * sin(turn) / ring, 1.0);
 
@@ -233,7 +234,7 @@ void main() {
     if (r < 1.25) {
       float shell = smoothstep(0.5, 0.92, r) * (1.0 - smoothstep(0.92, 1.0 + 1.5 / (bubble.w * uPx), r));
       float side = dot(d, sun);
-      paint = mix(paint, uRim, shell * smoothstep(0.35, -0.8, side) * 0.8);
+      paint = mix(paint, uRim, shell * ease(0.35, -0.8, side) * 0.8);
       paint = mix(paint, uDeep, shell * smoothstep(-0.2, 0.9, side) * 0.28);
       paint += vec3(1.0) * (1.0 - smoothstep(0.1, 0.26, length(d - sun * 0.5))) * 0.5;
     }

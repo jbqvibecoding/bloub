@@ -14,6 +14,12 @@ vec3 toDisplay(vec3 c) {
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
 
+// A smoothstep that may also fall. The original is undefined when its first limit is the larger one.
+float ease(float from, float to, float x) {
+  float t = clamp((x - from) / (to - from), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
 // From 0 to 1. A bright outline shows well on most coats, but a pale one would vanish on white pages.
 float paleness(vec3 base) {
   return smoothstep(0.7, 0.82, dot(base, vec3(0.2126, 0.7152, 0.0722)));

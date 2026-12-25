@@ -52,7 +52,7 @@ const FALL: Weave = {
   color = mix(color, uRim, outline * outline * back * back * smoothstep(0.1, 0.9, s) * 0.85);
 
   float shade = 1.0 + open * 0.2 * aRandom.x + 0.13 * aRandom.w;
-  shade *= mix(0.72, 1.06, smoothstep(0.8, -0.6, normal.y));
+  shade *= mix(0.72, 1.06, ease(0.8, -0.6, normal.y));
   shade *= 1.0 - 0.5 * dent;
   shade *= 1.0 + 0.1 * parted;
 `,
@@ -150,7 +150,7 @@ const RINGLETS: Weave = {
   color = mix(color, uRim, outline * outline * back * back * grown * open * 0.6);
 
   float shade = 1.0 + 0.1 * aRandom.x + 0.1 * aRandom.w;
-  shade *= mix(0.66, 1.06, smoothstep(0.85, -0.6, normal.y));
+  shade *= mix(0.66, 1.06, ease(0.85, -0.6, normal.y));
   shade *= 1.0 - 0.45 * dent;
   shade *= 1.0 + 0.1 * parted;
 `,
@@ -190,7 +190,7 @@ vec3 velvet(vec3 normal, vec2 at, float lean) {
   color = mix(color, uTip, grazing * sqrt(grazing) * (0.24 + 0.62 * wrap));
   color = mix(color, uRim, grazing * grazing * grazing * back * 0.55);
   color = mix(color, mix(uBase, uDeep, 0.35), grazing * grazing * paleness(uBase) * 0.8);
-  return color * mix(0.74, 1.03, smoothstep(0.95, -0.4, normal.y));
+  return color * mix(0.74, 1.03, ease(0.95, -0.4, normal.y));
 }
 `,
   light: `
