@@ -271,21 +271,8 @@ class FurRenderer {
   }
 
   /**
-   * Compile the shaders and grow the coat of a figure ahead of its first frame, which can take a
-   * tenth of a second. The other parameters match those of `draw`.
-   */
-  prepare(figure: Figure, scale: number, detail = 1) {
-    if (this.#kit(figure)) {
-      this.#skin(figure)
-
-      if (figure.pile) {
-        this.#coat(figure, figure.pile, scale, detail)
-      }
-    }
-  }
-
-  /**
-   * Draw one frame. `detail` from 0 to 1 thins the coat on slow devices.
+   * Draw one frame. The first one of a figure takes longer, because its coat has to grow and its
+   * shaders have to compile. `detail` from 0 to 1 thins the coat on slow devices.
    *
    * @returns `false` when the graphics driver cannot draw this material.
    */
@@ -336,6 +323,12 @@ class FurRenderer {
     gl.bindVertexArray(null)
 
     return true
+  }
+
+  /** Wait until the last frame is ready. Browsers draw in the background otherwise. */
+  finish() {
+    const gl = this.#gl
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
 
   /** Release the graphics context. */

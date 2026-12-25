@@ -157,14 +157,17 @@ describe('AgentAvatar', () => {
     frame(clock, 400)
     expect(animating(clock)).toBe(false)
 
-    // A new state or shape dissolves in, then the loop stops again.
+    // A new state or shape dissolves in, even after a long pause, then the loop stops again.
     for (const [i, change] of [{ state: 'success' }, { shape: 'cloud' }, { material: 'jelly' }].entries()) {
       const before = paint.fills
+      const start = (i + 1) * 1000
       avatar.update(change as Partial<AgentAvatarOptions>)
       expect(paint.fills).toBeGreaterThan(before)
-      frame(clock, 600 + i * 1000)
+      frame(clock, start)
+      frame(clock, start + 300)
       expect(animating(clock)).toBe(true)
-      frame(clock, 800 + i * 1000)
+      frame(clock, start + 350)
+      frame(clock, start + 400)
       expect(animating(clock)).toBe(false)
     }
 

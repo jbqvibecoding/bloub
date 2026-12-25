@@ -12,6 +12,7 @@ import type { Coat, CoatId } from './coats.js'
 import type { Figure } from './figure.js'
 import type { FurRenderer, View } from './gl/renderer.js'
 import type { AgentMaterial } from './materials.js'
+import type { Pose } from './pose.js'
 import type { Gesture, RigInput, Vector } from './rig.js'
 import type { AgentShape } from './shapes.js'
 import type { AgentState } from './states.js'
@@ -65,7 +66,8 @@ const FUR_SIZE = 28
 /** Smallest display size at which flat shapes show tufts, in CSS pixels. */
 const TUFT_SIZE = 40
 
-const FADE = 160
+/** Seconds in which one still picture dissolves into the next with reduced motion. */
+const FADE = 0.16
 
 /** Seconds without pointer movement before the eyes wander again. */
 const BOREDOM = 3.5
@@ -148,7 +150,7 @@ class AgentAvatar {
   #touch: { id: number; last: Vector } | null = null
   #hover: Vector | null = null
   /** Last frame before a change with reduced motion, and how much of it has dissolved. */
-  #ghost: { canvas: HTMLCanvasElement; from: number; gone: number } | null = null
+  #ghost: { canvas: HTMLCanvasElement; gone: number } | null = null
   #retry = 0
   #destroyed = false
 
@@ -257,8 +259,9 @@ class AgentAvatar {
     this.#read()
 
     if (this.#figure !== figure && this.#rate > 0) {
-      // Growing a coat takes a moment. Do it before the body starts to move.
-      this.#renderer()?.prepare(this.#figure, this.#pixels / FULL.size, shared.control.detail)
+      // The first frame of a new figure can take a tenth of a second. Draw one that nobody sees
+      // before the body starts to move.
+      this.#render({ ...this.#rig.pose, figure: this.#figure })?.finish()
       this.#time = -1
     }
 
@@ -449,8 +452,8 @@ class AgentAvatar {
     }
 
     if (this.#ghost) {
-      this.#ghost.from = Math.min(this.#ghost.from, ms)
-      this.#ghost.gone = clamp((ms - this.#ghost.from) / FADE)
+      // The first picture of a new figure holds up a frame. That must not swallow the dissolve.
+      this.#ghost.gone += Math.min(seconds, 0.05) / FADE
 
       if (this.#ghost.gone >= 1) {
         this.#ghost = null
@@ -493,10 +496,25 @@ class AgentAvatar {
     return renderer
   }
 
+  /** Let the shared renderer draw a pose. Without a result, flat shapes have to do. */
+  #render(pose: Pose): FurRenderer | null {
+    const size = this.#pixels
+    const scale = size / FULL.size
+    const renderer = this.#renderer()
+    const view: View = {
+      width: size,
+      height: size,
+      scale,
+      x: -FULL.x * scale,
+      y: -FULL.y * scale,
+    }
+
+    return renderer?.draw(pose, this.#palette, view, shared.control.detail) ? renderer : null
+  }
+
   #draw() {
     const { shadow = true } = this.#options
     const size = this.#pixels
-    const renderer = this.#renderer()
     const context = this.#context
     const { pose } = this.#rig
     const ghost = this.#ghost
@@ -513,16 +531,9 @@ class AgentAvatar {
       context.drawImage(ghost.canvas, 0, 0)
     }
 
-    const scale = size / FULL.size
-    const view: View = {
-      width: size,
-      height: size,
-      scale,
-      x: -FULL.x * scale,
-      y: -FULL.y * scale,
-    }
+    const renderer = this.#render(pose)
 
-    if (renderer?.draw(pose, this.#palette, view, shared.control.detail)) {
+    if (renderer) {
       context.globalAlpha = ghost?.gone ?? 1
       context.drawImage(renderer.canvas, 0, renderer.canvas.height - size, size, size, 0, 0, size, size)
       context.globalAlpha = 1
@@ -540,7 +551,6 @@ class AgentAvatar {
     canvas.getContext('2d')?.drawImage(this.canvas, 0, 0)
     this.#ghost = {
       canvas,
-      from: Infinity,
       gone: 0,
     }
   }
