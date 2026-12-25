@@ -189,6 +189,7 @@ vec3 velvet(vec3 normal, vec2 at, float lean) {
   color *= 1.0 + 0.12 * nap * (1.0 - grazing);
   color = mix(color, uTip, grazing * sqrt(grazing) * (0.24 + 0.62 * wrap));
   color = mix(color, uRim, grazing * grazing * grazing * back * 0.55);
+  color = mix(color, mix(uBase, uDeep, 0.35), grazing * grazing * paleness(uBase) * 0.8);
   return color * mix(0.74, 1.03, smoothstep(0.95, -0.4, normal.y));
 }
 `,

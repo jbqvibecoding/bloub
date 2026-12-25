@@ -492,7 +492,11 @@ class FurRenderer {
     const gl = this.#gl
     const at = this.#use(this.#shadow, view)
     const [r, g, b] = coat.base
-    const tint = (channel: number) => (channel * figure.tint) ** (1 / 2.2)
+
+    // Light that passes a pale body would hide its shadow on a white page.
+    const luminance = r * 0.2126 + g * 0.7152 + b * 0.0722
+    const strength = figure.tint * Math.min(1, 0.3 / Math.max(luminance, 0.01))
+    const tint = (channel: number) => (channel * strength) ** (1 / 2.2)
     gl.uniform4f(at('uShadow'), shadow.x, shadow.width, shadow.alpha, 0)
     gl.uniform3f(at('uTint'), tint(r), tint(g), tint(b))
     gl.bindVertexArray(this.#empty)

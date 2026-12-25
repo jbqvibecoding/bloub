@@ -88,7 +88,9 @@ it('fits the head and the eyes of every shape into a menu bar', () => {
     }
 
     for (const point of figure.contour) {
-      expect(Math.abs(point.x), shape).toBeLessThan(-x - 0.05)
+      if (point.y + figure.y < y + size) {
+        expect(Math.abs(point.x), shape).toBeLessThan(-x - 0.05)
+      }
     }
   }
 })

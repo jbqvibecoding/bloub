@@ -93,7 +93,9 @@ vec3 shadeClay(vec3 n, float ambient) {
   color += mix(uTip, vec3(1.0), 0.45) * gloss * 0.09;
   float edge = 1.0 - clamp(n.z, 0.0, 1.0);
   color = mix(color, uRim, edge * edge * edge * clamp(dot(n.xy, normalize(uLight.xy)), 0.0, 1.0) * 0.4);
-  return color * ambient;
+  float pale = paleness(uBase);
+  color = mix(color, mix(uBase, uDeep, 0.35), edge * edge * pale * 0.8);
+  return color * ambient * (1.0 - 0.1 * pale);
 }
 `
 
@@ -174,17 +176,18 @@ vec4 shadeJelly(vec3 n, float depth) {
   vec2 sun = normalize(uLight.xy);
   float toward = dot(n.xy, sun);
   float body = 1.0 - exp(-2.4 * depth);
+  float pale = paleness(uBase);
   vec3 color = mix(uTip, uBase, clamp(body * 1.15, 0.0, 1.0));
   color = mix(color, mix(uDeep, uBase, 0.35), smoothstep(-0.3, 0.75, toward) * 0.5 * body);
 
   // The far side glows with the light that passed through.
   float glow = smoothstep(0.05, 0.95, -toward) * smoothstep(0.05, 0.75, edge);
-  color = mix(color, mix(uTip, uRim, 0.55), glow * 0.8);
+  color = mix(color, mix(uTip, uRim, 0.55), glow * (0.8 - 0.5 * pale));
   color += uTip * exp(-7.0 * dot(n.xy + sun * 0.42, n.xy + sun * 0.42)) * 0.2;
 
   // A thin bright skin along the outline.
-  float skin = smoothstep(0.72, 0.98, edge);
-  color = mix(color, uRim, skin * 0.55);
+  float skin = smoothstep(0.72 - 0.3 * pale, 0.98, edge);
+  color = mix(color, mix(uRim, uDeep, pale * 0.7), skin * 0.55);
   return vec4(color, mix(0.8, 0.94, max(body * 0.6, edge)));
 }
 
@@ -291,11 +294,12 @@ vec3 rod() {
   return vec3(best.xy, sqrt(best.z));
 }
 
-// The round start of a rooted rod would show through a clear body.
+// The start of a rooted rod shows through a clear body, so it melts into it.
 float root() {
-  float behind = dot(uPoints[0].xy - vAt, uPoints[0].zw);
-  float near = 1.0 - smoothstep(uWire.y, uWire.y * 1.2, length(uPoints[0].xy - vAt));
-  return 1.0 - smoothstep(-0.004, 0.006, behind) * near * uWire.w;
+  vec2 from = vAt - uPoints[0].xy;
+  float ahead = dot(from, uPoints[0].zw);
+  float near = 1.0 - smoothstep(0.12, 0.16, length(from));
+  return 1.0 - (1.0 - smoothstep(0.0, 0.11, ahead)) * near * uWire.w;
 }
 `
 

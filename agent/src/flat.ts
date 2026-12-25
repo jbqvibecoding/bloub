@@ -58,14 +58,22 @@ const CURLS = 27
 const EYE_POINTS = 40
 
 /**
- * Show the head peeking over the lower edge, for menu bars. Pair it with `optics.peek`. A body that
- * is wider or has a lower face shows more of itself.
+ * Show the head peeking over the lower edge, for menu bars. Pair it with `optics.peek`. A body with
+ * a wider head or a lower face shows more of itself.
  */
-function framePeek({ top, face, contour }: Figure): Framing {
+function framePeek({ top, face, y: center, contour }: Figure): Framing {
   const y = r2(top - 1.1)
   const chin = face.y - face.height * 0.33 + 0.42
-  const width = Math.max(...contour.map((point) => point.x)) + 0.09
-  const size = r2(Math.max(chin - y, width * 2))
+  let size = chin - y
+
+  // Only what the frame shows has to fit, such as the head of an octopus without its feet.
+  for (const point of [...contour].sort((a, b) => a.y - b.y)) {
+    if (point.y + center < y + size) {
+      size = Math.max(size, (Math.abs(point.x) + 0.09) * 2)
+    }
+  }
+
+  size = r2(size)
 
   return {
     x: -size / 2,
