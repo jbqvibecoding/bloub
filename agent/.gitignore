@@ -1,8 +1,14 @@
 # `pnpm build` copies the embed page into the native packages.
 native/**/agent-avatar.html
+native/react-native/src/page.ts
 
 # Swift, .NET and Gradle output
 .build/
 .swiftpm/
 bin/
 obj/
+
+# Flutter output. Apps lock their own dependencies.
+.dart_tool/
+native/flutter/build/
+native/flutter/pubspec.lock

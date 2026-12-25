@@ -12,6 +12,7 @@ const embeds = [
   'native/apple/Sources/AgentAvatar/Resources',
   'native/windows/AgentAvatar/Assets',
   'native/android/src/main/assets',
+  'native/flutter/assets',
 ]
 
 const shared = {
@@ -73,6 +74,12 @@ async function buildEmbed() {
       })
       writeFileSync(resolve(folder, 'agent-avatar.html'), html)
     }
+
+    // React Native bundles scripts more reliably than HTML files.
+    writeFileSync(
+      resolve(root, 'native/react-native/src/page.ts'),
+      `const PAGE = ${JSON.stringify(html)}\n\nexport { PAGE }\n`,
+    )
   } finally {
     await bundle.close()
   }
