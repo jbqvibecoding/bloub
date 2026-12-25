@@ -87,6 +87,9 @@ public sealed class AgentAvatarView : Decorator, IDisposable
     /// </summary>
     public event EventHandler<Exception>? Unavailable;
 
+    /// <summary>Where the character was pressed last, relative to this element.</summary>
+    internal Point PressedPoint { get; private set; }
+
     /// <summary>Play a short reaction over the current state.</summary>
     public void Play(AgentGesture gesture) =>
         Send(new { type = "play", gesture = gesture.ToString().ToLowerInvariant() });
@@ -250,6 +253,11 @@ public sealed class AgentAvatarView : Decorator, IDisposable
                 _isReady = true;
                 Send(new { type = "update", options = Options });
                 Send(new { type = "level", value = _level });
+                break;
+            case "press":
+                PressedPoint = new Point(
+                    message.RootElement.GetProperty("x").GetDouble(),
+                    message.RootElement.GetProperty("y").GetDouble());
                 break;
             case "tap":
                 Tapped?.Invoke(this, EventArgs.Empty);

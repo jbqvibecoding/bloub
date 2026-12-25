@@ -117,6 +117,14 @@ public sealed class CompanionWindow : Window
         Avatar.Release();
         _dragged = new Point(Left, Top);
 
+        // Bring the pressed point under the cursor, which has moved on since.
+        if (GetCursorPos(out var cursor))
+        {
+            var ahead = Avatar.PointFromScreen(new Point(cursor.X, cursor.Y)) - Avatar.PressedPoint;
+            Left += ahead.X;
+            Top += ahead.Y;
+        }
+
         // This returns when the user lets go.
         DragMove();
         _dragged = null;

@@ -76,6 +76,9 @@ public final class AgentAvatarView: WKWebView {
   /// Called after a secondary click on the character.
   public var onMenu: (() -> Void)?
 
+  /// Where the character was pressed last, measured from the top left corner.
+  private(set) var pressedPoint = CGPoint.zero
+
   private var isReady = false
   private var isUpdateScheduled = false
 
@@ -219,6 +222,10 @@ public final class AgentAvatarView: WKWebView {
       isReady = true
       send("update(options)", ["options": options])
       send("level(value)", ["value": level ?? NSNull()])
+    case "press":
+      if let x = message["x"] as? Double, let y = message["y"] as? Double {
+        pressedPoint = CGPoint(x: x, y: y)
+      }
     case "tap":
       onTap?()
     case "drag":

@@ -15,7 +15,8 @@
 
     private let panel: NSPanel
     private var monitors: [Any] = []
-    private var drag: (cursor: NSPoint, origin: NSPoint)?
+    /// Where the character is held, measured from the top left corner of the panel.
+    private var grip: CGPoint?
     private var lastLook: TimeInterval = 0
 
     /// - Parameters:
@@ -88,20 +89,20 @@
       panel.orderOut(nil)
       monitors.forEach(NSEvent.removeMonitor)
       monitors = []
-      drag = nil
+      grip = nil
     }
 
     private func follow(_ event: NSEvent) {
       if event.type == .leftMouseUp {
-        drag = nil
+        grip = nil
       }
 
       let cursor = NSEvent.mouseLocation
 
-      if let drag {
+      if let grip {
         let before = panel.frame.origin
-        let x = drag.origin.x + cursor.x - drag.cursor.x
-        let y = drag.origin.y + cursor.y - drag.cursor.y
+        let x = cursor.x - grip.x
+        let y = cursor.y + grip.y - panel.frame.height
         panel.setFrameOrigin(NSPoint(x: x, y: y))
         avatar.carry(dx: x - before.x, dy: before.y - y)
         return
@@ -137,7 +138,8 @@
         return
       }
 
-      drag = (NSEvent.mouseLocation, panel.frame.origin)
+      // The pressed point stays under the cursor, however far that has moved since.
+      grip = avatar.pressedPoint
       avatar.release()
     }
 
