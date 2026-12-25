@@ -1,4 +1,4 @@
-import type { AgentState } from '../src/index.js'
+import type { AgentMaterial, AgentShape, AgentState } from '../src/index.js'
 
 interface StateText {
   name: string
@@ -61,6 +61,30 @@ const STATES: Record<AgentState, StateText> = {
   },
 }
 
+const SHAPE_NAMES: Record<AgentShape, string> = {
+  round: 'Round',
+  circle: 'Circle',
+  squircle: 'Squircle',
+  hexagon: 'Hexagon',
+  cushion: 'Cushion',
+  triangle: 'Triangle',
+  capsule: 'Capsule',
+  cloud: 'Cloud',
+  droplet: 'Droplet',
+  ghost: 'Ghost',
+  jellyfish: 'Jellyfish',
+  octopus: 'Octopus',
+}
+
+const MATERIAL_NAMES: Record<AgentMaterial, string> = {
+  fur: 'Fur',
+  plush: 'Plush',
+  curly: 'Curly',
+  velvet: 'Velvet',
+  clay: 'Clay',
+  jelly: 'Jelly',
+}
+
 const COAT_NAMES: Record<string, string> = {
   blue: 'Blue',
   coral: 'Coral',
@@ -85,4 +109,4 @@ function describe(state: AgentState) {
   return `${TEXT.agent}: ${STATES[state].name}`
 }
 
-export { COAT_NAMES, STATES, TEXT, describe }
+export { COAT_NAMES, MATERIAL_NAMES, SHAPE_NAMES, STATES, TEXT, describe }

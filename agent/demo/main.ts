@@ -1,16 +1,39 @@
 import './style.css'
-import { AgentAvatar, COATS, COAT_IDS, STATE_IDS } from '../src/index.js'
+import { AgentAvatar, COATS, COAT_IDS, MATERIAL_IDS, SHAPE_IDS, STATE_IDS } from '../src/index.js'
 import { createPalette } from '../src/coats.js'
+import { createFigure } from '../src/figure.js'
 import { drawFlat, flatSvg, framePeek } from '../src/flat.js'
 import { Rig } from '../src/rig.js'
-import { COAT_NAMES, STATES, TEXT, describe } from './labels.js'
-import type { AgentAvatarOptions, AgentState, CoatId, Gesture } from '../src/index.js'
+import { COAT_NAMES, MATERIAL_NAMES, SHAPE_NAMES, STATES, TEXT, describe } from './labels.js'
+import type {
+  AgentAvatarOptions,
+  AgentMaterial,
+  AgentShape,
+  AgentState,
+  CoatId,
+  Gesture,
+} from '../src/index.js'
+import type { Figure } from '../src/figure.js'
+import type { Framing } from '../src/flat.js'
+import type { Optics } from '../src/rig.js'
 
 interface Demo {
   state: AgentState
   progress: number | null
   level: number | null
+  shape: AgentShape
+  material: AgentMaterial
   coat: CoatId
+}
+
+/** Buttons of which one is always chosen. */
+interface Choices<T extends string> {
+  /** Names the buttons. The element that holds them has the same id with an `s`. */
+  id: string
+  values: readonly T[]
+  getChosen: () => T
+  choose: (value: T) => void
+  fill: (button: HTMLButtonElement, value: T) => void
 }
 
 /** One part of the sample task. */
@@ -39,6 +62,9 @@ const NOTICES: ReadonlySet<AgentState> = new Set(['asking', 'notify', 'success',
 
 const SIZES = [160, 96, 64, 40, 24, 18]
 
+/** The body without its antenna, for the buttons that choose a shape. */
+const BODY: Framing = { x: -1.16, y: -1.19, size: 2.32 }
+
 /** App icons by the width at which they are shown. */
 const ICONS = [
   [128, new URL('../icons/AppIcon.appiconset/mac-256.png', import.meta.url).href],
@@ -57,6 +83,8 @@ const demo: Demo = {
   state: 'idle',
   progress: null,
   level: null,
+  shape: 'round',
+  material: 'fur',
   coat: 'blue',
 }
 
@@ -80,6 +108,8 @@ function create<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', t
 function mount(target: Element, options: Partial<AgentAvatarOptions> = {}) {
   const avatar = new AgentAvatar({
     target,
+    shape: demo.shape,
+    material: demo.material,
     color: demo.coat,
     ...options,
   })
@@ -88,24 +118,49 @@ function mount(target: Element, options: Partial<AgentAvatarOptions> = {}) {
   return avatar
 }
 
-/** Draw the still icon of a state as the menu bar and the tray show it. */
-function drawIcon(state: AgentState, mono: boolean, size: number) {
-  const { pose } = new Rig({
+/** Pose the character for a drawing that does not move. */
+function pose(state: AgentState, figure: Figure, optics: Optics) {
+  return new Rig({
     state,
+    figure,
     progress: state === 'working' ? 0.7 : null,
     level: null,
     look: null,
     press: null,
     reduced: true,
-    optics: {
-      eyes: 1.4,
-      wires: 1.3,
-      peek: 1,
-    },
-  })
-  const shapes = drawFlat(pose, createPalette(COATS[demo.coat]), mono ? { mono: 'currentColor' } : {})
+    optics,
+  }).pose
+}
 
-  return flatSvg(shapes, framePeek(pose.figure), size)
+/** Draw the still icon of a state as the menu bar and the tray show it. */
+function drawIcon(state: AgentState, mono: boolean, size: number) {
+  const figure = createFigure(demo.shape, demo.material)
+  const still = pose(state, figure, {
+    eyes: 1.4,
+    wires: 1.3,
+    peek: 1,
+  })
+  const shapes = drawFlat(still, createPalette(COATS[demo.coat]), mono ? { mono: 'currentColor' } : {})
+
+  return flatSvg(shapes, framePeek(figure), size)
+}
+
+/** Draw the outline of a shape with holes for its eyes. */
+function drawShape(shape: AgentShape) {
+  const still = pose('idle', createFigure(shape), {
+    eyes: 1.2,
+    wires: 1,
+  })
+  const shapes = drawFlat(still, createPalette(COATS.blue), {
+    mono: 'currentColor',
+  })
+
+  // Only the strokes of the antenna have a width.
+  return flatSvg(
+    shapes.filter(({ width }) => width === undefined),
+    BODY,
+    34,
+  )
 }
 
 function show(change: Partial<Demo>) {
@@ -115,6 +170,8 @@ function show(change: Partial<Demo>) {
     avatar.update({
       state: demo.state,
       progress: demo.progress,
+      shape: demo.shape,
+      material: demo.material,
       color: demo.coat,
       ariaLabel: describe(demo.state),
     })
@@ -248,34 +305,90 @@ function choose(state: AgentState) {
   })
 }
 
+function setUpChoices<T extends string>({ id, values, getChosen, choose, fill }: Choices<T>) {
+  const buttons = values.map((value) => {
+    const button = create('button')
+    button.type = 'button'
+    button.id = `${id}-${value}`
+    button.addEventListener('click', () => choose(value))
+    fill(button, value)
+
+    return button
+  })
+  get(`${id}s`).append(...buttons)
+
+  views.push(() => {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.id === `${id}-${getChosen()}`))
+    }
+  })
+}
+
+function setName(button: HTMLElement, name: string) {
+  button.title = name
+  button.setAttribute('aria-label', name)
+}
+
+function setUpLook() {
+  setUpChoices({
+    id: 'shape',
+    values: SHAPE_IDS,
+    getChosen: () => demo.shape,
+    choose: (shape) => show({ shape }),
+    fill(button, shape) {
+      button.innerHTML = drawShape(shape)
+      setName(button, SHAPE_NAMES[shape])
+    },
+  })
+  setUpChoices({
+    id: 'material',
+    values: MATERIAL_IDS,
+    getChosen: () => demo.material,
+    choose: (material) => show({ material }),
+    fill(button, material) {
+      // A face up close shows the material better than a small character.
+      const swatch = create('span', 'swatch')
+      swatch.setAttribute('aria-hidden', 'true')
+      button.append(swatch, create('span', '', MATERIAL_NAMES[material]))
+      const sample = new AgentAvatar({
+        target: swatch,
+        material,
+        color: demo.coat,
+        size: 98,
+        motion: 'reduced',
+      })
+      views.push(() => sample.update({ color: demo.coat }))
+    },
+  })
+  setUpChoices({
+    id: 'coat',
+    values: COAT_IDS,
+    getChosen: () => demo.coat,
+    choose: (coat) => show({ coat }),
+    fill(button, coat) {
+      const { color, tips } = COATS[coat]
+      setName(button, COAT_NAMES[coat] ?? coat)
+      button.style.setProperty('--coat', color)
+      button.style.setProperty('--tips', tips ?? color)
+    },
+  })
+}
+
 function setUpControls() {
-  const states = get('states')
-  const buttons = STATE_IDS.map((state) => {
-    const button = create('button')
-    button.type = 'button'
-    button.id = `state-${state}`
-    button.innerHTML = drawIcon(state, true, 30)
-    button.append(create('span', '', STATES[state].name))
-    button.addEventListener('click', () => choose(state))
-
-    return button
+  setUpChoices({
+    id: 'state',
+    values: STATE_IDS,
+    getChosen: () => demo.state,
+    choose,
+    fill(button, state) {
+      const icon = create('i')
+      button.append(icon, create('span', '', STATES[state].name))
+      views.push(() => {
+        icon.innerHTML = drawIcon(state, true, 30)
+      })
+    },
   })
-  states.append(...buttons)
-
-  const coats = COAT_IDS.map((coat) => {
-    const { color, tips } = COATS[coat]
-    const button = create('button')
-    button.type = 'button'
-    button.id = `coat-${coat}`
-    button.title = COAT_NAMES[coat] ?? coat
-    button.setAttribute('aria-label', button.title)
-    button.style.setProperty('--coat', color)
-    button.style.setProperty('--tips', tips ?? color)
-    button.addEventListener('click', () => show({ coat }))
-
-    return button
-  })
-  get('coats').append(...coats)
+  setUpLook()
 
   const run = get<HTMLButtonElement>('run')
   run.addEventListener('click', () => {
@@ -318,14 +431,6 @@ function setUpControls() {
     if (demo.progress !== null) {
       progress.value = String(Math.round(demo.progress * 100))
       get('progress-text').textContent = `${progress.value}%`
-    }
-
-    for (const button of buttons) {
-      button.setAttribute('aria-pressed', String(button.id === `state-${state}`))
-    }
-
-    for (const button of coats) {
-      button.setAttribute('aria-pressed', String(button.id === `coat-${demo.coat}`))
     }
   })
 }

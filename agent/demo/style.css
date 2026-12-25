@@ -86,7 +86,7 @@ h1 {
   margin-inline: auto;
 }
 
-/* Vertical swipes keep scrolling the page, sideways ones stroke the fur. */
+/* Vertical swipes keep scrolling the page, sideways ones stroke the character. */
 #avatar canvas {
   touch-action: pan-y !important;
 }
@@ -188,13 +188,75 @@ button.primary:hover {
   line-height: 1.2;
 }
 
-.states button:hover {
+.states button:hover,
+.shapes button:hover,
+.materials button:hover {
   background: light-dark(#eef0f7, #272a37);
 }
 
-.states button[aria-pressed='true'] {
+.states button[aria-pressed='true'],
+.shapes button[aria-pressed='true'],
+.materials button[aria-pressed='true'] {
   background: var(--pick);
   color: var(--night);
+}
+
+.states i {
+  display: flex;
+}
+
+/* Look */
+
+.look {
+  display: grid;
+  gap: 10px;
+}
+
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.shapes button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 12px;
+  background: none;
+}
+
+.materials {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.materials button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 2px;
+  border-radius: 16px;
+  background: none;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+/* A round window onto the face of a larger avatar. */
+.swatch {
+  position: relative;
+  overflow: hidden;
+  width: min(56px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.swatch > * {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -62%);
+  pointer-events: none;
 }
 
 .slider {
@@ -709,7 +771,24 @@ figcaption {
   }
 }
 
+/* Keep the character in sight while people try out its looks below. */
+@media (max-width: 820px) and (min-height: 680px) {
+  .stage {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    width: auto;
+    margin-inline: calc(max(5vw, 16px) * -1);
+    background: var(--paper);
+    box-shadow: 0 6px 8px var(--paper);
+  }
+}
+
 @media (max-width: 620px) {
+  .shapes {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
   .phone {
     grid-column: 1 / -1;
   }

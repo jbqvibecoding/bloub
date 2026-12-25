@@ -12,8 +12,8 @@
 
         <div class="stage">
           <div id="avatar"></div>
-          <p class="hint mouse">Stroke the fur, press it, or let it follow your cursor.</p>
-          <p class="hint touch">Stroke the fur or press it.</p>
+          <p class="hint mouse">Stroke it, press it, or let it follow your cursor.</p>
+          <p class="hint touch">Stroke it or press it.</p>
         </div>
 
         <div class="panel">
@@ -48,7 +48,11 @@
             </label>
           </div>
 
-          <div id="coats" class="coats" role="group" aria-label="Coat"></div>
+          <div class="look">
+            <div id="shapes" class="shapes" role="group" aria-label="Shape"></div>
+            <div id="materials" class="materials" role="group" aria-label="Material"></div>
+            <div id="coats" class="coats" role="group" aria-label="Color"></div>
+          </div>
         </div>
       </section>
 
@@ -111,9 +115,11 @@
 
       <section class="sizes" aria-labelledby="sizes">
         <h2 id="sizes">Readable at any size</h2>
-        <p class="lead">Below 28 pixels the fur gives way to flat shapes with larger eyes.</p>
+        <p class="lead">Below 28 pixels a flat drawing with larger eyes takes over.</p>
         <div id="scale" class="scale"></div>
-        <p class="lead">The app icon is the same fur up close.</p>
+        <p class="lead">
+          The app icon is the same fur up close. One command redraws every icon in another look.
+        </p>
         <div id="icons" class="scale"></div>
       </section>
     </main>
