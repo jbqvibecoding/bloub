@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { rolldown } from 'rolldown'
 import type { InputOptions } from 'rolldown'
@@ -122,6 +122,21 @@ async function buildElectron() {
   }
 }
 
+/** Write the declarations. Apps do not install the bundled core package, so none may import it. */
+function buildTypes() {
+  execFileSync('tsc', ['-p', 'tsconfig.lib.json'], {
+    cwd: root,
+    stdio: 'inherit',
+  })
+  const folder = resolve(output, 'types')
+
+  for (const file of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
+    if (file.endsWith('.d.ts') && readFileSync(resolve(folder, file), 'utf8').includes('@meowsora/')) {
+      throw new Error(`dist/types/${file} imports a type that apps cannot resolve.`)
+    }
+  }
+}
+
 rmSync(output, {
   recursive: true,
   force: true,
@@ -130,7 +145,4 @@ mkdirSync(output, {
   recursive: true,
 })
 await Promise.all([buildModules(), buildEmbed(), buildElectron()])
-execFileSync('tsc', ['-p', 'tsconfig.lib.json'], {
-  cwd: root,
-  stdio: 'inherit',
-})
+buildTypes()

@@ -1,5 +1,4 @@
 import { PROFILE_SAMPLES, SHAPE_BY_ID, TAU, lerp, radiusAtAngle } from '@meowsora/bloub-core/internal'
-import type { Point } from '@meowsora/bloub-core/internal'
 
 /** Outline of the body. */
 type AgentShape =
@@ -21,6 +20,12 @@ type AgentShape =
   | 'jellyfish'
   /** A round head on four feet. */
   | 'octopus'
+
+/** Place in body units. */
+interface Point {
+  x: number
+  y: number
+}
 
 /** Where the eyes sit and how far they travel. The usual face fills a ball with a radius of 1. */
 interface Face {
