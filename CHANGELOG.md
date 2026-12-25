@@ -4,7 +4,8 @@
 
 ### Agent avatar
 
-- The repository now includes a [furry avatar for personal agents](./agent/README.md) with ten states, such as listening, working and asking for approval. Use it on the web or through the packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. Build it from the repository, because it is not published to npm.
+- The repository now includes an [avatar for personal agents](./agent/README.md) with ten states, such as listening, working and asking for approval. Use it on the web or through the packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. Build it from the repository, because it is not published to npm.
+- The agent avatar comes in 12 [shapes](./agent/README.md#shapes-and-materials), such as a cloud, a ghost or an octopus, and in 6 materials: fur, plush, curls, velvet, clay and jelly. Combine them freely with any color. The icon command redraws the app, menu bar and tray icons in the same look.
 
 ### Framework compatibility
 

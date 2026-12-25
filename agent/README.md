@@ -1,6 +1,6 @@
 # Agent avatar
 
-A furry character that shows what your personal agent is doing. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
+A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
 
 <p>
   <img src="./icons/stills/idle.png" width="140" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
@@ -10,7 +10,7 @@ A furry character that shows what your personal agent is doing. One renderer dra
   <img src="./icons/stills/success.png" width="140" alt="It smiles under a check mark." />
 </p>
 
-[States](#states) · [Web](#web-apps) · [macOS and iOS](#macos-and-ios) · [Windows](#windows) · [Android](#android) · [Electron](#electron) · [Tauri](#tauri) · [React Native](#react-native) · [Flutter](#flutter) · [Other toolkits](#other-toolkits) · [Icons](#icons) · [Test status](#test-status)
+[States](#states) · [Shapes and materials](#shapes-and-materials) · [Web](#web-apps) · [macOS and iOS](#macos-and-ios) · [Windows](#windows) · [Android](#android) · [Electron](#electron) · [Tauri](#tauri) · [React Native](#react-native) · [Flutter](#flutter) · [Other toolkits](#other-toolkits) · [Icons](#icons) · [Test status](#test-status)
 
 ## Build and try it
 
@@ -22,7 +22,7 @@ pnpm build
 pnpm --filter agent-avatar dev
 ```
 
-Open the URL printed by Vite. The demo shows every state, coat and size, and plays a sample conversation.
+Open the URL printed by Vite. The demo shows every state, shape, material, color and size, and plays a sample conversation.
 
 The build creates `agent/dist/` and copies the avatar into each folder under `agent/native/`. Git ignores these files. Build again after cloning the repository or changing `agent/src/`.
 
@@ -70,23 +70,49 @@ While `listening` or `speaking`, send the loudness of the sound as a level from 
 
 A gesture plays over the current state: `hello` waves the antenna, `nod` agrees and `shake` declines. Entering another state ends it.
 
-### Options
+## Shapes and materials
+
+The character starts as a round body with long fur. `shape` and `material` change that, in any combination and at any time.
+
+<img src="./docs/shapes.webp" width="768" alt="Twelve shapes in blue fur: round, circle, squircle, hexagon, cushion, triangle, capsule, cloud, droplet, ghost, jellyfish and octopus." />
+
+<img src="./docs/materials.webp" width="768" alt="Six materials on the round body: fur, plush, curly, velvet, clay and jelly." />
+
+This is a coral ghost made of clay in each package:
+
+| Package      | Code                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| Web          | `avatar.update({ shape: 'ghost', material: 'clay', color: 'coral' })`                              |
+| HTML         | `<agent-avatar shape="ghost" material="clay" color="coral"></agent-avatar>`                        |
+| SwiftUI      | `AgentAvatar(state, shape: .ghost, material: .clay, color: "coral")`                               |
+| WPF          | `<agent:AgentAvatarView Shape="Ghost" Material="Clay" Coat="coral" />`                             |
+| Compose      | `AgentAvatar(state, coat = "coral", shape = AgentShape.GHOST, material = AgentMaterial.CLAY)`      |
+| React Native | `<AgentAvatar state={state} shape="ghost" material="clay" color="coral" />`                        |
+| Flutter      | `AgentAvatar(state: state, shape: AgentShape.ghost, material: AgentMaterial.clay, color: 'coral')` |
+
+- The floating companions take the same options when you create them. Clicks beside the body reach the window behind it with every shape.
+- Below 28 pixels the avatar shows its shape and its color, but not its material.
+- Icons do not change by themselves. [Redraw them](#icons) to match your agent.
+
+## Options
 
 These names apply to the web package. The native packages use the same values.
 
-| Option        | Default | Purpose                                                                                                     |
-| ------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `state`       | `idle`  | What the agent is doing.                                                                                    |
-| `progress`    | None    | Completed share of the task from 0 to 1 while `working`.                                                    |
-| `color`       | `blue`  | `blue`, `coral`, `green`, `violet`, `honey`, `cream`, `charcoal` or any color such as `#4f6bff`.            |
-| `size`        | None    | Width and height in CSS pixels. Without it, the avatar fills the width of its container.                    |
-| `follow`      | `true`  | Look toward the pointer.                                                                                    |
-| `interactive` | `false` | Let the pointer brush and press the fur. The native packages turn this on.                                  |
-| `shadow`      | `true`  | Draw a contact shadow.                                                                                      |
-| `finish`      | `auto`  | `fur`, `flat` or `auto`, which draws fur from 28 pixels up and flat shapes below or without WebGL 2.        |
-| `motion`      | `auto`  | `full`, `reduced` or `auto`, which follows the system setting. Reduced motion shows a still pose per state. |
-| `fps`         | `60`    | Highest frame rate. Calm states run at half of it.                                                          |
-| `ariaLabel`   | English | Accessible name.                                                                                            |
+| Option        | Default | Purpose                                                                                                                            |
+| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `state`       | `idle`  | What the agent is doing.                                                                                                           |
+| `progress`    | None    | Completed share of the task from 0 to 1 while `working`.                                                                           |
+| `shape`       | `round` | `round`, `circle`, `squircle`, `hexagon`, `cushion`, `triangle`, `capsule`, `cloud`, `droplet`, `ghost`, `jellyfish` or `octopus`. |
+| `material`    | `fur`   | `fur`, `plush`, `curly`, `velvet`, `clay` or `jelly`.                                                                              |
+| `color`       | `blue`  | `blue`, `coral`, `green`, `violet`, `honey`, `cream`, `charcoal` or any color such as `#4f6bff`.                                   |
+| `size`        | None    | Width and height in CSS pixels. Without it, the avatar fills the width of its container.                                           |
+| `follow`      | `true`  | Look toward the pointer.                                                                                                           |
+| `interactive` | `false` | Let the pointer stroke and press the body. The native packages turn this on.                                                       |
+| `shadow`      | `true`  | Draw a contact shadow.                                                                                                             |
+| `finish`      | `auto`  | `fur` draws the material at any size and `flat` a simple drawing. `auto` switches to `flat` below 28 pixels and without WebGL 2.   |
+| `motion`      | `auto`  | `full`, `reduced` or `auto`, which follows the system setting. Reduced motion shows a still pose per state.                        |
+| `fps`         | `60`    | Highest frame rate. Calm states run at half of it.                                                                                 |
+| `ariaLabel`   | English | Accessible name.                                                                                                                   |
 
 Omitted options keep their value in an update, and `undefined` restores the default.
 
@@ -132,7 +158,7 @@ React 19 passes the props on. TypeScript needs to know the element.
 
 ```tsx
 import 'agent-avatar/define'
-import type { AgentAvatarElement, AgentState } from 'agent-avatar'
+import type { AgentAvatarElement, AgentMaterial, AgentShape, AgentState } from 'agent-avatar'
 import type { DetailedHTMLProps, HTMLAttributes } from 'react'
 
 declare module 'react' {
@@ -141,6 +167,8 @@ declare module 'react' {
       'agent-avatar': DetailedHTMLProps<HTMLAttributes<AgentAvatarElement>, AgentAvatarElement> & {
         state?: AgentState
         progress?: number | undefined
+        shape?: AgentShape
+        material?: AgentMaterial
         color?: string
         size?: number
         level?: number | null
@@ -554,7 +582,7 @@ To start in the right state, insert this script right after `<head>`.
 
 ```html
 <script>
-  window.agentAvatarOptions = { state: 'working', progress: 0.4, color: 'coral' }
+  window.agentAvatarOptions = { state: 'working', progress: 0.4, shape: 'ghost', color: 'coral' }
 </script>
 ```
 
@@ -566,19 +594,20 @@ The page then offers `window.agentAvatar`. WebView2 and parent frames can also p
 | `agentAvatar.level(0.6)`        | `{ type: 'level', value: 0.6 }`          | Send the loudness of the sound, or `null` to imitate a voice.   |
 | `agentAvatar.play('hello')`     | `{ type: 'play', gesture: 'hello' }`     | Play a gesture.                                                 |
 | `agentAvatar.look(x, y)`        | `{ type: 'look', x, y }`                 | Look at a point, measured from the top left corner of the page. |
-| `agentAvatar.carry(dx, dy)`     | `{ type: 'carry', x: dx, y: dy }`        | Let the fur trail while the window moves.                       |
+| `agentAvatar.carry(dx, dy)`     | `{ type: 'carry', x: dx, y: dy }`        | Let the body trail while the window moves.                      |
 | `agentAvatar.release()`         | `{ type: 'release' }`                    | End a press when the app takes over the pointer.                |
 
 It reports `{ type }` messages through the first channel it finds: `webkit.messageHandlers.agentAvatar`, `agentAvatarHost.postMessage` with JSON text, `ReactNativeWebView`, `chrome.webview` or the parent frame.
 
-| Message | Meaning                                                                    |
-| ------- | -------------------------------------------------------------------------- |
-| `ready` | The avatar is on screen and accepts calls. Repeat what changed until then. |
-| `press` | Someone pressed the character at `x` and `y`.                              |
-| `tap`   | Someone clicked or tapped the character.                                   |
-| `drag`  | The press turned into a drag. A companion can move its window now.         |
-| `lift`  | The press ended.                                                           |
-| `menu`  | Someone clicked with the secondary button.                                 |
+| Message   | Meaning                                                                                                                                                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline` | The body has the outline `points`, which are pairs of x and y from 0 at the top left to 1 at the bottom right of the square avatar. Use them to let clicks beside the body through. This message comes before `ready` and after each change of shape or material. |
+| `ready`   | The avatar is on screen and accepts calls. Repeat what changed until then.                                                                                                                                                                                        |
+| `press`   | Someone pressed the character at `x` and `y`.                                                                                                                                                                                                                     |
+| `tap`     | Someone clicked or tapped the character.                                                                                                                                                                                                                          |
+| `drag`    | The press turned into a drag. A companion can move its window now.                                                                                                                                                                                                |
+| `lift`    | The press ended.                                                                                                                                                                                                                                                  |
+| `menu`    | Someone clicked with the secondary button.                                                                                                                                                                                                                        |
 
 Listen for the end of the web process, which the system may stop when memory runs out, and load the page again.
 
@@ -594,16 +623,18 @@ Listen for the end of the web process, which the system may stop when memory run
 | Android status bar                       | `@drawable/ic_stat_agent_<state>`                                                |
 | Widgets, notifications, lists and emails | `icons/stills/<state>.png`                                                       |
 
-To match another coat, pass its name or a color. This redraws all colored icons with Chrome.
+To match another look, pass its color, shape and material. This redraws every icon with Chrome. Run `pnpm build` afterwards, which copies the tray icons into the Electron package.
 
 ```sh
-pnpm --filter agent-avatar icons coral
+pnpm --filter agent-avatar icons coral --shape ghost --material clay
 ```
+
+App icons show the face up close, so they take only the color and the material from the look. All others show the shape as well.
 
 ## Performance and accessibility
 
 - Every native avatar runs in its own web view, which takes a process and some memory. Show one live avatar per screen, and use the still images in lists, widgets and notifications.
-- Drawing stops while the avatar is hidden or out of view. On a slow device the coat gets thinner until the frame rate holds.
+- Drawing stops while the avatar is hidden or out of view. On a slow device the fur gets thinner until the frame rate holds.
 - With the system’s reduced motion setting, each state shows a still pose and changes dissolve.
 - No state relies on color alone. Each has its own symbol or pose.
 - The accessible name describes the state in English. Pass your own text to localize it: `ariaLabel` on the web, `label` in SwiftUI, Compose, React Native and Flutter, `accessibleName` in AppKit, UIKit and Android views, and `AutomationProperties.Name` in WPF. Menu bar and tray icons take a function or a table of labels.
@@ -612,22 +643,22 @@ pnpm --filter agent-avatar icons coral
 
 The avatar and the packages were developed on Linux. Check the native ones on real devices before you ship them.
 
-| Part                        | Tested                                                                                                                                           | Not tested                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| Drawing and embed page      | With fur in Chromium 85, 88, 92 and current, Firefox 162 and WebKitGTK 2.52. With flat shapes in WebKitGTK 2.34 and 2.36, which have no WebGL 2. | Safari, phones, real graphics hardware |
-| Electron companion and tray | Electron 30 and 45 on Linux with a real pointer: dragging, clicks beside the body, menu, and recovery after a crash.                             | macOS and Windows                      |
-| Tauri companion             | Tauri 2 on Linux with a real pointer.                                                                                                            | macOS and Windows                      |
-| Swift package               | Type-checked in Swift 5 and 6 mode against hand-written declarations of Apple’s frameworks.                                                      | Compiled with Xcode, run on a device   |
-| WPF package                 | Compiled against WPF and WebView2.                                                                                                               | Run on Windows                         |
-| Android views and Compose   | Compiled against Android 16 and Compose.                                                                                                         | Built with Gradle, run on a device     |
-| React Native                | Type-checked with the real packages. Logic run in a browser with a stand-in for the web view.                                                    | Run on a device                        |
-| Flutter                     | Analyzed and tested as a widget with a stand-in for the web view.                                                                                | Run on a device                        |
+| Part                        | Tested                                                                                                                                                                              | Not tested                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Drawing and embed page      | Every state, shape, material and color in Chromium 85, 88, 92 and current, Firefox 162 and WebKitGTK 2.52. The flat drawing also in WebKitGTK 2.34 and 2.36, which have no WebGL 2. | Safari, phones, real graphics hardware |
+| Electron companion and tray | Electron 30 and 45 on Linux with a real pointer: dragging, clicks beside bodies of different shapes, menu, and recovery after a crash.                                              | macOS and Windows                      |
+| Tauri companion             | Tauri 2 on Linux with a real pointer.                                                                                                                                               | macOS and Windows                      |
+| Swift package               | Type-checked in Swift 5 and 6 mode against hand-written declarations of Apple’s frameworks.                                                                                         | Compiled with Xcode, run on a device   |
+| WPF package                 | Compiled against WPF and WebView2.                                                                                                                                                  | Run on Windows                         |
+| Android views and Compose   | Compiled against Android 16 and Compose.                                                                                                                                            | Built with Gradle, run on a device     |
+| React Native                | Type-checked with the real packages. Logic run in a browser with a stand-in for the web view.                                                                                       | Run on a device                        |
+| Flutter                     | Analyzed and tested as a widget with a stand-in for the web view.                                                                                                                   | Run on a device                        |
 
 ## Change the avatar
 
 - `src/states.ts` describes the pose of each state, and `src/rig.ts` adds springs, loops and reactions.
-- `src/gl/` draws the fur. `src/flat.ts` draws the flat version and the outlines for icons.
-- `src/coats.ts` holds the colors.
+- `src/shapes.ts` holds the outlines and places the face and the antenna. `src/materials.ts` describes how fibers grow and how each material moves. `src/coats.ts` holds the colors.
+- `src/gl/` draws the materials. `src/flat.ts` draws the flat version and the outlines for icons.
 - `src/bridge.ts` connects the embed page in `embed/` with its host.
 
-After adding a state, `src/states.test.ts` lists the native packages and icons that still need it. The animation reuses the frame loop of `packages/core/`.
+After adding a state, a shape or a material, `src/states.test.ts` lists the native packages and icons that still need it. Redraw the overviews on this page with `pnpm --filter agent-avatar gallery`. The animation reuses the frame loop of `packages/core/`.

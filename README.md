@@ -101,7 +101,7 @@ const avatar = new PlushBot({
   <img src="./agent/icons/stills/success.png" width="120" alt="It smiles under a check mark." />
 </p>
 
-[`agent/`](./agent/README.md) contains a separate furry character for personal agents. It has ten states, from listening to asking for approval, and packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. It is part of this repository and not published to npm.
+[`agent/`](./agent/README.md) contains a separate character for personal agents. It has ten states, from listening to asking for approval, comes in 12 shapes and 6 materials, and has packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. It is part of this repository and not published to npm.
 
 ## License and credits
 
