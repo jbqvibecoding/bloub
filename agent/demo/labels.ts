@@ -1,4 +1,4 @@
-import type { AgentMaterial, AgentShape, AgentState } from '../src/index.js'
+import type { AgentMaterial, AgentShape, AgentState, StylePickerLabels } from '../src/index.js'
 
 interface StateText {
   name: string
@@ -86,6 +86,7 @@ const MATERIAL_NAMES: Record<AgentMaterial, string> = {
 }
 
 const COAT_NAMES: Record<string, string> = {
+  style: 'Colors of the art style',
   blue: 'Blue',
   coral: 'Coral',
   green: 'Green',
@@ -94,6 +95,9 @@ const COAT_NAMES: Record<string, string> = {
   cream: 'Cream',
   charcoal: 'Charcoal',
 }
+
+/** Texts of the list of art styles. It brings its own in English, so only translations go here. */
+const PICKER_LABELS: Partial<StylePickerLabels> = {}
 
 const TEXT = {
   agent: 'Agent',
@@ -109,4 +113,4 @@ function describe(state: AgentState) {
   return `${TEXT.agent}: ${STATES[state].name}`
 }
 
-export { COAT_NAMES, MATERIAL_NAMES, SHAPE_NAMES, STATES, TEXT, describe }
+export { COAT_NAMES, MATERIAL_NAMES, PICKER_LABELS, SHAPE_NAMES, STATES, TEXT, describe }

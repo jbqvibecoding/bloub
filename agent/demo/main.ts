@@ -1,11 +1,20 @@
 import './style.css'
-import { AgentAvatar, COATS, COAT_IDS, MATERIAL_IDS, SHAPE_IDS, STATE_IDS } from '../src/index.js'
-import { createPalette } from '../src/coats.js'
+import {
+  AgentAvatar,
+  COATS,
+  COAT_IDS,
+  MATERIAL_IDS,
+  SHAPE_IDS,
+  STATE_IDS,
+  createStylePicker,
+} from '../src/index.js'
+import { createPalette, pickPalette } from '../src/coats.js'
 import { createFigure } from '../src/figure.js'
 import { drawFlat, flatSvg, framePeek } from '../src/flat.js'
 import { Rig } from '../src/rig.js'
-import { COAT_NAMES, MATERIAL_NAMES, SHAPE_NAMES, STATES, TEXT, describe } from './labels.js'
+import { COAT_NAMES, MATERIAL_NAMES, PICKER_LABELS, SHAPE_NAMES, STATES, TEXT, describe } from './labels.js'
 import type {
+  AgentArtStyle,
   AgentAvatarOptions,
   AgentMaterial,
   AgentShape,
@@ -23,7 +32,9 @@ interface Demo {
   level: number | null
   shape: AgentShape
   material: AgentMaterial
-  coat: CoatId
+  /** A preset coat, or `style` for the colors that the art style brings. */
+  coat: CoatId | 'style'
+  artStyle: AgentArtStyle
 }
 
 /** Buttons of which one is always chosen. */
@@ -85,7 +96,8 @@ const demo: Demo = {
   level: null,
   shape: 'round',
   material: 'fur',
-  coat: 'blue',
+  coat: 'style',
+  artStyle: 'original',
 }
 
 const avatars: AgentAvatar[] = []
@@ -105,12 +117,27 @@ function create<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', t
   return element
 }
 
+/** Collect the options that decide what the avatar looks like. */
+function getLook() {
+  const { shape, material, coat, artStyle } = demo
+
+  return {
+    shape,
+    material,
+    color: coat === 'style' ? undefined : coat,
+    artStyle,
+  }
+}
+
+/** Prepare the chosen look for a drawing without an avatar. */
+function getFigure() {
+  return createFigure(demo.shape, demo.material, demo.artStyle)
+}
+
 function mount(target: Element, options: Partial<AgentAvatarOptions> = {}) {
   const avatar = new AgentAvatar({
     target,
-    shape: demo.shape,
-    material: demo.material,
-    color: demo.coat,
+    ...getLook(),
     ...options,
   })
   avatars.push(avatar)
@@ -134,13 +161,14 @@ function pose(state: AgentState, figure: Figure, optics: Optics) {
 
 /** Draw the still icon of a state as the menu bar and the tray show it. */
 function drawIcon(state: AgentState, mono: boolean, size: number) {
-  const figure = createFigure(demo.shape, demo.material)
+  const figure = getFigure()
+  const palette = pickPalette(figure.look, getLook().color)
   const still = pose(state, figure, {
     eyes: 1.4,
     wires: 1.3,
     peek: 1,
   })
-  const shapes = drawFlat(still, createPalette(COATS[demo.coat]), mono ? { mono: 'currentColor' } : {})
+  const shapes = drawFlat(still, palette, mono ? { mono: 'currentColor' } : {})
 
   return flatSvg(shapes, framePeek(figure), size)
 }
@@ -170,10 +198,8 @@ function show(change: Partial<Demo>) {
     avatar.update({
       state: demo.state,
       progress: demo.progress,
-      shape: demo.shape,
-      material: demo.material,
-      color: demo.coat,
       ariaLabel: describe(demo.state),
+      ...getLook(),
     })
     avatar.level = demo.level
   }
@@ -353,25 +379,43 @@ function setUpLook() {
       const sample = new AgentAvatar({
         target: swatch,
         material,
-        color: demo.coat,
         size: 98,
         motion: 'reduced',
       })
-      views.push(() => sample.update({ color: demo.coat }))
+
+      views.push(() => {
+        const { look } = getFigure()
+        sample.update({ color: getLook().color ?? look?.coat })
+
+        // Some art styles are a material themselves, such as wool.
+        button.disabled = look?.material !== undefined
+      })
     },
   })
   setUpChoices({
     id: 'coat',
-    values: COAT_IDS,
+    values: ['style', ...COAT_IDS] as const,
     getChosen: () => demo.coat,
     choose: (coat) => show({ coat }),
     fill(button, coat) {
-      const { color, tips } = COATS[coat]
       setName(button, COAT_NAMES[coat] ?? coat)
-      button.style.setProperty('--coat', color)
-      button.style.setProperty('--tips', tips ?? color)
+
+      if (coat !== 'style') {
+        const { color, tips } = COATS[coat]
+        button.style.setProperty('--coat', color)
+        button.style.setProperty('--tips', tips ?? color)
+      }
     },
   })
+
+  // The avatar next to the list shows every choice, so the list needs none of its own.
+  const picker = createStylePicker({
+    target: get('styles'),
+    preview: false,
+    labels: PICKER_LABELS,
+    onPick: (artStyle) => show({ artStyle }),
+  })
+  views.push(() => picker.update(getLook()))
 }
 
 function setUpControls() {
