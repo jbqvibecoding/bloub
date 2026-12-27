@@ -13,6 +13,9 @@ const FRAME: Framing = { x: -1.4, y: -1.69, size: 2.8 }
 /** A miniature stands on land that is wider than the character. */
 const LAND: Framing = { x: -1.9, y: -1.9, size: 3.8 }
 
+/** The further styles put things around the character, such as houses or a flag. */
+const SCENE: Framing = { x: -1.5, y: -1.9, size: 3 }
+
 await using studio = await openStudio()
 const { shapes, materials, artStyles } = await studio.call('getConstants')
 
@@ -21,6 +24,15 @@ const PLAIN: Look = {
   shape: 'round',
   material: 'fur',
   artStyle: 'original',
+}
+
+/** Choose the part of the picture that shows the character and its surroundings. */
+function getFraming(artStyle: AgentArtStyle) {
+  if (artStyle === 'miniature') {
+    return LAND
+  }
+
+  return artStyles[artStyle].group === 'more' ? SCENE : FRAME
 }
 
 /** Draw one overview for the README. */
@@ -36,7 +48,7 @@ async function draw(
       ...PLAIN,
       ...look,
       state: 'idle' as const,
-      framing: look.artStyle === 'miniature' ? LAND : FRAME,
+      framing: getFraming(look.artStyle ?? PLAIN.artStyle),
       optics: { eyes: 1, wires: 1 },
       size,
       finish: 'material' as const,
@@ -62,6 +74,7 @@ await draw(
 for (const [group, columns] of [
   ['game', 8],
   ['general', 5],
+  ['more', 5],
 ] as const) {
   const ids = (Object.keys(artStyles) as AgentArtStyle[]).filter((id) => artStyles[id].group === group)
   await draw(

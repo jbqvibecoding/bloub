@@ -1,6 +1,6 @@
 # Agent avatar
 
-A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color, or redraw it in one of 50 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
+A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color, or redraw it in one of 65 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
 
 <p>
   <img src="./icons/stills/idle.png" width="140" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
@@ -96,11 +96,13 @@ This is a coral ghost made of clay in each package:
 
 ## Art styles
 
-An art style redraws the whole character, for example in large pixels, with ink or as knitted yarn. 40 styles are known from games and crafts, and 10 are general techniques. The shape, the states and the gestures stay the same.
+An art style redraws the whole character, for example in large pixels, with ink or as knitted yarn. 40 styles are known from games and crafts, 10 are general techniques, and 15 more follow the colors and the light of further games. The shape, the states and the gestures stay the same.
 
 <img src="./docs/art-styles-game.webp" width="800" alt="The avatar in 40 game styles, such as country pixels, heavy ink, a rubber hose cartoon, neon synthwave, knitted yarn and stained glass." />
 
 <img src="./docs/art-styles-general.webp" width="500" alt="The avatar in 10 general styles: detailed pixels, pixel diorama, voxels, low poly, retro 3D, isometric miniature, watercolor, comic ink, paper cutout and claymation." />
+
+<img src="./docs/art-styles-more.webp" width="500" alt="The avatar in 15 more game styles, such as a swirling card table, a sunken ballroom, candy-colored summit pixels, a frozen steam city, a handmade puppet and white test panels." />
 
 This is the neon style in each package:
 
@@ -115,7 +117,8 @@ This is the neon style in each package:
 | Flutter      | `AgentAvatar(state: state, artStyle: AgentArtStyle.neon)` |
 
 - Every style brings its own colors. Pass a color to draw it in yours.
-- Pixel styles, `lantern` and `miniature` show the chosen material. Drawn and painted styles take only its edge, such as tufts or curls. Styles that are a material themselves, such as `knit` or `glass`, replace it.
+- The 15 styles of the third picture also color the state symbols from their own palette. A check mark is white in `boiler` and black in `crystal`, for example, so the shape of a symbol tells the state, not its color.
+- Pixel styles, `lantern` and `miniature` show the chosen material. Drawn and painted styles take only its edge, such as tufts or curls. Styles that are a material themselves, such as `knit` or `glass`, replace it, and so do the 15 styles of the third picture.
 - Below 28 pixels a style keeps its colors and its outline, but not its texture.
 - The floating companions take an art style as well. Icons have to be [redrawn](#icons).
 - The default is `original`, which shows the material itself.
@@ -189,6 +192,7 @@ In SwiftUI, `@AppStorage("artStyle") private var artStyle = AgentArtStyle.origin
   "search": "Search styles",
   "game": "Game styles",
   "general": "General styles",
+  "more": "More game styles",
   "found": "Styles found: {count}",
   "empty": "No style found",
   "names": {
@@ -206,61 +210,78 @@ This example shows the English texts and adds two search words. Leave out what s
 
 Shaders draw every style from scratch. They follow the common traits of a look, such as its lines, colors and light, and contain no characters, logos or artwork of any game. All titles belong to their owners, who have nothing to do with this project. The list shows only the names in the second column.
 
+The last 15 styles take their colors from practice palettes by [Game Design Map](https://gamedesignmap.com/village/). They are not the official colors of the games.
+
 <details>
 <summary>What inspired each style</summary>
 
-| `artStyle`   | Name                   | Inspired by                             |
-| ------------ | ---------------------- | --------------------------------------- |
-| `gloom`      | Hand-drawn gloom       | Hollow Knight                           |
-| `farm`       | Country pixels         | Stardew Valley                          |
-| `inked`      | Heavy ink              | Hades                                   |
-| `aquarelle`  | Airy watercolor        | GRIS                                    |
-| `dither`     | 1-bit dither           | Return of the Obra Dinn                 |
-| `oil`        | Expressive oil         | Disco Elysium                           |
-| `hatched`    | Hatched comic          | Borderlands 3                           |
-| `gothic`     | Gothic etching         | Darkest Dungeon                         |
-| `lantern`    | Dark miniature         | Little Nightmares II                    |
-| `graffiti`   | Graffiti cel           | Hi-Fi RUSH                              |
-| `pulp`       | Sci-fi pulp cover      | No Man's Sky                            |
-| `deco`       | Art deco deep sea      | BioShock                                |
-| `frost`      | Frost and furnace      | Frostpunk                               |
-| `rubberhose` | Rubber hose cartoon    | Cuphead                                 |
-| `toon`       | Soft toon              | The Legend of Zelda: Breath of the Wild |
-| `dunes`      | Desert light           | Journey                                 |
-| `spirit`     | Glowing spirit         | Ori and the Blind Forest                |
-| `silhouette` | Silhouette             | LIMBO                                   |
-| `sumi`       | Ink wash               | Okami                                   |
-| `pop`        | Pop collage            | Persona 5 Royal                         |
-| `temple`     | Impossible temple      | Monument Valley                         |
-| `block`      | Block world            | Minecraft                               |
-| `shard`      | Red shards             | SUPERHOT                                |
-| `manuscript` | Illuminated manuscript | Pentiment                               |
-| `forest`     | Layered forest         | Firewatch                               |
-| `cartridge`  | 8-bit cartridge        | Games for the NES                       |
-| `handheld`   | Four-shade handheld    | Games for the first Game Boy            |
-| `neon`       | Neon synthwave         | Sayonara Wild Hearts                    |
-| `clearline`  | Clear line             | Sable                                   |
-| `anime`      | Anime cel              | Genshin Impact                          |
-| `knit`       | Knitted yarn           | Yoshi's Woolly World                    |
-| `patchwork`  | Patchwork              | LittleBigPlanet                         |
-| `bricks`     | Toy bricks             | Games with LEGO bricks                  |
-| `crayon`     | Crayon                 | Crayon Physics Deluxe                   |
-| `pencil`     | Pencil sketch          | Machinarium                             |
-| `woodblock`  | Woodblock print        | Japanese ukiyo-e prints                 |
-| `glass`      | Stained glass          | Church windows                          |
-| `hologram`   | Hologram               | Displays in science fiction             |
-| `glossy`     | 90s render             | Donkey Kong Country                     |
-| `pastel`     | Flat pastel            | Untitled Goose Game                     |
-| `pixel`      | Detailed pixels        | Games with 16-bit graphics              |
-| `diorama`    | Pixel diorama          | Octopath Traveler                       |
-| `voxel`      | Voxels                 | Models built from small cubes           |
-| `lowpoly`    | Low poly               | Illustrations with few polygons         |
-| `retro`      | Retro 3D               | Games for the first PlayStation         |
-| `miniature`  | Isometric miniature    | Tilt-shift photographs of models        |
-| `watercolor` | Watercolor             | Paintings on rough paper                |
-| `comic`      | Comic ink              | Printed comics                          |
-| `papercut`   | Paper cutout           | Paper Mario                             |
-| `claymation` | Claymation             | The Neverhood                           |
+| `artStyle`    | Name                   | Inspired by                             |
+| ------------- | ---------------------- | --------------------------------------- |
+| `gloom`       | Hand-drawn gloom       | Hollow Knight                           |
+| `farm`        | Country pixels         | Stardew Valley                          |
+| `inked`       | Heavy ink              | Hades                                   |
+| `aquarelle`   | Airy watercolor        | GRIS                                    |
+| `dither`      | 1-bit dither           | Return of the Obra Dinn                 |
+| `oil`         | Expressive oil         | Disco Elysium                           |
+| `hatched`     | Hatched comic          | Borderlands 3                           |
+| `gothic`      | Gothic etching         | Darkest Dungeon                         |
+| `lantern`     | Dark miniature         | Little Nightmares II                    |
+| `graffiti`    | Graffiti cel           | Hi-Fi RUSH                              |
+| `pulp`        | Sci-fi pulp cover      | No Man's Sky                            |
+| `deco`        | Art deco deep sea      | BioShock                                |
+| `frost`       | Frost and furnace      | Frostpunk                               |
+| `rubberhose`  | Rubber hose cartoon    | Cuphead                                 |
+| `toon`        | Soft toon              | The Legend of Zelda: Breath of the Wild |
+| `dunes`       | Desert light           | Journey                                 |
+| `spirit`      | Glowing spirit         | Ori and the Blind Forest                |
+| `silhouette`  | Silhouette             | LIMBO                                   |
+| `sumi`        | Ink wash               | Okami                                   |
+| `pop`         | Pop collage            | Persona 5 Royal                         |
+| `temple`      | Impossible temple      | Monument Valley                         |
+| `block`       | Block world            | Minecraft                               |
+| `shard`       | Red shards             | SUPERHOT                                |
+| `manuscript`  | Illuminated manuscript | Pentiment                               |
+| `forest`      | Layered forest         | Firewatch                               |
+| `cartridge`   | 8-bit cartridge        | Games for the NES                       |
+| `handheld`    | Four-shade handheld    | Games for the first Game Boy            |
+| `neon`        | Neon synthwave         | Sayonara Wild Hearts                    |
+| `clearline`   | Clear line             | Sable                                   |
+| `anime`       | Anime cel              | Genshin Impact                          |
+| `knit`        | Knitted yarn           | Yoshi's Woolly World                    |
+| `patchwork`   | Patchwork              | LittleBigPlanet                         |
+| `bricks`      | Toy bricks             | Games with LEGO bricks                  |
+| `crayon`      | Crayon                 | Crayon Physics Deluxe                   |
+| `pencil`      | Pencil sketch          | Machinarium                             |
+| `woodblock`   | Woodblock print        | Japanese ukiyo-e prints                 |
+| `glass`       | Stained glass          | Church windows                          |
+| `hologram`    | Hologram               | Displays in science fiction             |
+| `glossy`      | 90s render             | Donkey Kong Country                     |
+| `pastel`      | Flat pastel            | Untitled Goose Game                     |
+| `pixel`       | Detailed pixels        | Games with 16-bit graphics              |
+| `diorama`     | Pixel diorama          | Octopath Traveler                       |
+| `voxel`       | Voxels                 | Models built from small cubes           |
+| `lowpoly`     | Low poly               | Illustrations with few polygons         |
+| `retro`       | Retro 3D               | Games for the first PlayStation         |
+| `miniature`   | Isometric miniature    | Tilt-shift photographs of models        |
+| `watercolor`  | Watercolor             | Paintings on rough paper                |
+| `comic`       | Comic ink              | Printed comics                          |
+| `papercut`    | Paper cutout           | Paper Mario                             |
+| `claymation`  | Claymation             | The Neverhood                           |
+| `vortex`      | Swirling card table    | Balatro                                 |
+| `marble`      | Sunken ballroom        | BioShock                                |
+| `summit`      | Candy summit pixels    | Celeste                                 |
+| `chiaroscuro` | Belle epoque oils      | Clair Obscur: Expedition 33             |
+| `dungeon`     | Vivid dungeon pixels   | Dead Cells                              |
+| `clockwork`   | Painted clockwork      | Dishonored 2                            |
+| `lamplight`   | Lamplit town pixels    | Eastward                                |
+| `boiler`      | Frozen steam city      | Frostpunk                               |
+| `puppet`      | Handmade puppet        | It Takes Two                            |
+| `panels`      | White test panels      | Portal 2                                |
+| `chiseled`    | Chiseled kung fu film  | Sifu                                    |
+| `alarm`       | Red alert horror       | SIGNALIS                                |
+| `crystal`     | White and scarlet      | SUPERHOT                                |
+| `rubble`      | Wrecked voxels         | Teardown                                |
+| `filigree`    | Gilded night city      | Transistor                              |
 
 </details>
 
