@@ -1,6 +1,6 @@
 import { clamp, closedPath, lerp, r2, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { countCells } from './cells.js'
-import { blendRamp, mixRgb, parseHex, toHex, toLch } from './ramp.js'
+import { blendRamp, difference, mixRgb, parseHex, toHex, toLch } from './ramp.js'
 import { EXPOSURE, WIRE_POINTS, deform } from './pose.js'
 import type { Point } from '@meowsora/bloub-core/internal'
 import type { Figure } from './figure.js'
@@ -45,6 +45,16 @@ interface FlatShape {
   box?: readonly [number, number, number, number]
 }
 
+/** Part of the character that can have a border. Lengths are in body units. */
+interface Part {
+  d: string
+  alpha: number
+  /** Stroke width. Filled shapes have 0. */
+  width: number
+  /** Width of the line around it. */
+  edge: number
+}
+
 interface FlatOptions {
   /** Draw tufts, curls or a highlight. Leave them out below about 40 pixels. */
   detail?: boolean
@@ -63,6 +73,9 @@ const CURLS = 27
 
 const EYE_POINTS = 40
 
+/** Width of the paper that shows around a dark drawing, in body units. */
+const SHEET = 0.05
+
 const BLACK: Rgb = [0, 0, 0]
 
 /** Felt that shows on any body: dark on a light one, and light on a dark one. */
@@ -71,6 +84,9 @@ const LIGHT_FELT = parseHex('#fff3dc')
 
 /** Difference in lightness that eyes need, from 0 to 1. */
 const CONTRAST = 0.24
+
+/** Difference between two colors that look the same in a small picture. */
+const ALIKE = 0.1
 
 /** Show the whole character with everything that its art style puts around it. */
 function frameFull({ look }: Figure): Framing {
@@ -283,7 +299,7 @@ function wirePath({ points, length, radius }: WirePose): string {
   return d
 }
 
-function shade(wire: WirePose, tones: readonly Ramp[]): string {
+function shade(wire: WirePose, tones: readonly Ramp[]): Rgb {
   let color = tones[0]!
   let total = 0
 
@@ -296,7 +312,7 @@ function shade(wire: WirePose, tones: readonly Ramp[]): string {
     }
   }
 
-  return toHex(color.base)
+  return color.base
 }
 
 /** Look up a color of an art style. */
@@ -342,46 +358,70 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
   const look = mono ? null : figure.look
   const style = look?.flat ?? {}
   const line = pick(style.line, palette)
+  const sheet = pick(style.sheet, palette)
   const shapes: FlatShape[] = look?.lens && look.zoom ? drawTile(palette) : []
 
   // Thin lines vanish in the smallest pictures.
-  const edge = line ? (style.width ?? 0.05) * (detail ? 1 : 1.3) : 0
+  const thickness = detail ? 1 : 1.3
+  const edge = line ? (style.width ?? 0.05) * thickness : 0
   const plain = pick(style.wire, palette)
   const tones = plain ? [{ ...coat, base: plain }, ...palette.tones.slice(1)] : palette.tones
-
-  /** Draw a line around a shape. The shape itself covers the inner half. */
-  function surround(d: string, width: number, alpha: number) {
-    if (line) {
-      shapes.push({
-        d,
-        color: toHex(line),
-        alpha,
-        width: r2((width + edge * 2) * UNIT),
-      })
-    }
+  const body: Part = {
+    d: bodyPath(pose, detail),
+    alpha: 1,
+    width: 0,
+    edge,
   }
-
-  for (const wire of pose.wires) {
-    if (wire.alpha > 0.02 && wire.radius > 0.004) {
+  const wires = pose.wires
+    .filter(({ alpha, radius }) => alpha > 0.02 && radius > 0.004)
+    .map((wire) => {
       const ball = wire.length < wire.radius * 0.4
-      const d = wirePath(wire)
-      const width = wire.radius * (ball ? 2.35 : 2.05)
-      surround(d, width, clamp(wire.alpha))
+      const color = shade(wire, tones)
+
+      // A line in the same color would only make dots so thick that they run together.
+      const alike = line && difference(line, color) < ALIKE
+
+      return {
+        d: wirePath(wire),
+        color: mono ?? toHex(color),
+        alpha: clamp(wire.alpha),
+        width: wire.radius * (ball ? 2.35 : 2.05),
+        edge: alike ? 0 : edge,
+      }
+    })
+
+  /** Draw a border around a part, which covers the inner half itself. */
+  function surround({ d, alpha, width }: Part, border: number, color: Rgb | undefined) {
+    if (color && border > 0) {
       shapes.push({
         d,
-        color: mono ?? shade(wire, tones),
-        alpha: clamp(wire.alpha),
-        width: r2(width * UNIT),
+        color: toHex(color),
+        alpha,
+        width: r2((width + border * 2) * UNIT),
       })
     }
   }
 
-  const body = bodyPath(pose, detail)
+  // The paper lies behind the whole drawing. Otherwise it would cut the antenna off the body.
+  for (const part of [...wires, body]) {
+    surround(part, part.edge + SHEET * thickness, sheet)
+  }
+
+  for (const wire of wires) {
+    surround(wire, wire.edge, line)
+    shapes.push({
+      d: wire.d,
+      color: wire.color,
+      alpha: wire.alpha,
+      width: r2(wire.width * UNIT),
+    })
+  }
+
   const eyes = pose.eyes.map((eye) => traceEye(pose, eye))
 
   if (mono) {
     shapes.push({
-      d: body + eyes.map((eye) => closedPath(eye)).join(''),
+      d: body.d + eyes.map((eye) => closedPath(eye)).join(''),
       color: mono,
       alpha: 1,
       hollow: true,
@@ -397,9 +437,9 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
   const dark = toHex(mixRgb(mixRgb(coat.base, coat.deep, 0.12 + dim), BLACK, gloom))
   const isClear = figure.surface === 'jelly'
   const fill = pick(style.body, palette)
-  surround(body, 0, 1)
+  surround(body, edge, line)
   shapes.push({
-    d: body,
+    d: body.d,
     color: fill
       ? toHex(fill)
       : {

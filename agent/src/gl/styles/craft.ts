@@ -527,7 +527,8 @@ vec4 drawBody() {
   // Snow on the head hangs over in soft lumps.
   float drift = 0.08 * sin(b.p.x * 7.0 + 0.6) + 0.05 * sin(b.p.x * 13.0 + 2.0) + 0.04 * sin(b.p.x * 23.0);
   float snow = b.p.y - (uTop + 0.34 + drift - 0.16 * b.p.x * b.p.x);
-  float cap = max(snow, b.skin - 0.055 - 0.02 * sin(b.p.x * 9.0));
+  float ridge = b.skin - 0.055 - 0.02 * sin(b.p.x * 9.0);
+  float cap = max(snow, ridge);
   float shade = max(snow - 0.05, b.skin);
   c = mix(c, uDeep, 0.45 * cover(shade, 0.045));
   paint = ink(c * uDim, cover(b.skin));
@@ -548,6 +549,9 @@ vec4 drawBody() {
   float puff = 1.0 - smoothstep(-0.16, 0.02, snow);
   float pale = clamp(0.35 + puff * 0.6 + soft * 0.3 - 0.35 * max(b.n.x, 0.0), 0.0, 1.0);
   vec3 white = mix(mix(uTip, uBase, 0.25), uPaper, pale);
+
+  // Cold light along the ridge keeps snow visible on a white page.
+  white = mix(white, mix(uTip, uBase, 0.65), smoothstep(-0.075, 0.0, ridge) * 0.85);
   paint = over(ink(white, cover(cap)), paint);
 #elif defined(GLOSSY)
   // Early computer graphics: a hard light, a colored fill and a painted sky in the reflections.
@@ -674,7 +678,9 @@ vec4 drawWire() {
   c = mix(c, uPaper, smoothstep(0.35, 0.95, lit) * 0.85);
   float snow = smoothstep(0.1, 0.35, -n.y + 0.25 * (grain(vAt * 22.0) - 0.5));
   c = mix(c, uPaper, snow * 0.9);
-  return ink(c, cover(d - 0.014 * snow));
+  d -= 0.014 * snow;
+  c = mix(c, mix(uTip, uBase, 0.65), smoothstep(-0.022, 0.0, d) * snow * 0.85);
+  return ink(c, cover(d));
 #elif defined(GLOSSY)
   vec3 c = mix(uDeep * 0.45, uBase, smoothstep(-0.25, 0.7, lit));
   c += uAccent * pow(max(dot(n, normalize(vec3(0.75, 0.42, 0.1))), 0.0), 2.6) * 0.8;

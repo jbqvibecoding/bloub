@@ -494,7 +494,10 @@ vec4 drawWire() {
   vec4 paint = ink(mix(uBase, uGlow, 0.4), (halo(w.d, 13.0) * 0.55 + halo(w.d, 5.0) * 0.16) * space);
   vec3 c = mix(uBase, uTip, smoothstep(-0.5, 0.5, lit));
   c = mix(c, uPaper, smoothstep(0.5, 1.0, n.z) * 0.62);
-  c = mix(c, mix(uBase, uDeep, 0.3), smoothstep(-0.03, -0.004, w.d) * 0.85);
+
+  // A darker edge keeps pale parts visible on a white page.
+  vec3 rim = mix(luma(uBase) > 0.85 ? uCoat : uBase, uDeep, 0.45);
+  c = mix(c, rim, smoothstep(-0.034, -0.01, w.d) * 0.95);
   return over(ink(c, cover(w.d, 0.01)), paint);
 #elif defined(SILHOUETTE)
   vec4 paint = ink(mix(uBase, uPaper, 0.75), halo(w.d, 6.0) * 0.5 * space);

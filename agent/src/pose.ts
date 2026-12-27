@@ -110,7 +110,7 @@ interface ShadowPose {
 
 /** Everything needed to draw one frame. */
 interface Pose {
-  /** Shape and material. They change while the body is squashed. */
+  /** Shape, material and art style. They change while the body is squashed. */
   figure: Figure
   body: BodyPose
   eyes: readonly [EyePose, EyePose]

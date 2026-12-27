@@ -19,6 +19,8 @@ interface FlatLook {
   line?: FlatColor
   /** Width of that line, in body units. */
   width?: number
+  /** Color of the paper that shows around everything, so dark drawings stand out on a dark page. */
+  sheet?: FlatColor
   /** Reflections on the brow. */
   gloss?: boolean
   /** Share of the light that a dark room takes away, from 0 to 1. */
@@ -434,6 +436,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     flat: {
       line: 'ink',
       width: 0.05,
+      sheet: 'paper',
     },
   },
   // Soft light in two steps with a bright rim and no outline.
@@ -545,6 +548,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       wire: 'ink',
       line: 'ink',
       width: 0.08,
+      sheet: 'paper',
     },
   },
   // Black, white and one color, cut out in a hurry.
@@ -934,6 +938,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       wire: 'ink',
       line: 'ink',
       width: 0.04,
+      sheet: 'paper',
     },
   },
   // Blue lines and graded colors with waves at the hem.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COATS, COAT_IDS, createPalette, pickPalette, resolveCoat } from './coats.js'
 import { LOOKS } from './looks.js'
-import { createRamp, parseHex, toHex, toLch } from './ramp.js'
+import { createRamp, difference, parseHex, toHex, toLch } from './ramp.js'
 import { TONES } from './states.js'
 
 describe('createRamp', () => {
@@ -27,6 +27,19 @@ describe('createRamp', () => {
     const [, chroma] = toLch(createRamp('#808080').tip)
 
     expect(chroma).toBeLessThan(0.03)
+  })
+})
+
+describe('difference', () => {
+  it('measures lightness, saturation and hue', () => {
+    const [black, white, pink, green] = ['#000000', '#ffffff', '#ff2f92', '#2fbf71'].map(parseHex)
+
+    expect(difference(black!, white!)).toBeCloseTo(1, 2)
+    expect(difference(pink!, pink!)).toBe(0)
+
+    // These two are about equally light.
+    expect(difference(pink!, green!)).toBeGreaterThan(0.3)
+    expect(difference(pink!, green!)).toBeCloseTo(difference(green!, pink!), 10)
   })
 })
 

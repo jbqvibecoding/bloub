@@ -62,6 +62,15 @@ function toLch([r, g, b]: Rgb): Lch {
   ]
 }
 
+/** How different two colors look, as their distance in OKLab. Black and white are 1 apart. */
+function difference(a: Rgb, b: Rgb): number {
+  const [lightA, chromaA, hueA] = toLch(a)
+  const [lightB, chromaB, hueB] = toLch(b)
+  const angle = ((hueB - hueA) * Math.PI) / 180
+
+  return Math.hypot(lightA - lightB, chromaA - chromaB * Math.cos(angle), chromaB * Math.sin(angle))
+}
+
 function fromLch([lightness, chroma, hue]: Lch): Rgb {
   const angle = (hue * Math.PI) / 180
   const x = Math.cos(angle) * chroma
@@ -143,5 +152,5 @@ function blendRamp(a: Ramp, b: Ramp, t: number): Ramp {
   }
 }
 
-export { blendRamp, createRamp, fit, mixRgb, parseHex, toHex, toLch }
+export { blendRamp, createRamp, difference, fit, mixRgb, parseHex, toHex, toLch }
 export type { Ramp, Rgb }

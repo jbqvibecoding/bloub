@@ -3,10 +3,11 @@ import { COATS, createPalette, pickPalette } from './coats.js'
 import { createFigure } from './figure.js'
 import { FULL, UNIT, drawFlat, flatSvg, frameFull, framePeek, paintPixels } from './flat.js'
 import { MATERIAL_IDS } from './materials.js'
-import { parseHex, toLch } from './ramp.js'
+import { POM } from './pose.js'
+import { difference, parseHex, toLch } from './ramp.js'
 import { Rig } from './rig.js'
 import { SHAPE_IDS } from './shapes.js'
-import { STATE_IDS } from './states.js'
+import { STATES, STATE_IDS } from './states.js'
 import { ART_STYLE_IDS } from './styles.js'
 import type { Figure } from './figure.js'
 import type { FlatShape } from './flat.js'
@@ -145,6 +146,47 @@ it.each([undefined, '#7c5cff', '#1f2937', '#f4efe6'])('keeps the eyes readable o
 
     expect(Math.abs(lightness(body) - lightness(eye)), artStyle).toBeGreaterThan(0.2)
   }
+})
+
+it.each(['#ffffff', '#1c1c1e'])('shows every symbol on a page in %s', (page) => {
+  for (const artStyle of ART_STYLE_IDS) {
+    const figure = createFigure('round', 'fur', artStyle)
+
+    for (const state of STATE_IDS) {
+      const pose = still(state, 0, figure)
+
+      // A pom-pom in its own color is an ornament, which may blend in.
+      if (STATES[state].pom === 'pom') {
+        pose.wires[POM]!.alpha = 0
+      }
+
+      const shapes = drawFlat(pose, pickPalette(figure.look, undefined))
+      const contrasts = new Map<string, number>()
+
+      // A part of the antenna and its borders share a path. One of their colors has to stand out.
+      for (const shape of shapes.filter(({ d, width }) => width && !d.endsWith('Z'))) {
+        const contrast = difference(parseHex(shape.color as string), parseHex(page))
+        contrasts.set(shape.d, Math.max(contrast, contrasts.get(shape.d) ?? 0))
+      }
+
+      expect(contrasts.size).toBeGreaterThan(0)
+      expect(Math.min(...contrasts.values()), `${artStyle} ${state}`).toBeGreaterThan(0.2)
+    }
+  }
+})
+
+it.each([
+  ['sumi', undefined, 2],
+  ['neon', undefined, 1],
+  ['comic', undefined, 2],
+  ['comic', '#1f2937', 1],
+] as const)('keeps the dots of %s apart in %s', (artStyle, color, layers) => {
+  const figure = createFigure('round', 'fur', artStyle)
+  const shapes = drawFlat(still('thinking', 0, figure), pickPalette(figure.look, color))
+  const dots = shapes.filter(({ d }) => d.endsWith('h.01'))
+
+  // A line in the color of the dots would join them.
+  expect(dots).toHaveLength(3 * layers)
 })
 
 it('shows the land under a miniature completely', () => {

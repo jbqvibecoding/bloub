@@ -49,6 +49,9 @@ float luma(vec3 c) {
 // Cells of an eye have a slightly lower alpha than those of the body, so later steps know them.
 const EYE_ALPHA = '\n#define EYE_ALPHA 0.99\n'
 
+// Marks dark cells of the antenna in the same way.
+const SHADED = '\n#define SHADED 0.92\n'
+
 /** Averages a picture into cells and gives each one a color of the palette. */
 const CELLS_FRAGMENT = `${HEADER}${EYE_ALPHA}${BAYER}${BODY}${PLACE}${CELL_EYES}
 uniform sampler2D uPicture;
@@ -176,7 +179,7 @@ void main() {
 `
 
 /** Draws an antenna wire in whole cells. Its alpha marks the cells for the outline. */
-const CELL_WIRE_FRAGMENT = `${HEADER}${BAYER}${WIRES}
+const CELL_WIRE_FRAGMENT = `${HEADER}${SHADED}${BAYER}${WIRES}
 uniform float uPx;
 uniform float uCellSize;
 uniform vec2 uOrigin;
@@ -214,12 +217,15 @@ void main() {
   w.n *= uWire.y / radius;
   float lit = radius * unit < 1.1 ? 0.2 : dot(wireNormal(w), uLight);
   vec3 c = lit > 0.62 ? uTip : lit > 0.0 ? uBase : mix(uDeep, uBase, 0.45);
-  color = vec4(c, 0.95);
+
+  // Styles with two colors shade balls with dots. Lines are too thin for that.
+  bool dark = uWire.x < uWire.y && lit + bayer(ivec2(gl_FragCoord.xy)) * 0.6 < 0.12;
+  color = vec4(c, dark ? SHADED : 0.95);
 }
 `
 
 /** Cleans the outline of the cells and draws a line around them. */
-const EDGE_FRAGMENT = `${HEADER}${EYE_ALPHA}${BAYER}
+const EDGE_FRAGMENT = `${HEADER}${EYE_ALPHA}${SHADED}${BAYER}
 uniform sampler2D uPicture;
 uniform vec2 uCells;
 uniform vec3 uInk;
@@ -239,6 +245,23 @@ vec4 raw(ivec2 p) {
 float slim(vec4 c) {
   return step(0.9, c.a) * step(c.a, 0.98);
 }
+
+#ifdef MONO
+// Whether the antenna is at most two cells away. The last cells of a fading part do not count.
+bool nearWire(ivec2 p) {
+  float near = 0.0;
+  float around = 0.0;
+
+  for (int i = 0; i < 25; i++) {
+    ivec2 o = ivec2(i % 5, i / 5) - 2;
+    float found = slim(raw(p + o));
+    around += found;
+    near += abs(o.x) + abs(o.y) < 3 ? found : 0.0;
+  }
+
+  return near > 0.5 && around > 2.5;
+}
+#endif
 
 // A single cell that sticks out of the body is noise.
 vec4 at(ivec2 p) {
@@ -288,13 +311,14 @@ void main() {
 #if defined(MONO)
   // Two colors only. The pattern of the dots makes the tones.
   if (thin) {
-    paint = vec4(uPaper, 1.0);
+    paint = vec4(here.a > SHADED + 0.015 ? uPaper : uInk, 1.0);
   } else if (full > 0.5) {
     float l = clamp((luma(here.rgb) - 0.46) * 1.9 + 0.5, 0.0, 1.0);
     l = luma(here.rgb) < 0.12 ? 0.0 : l;
     paint = vec4(l + bayer(cell) * 0.96 > 0.5 ? uPaper : uInk, 1.0);
     paint.rgb = within < 0.5 ? uPaper : paint.rgb;
-  } else if (beside > 0.5) {
+  } else if (beside > 0.5 || nearWire(cell)) {
+    // Symbols need the thicker line on a page as pale as they are.
     paint = vec4(uInk, 1.0);
   } else {
     paint = vec4(uInk, 1.0) * step(0.05, here.a) * step(0.0, bayer(cell));

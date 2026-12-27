@@ -365,13 +365,14 @@ vec4 drawWire() {
   fill = mix(uBase, mix(uBase, uDeep, 0.72), cut(0.1 - lit));
   fill = mix(fill, vec3(1.0), cut(lit - 0.9));
 #elif defined(INKED)
-  fill = mix(uBase, uInk, cut(0.3 - lit));
+  fill = mix(uBase, uInk, cut(-0.1 - lit));
   fill = mix(fill, uTip, cut(lit - 0.9));
 #elif defined(HATCHED)
   fill = mix(mix(uDeep, uBase, 0.5), uTip, smoothstep(-0.2, 1.0, lit));
-  fill = mix(fill, uInk, cut(strokes(vec2(0.0, w.along), 0.055, 0.0, 1.0) * 0.6 - lit - 0.05) * 0.9);
+  fill = mix(fill, uInk, cut(strokes(vec2(0.0, w.along), 0.055, 0.0, 1.0) * 0.5 - lit - 0.3) * 0.9);
 #elif defined(GOTHIC)
-  fill = mix(uBase, uInk, cut(0.42 + 0.3 * strokes(vec2(0.0, w.along), 0.07, 0.0, 1.0) - lit));
+  fill = mix(uBase, uTip, cut(lit - 0.8) * 0.6);
+  fill = mix(fill, uInk, cut(0.3 * strokes(vec2(0.0, w.along), 0.07, 0.0, 1.0) - lit - 0.15));
 #elif defined(TOON)
   fill = mix(mix(uDeep, uBase, 0.5), uBase, smoothstep(0.1, 0.2, lit));
   fill = mix(fill, mix(uTip, uPaper, 0.5), smoothstep(0.78, 0.86, lit) * 0.8);
@@ -399,7 +400,9 @@ vec4 drawWire() {
 #endif
 
   vec4 paint = ink(fill, cover(d));
-  float line = WIDTH > 0.0 ? cover(abs(d) - width * 0.5) : 0.0;
+
+  // The line leaves the color of thin parts visible, because symbols need it on a dark page.
+  float line = WIDTH > 0.0 ? cover(max(d - width * 0.5, -d - min(width * 0.5, uWire.y * 0.3))) : 0.0;
   paint = over(ink(uInk, line), paint);
 
   return paint;
