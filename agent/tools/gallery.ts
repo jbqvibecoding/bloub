@@ -10,6 +10,9 @@ const FOLDER = resolve(import.meta.dirname, '../docs')
 /** The character without the room that symbols need around it. */
 const FRAME: Framing = { x: -1.4, y: -1.69, size: 2.8 }
 
+/** A miniature stands on land that is wider than the character. */
+const LAND: Framing = { x: -1.9, y: -1.9, size: 3.8 }
+
 await using studio = await openStudio()
 const { shapes, materials, artStyles } = await studio.call('getConstants')
 
@@ -33,7 +36,7 @@ async function draw(
       ...PLAIN,
       ...look,
       state: 'idle' as const,
-      framing: FRAME,
+      framing: look.artStyle === 'miniature' ? LAND : FRAME,
       optics: { eyes: 1, wires: 1 },
       size,
       finish: 'material' as const,
