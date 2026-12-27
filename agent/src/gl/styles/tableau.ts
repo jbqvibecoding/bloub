@@ -386,35 +386,38 @@ vec4 drawShadow(vec2 q) {
 
 /** A figure cut from wood with few strokes of a wide chisel, lit from behind. */
 const CHISELED = `
-// Cuts of the chisel: direction and depth. Two of them meet in a straight edge.
-const vec4 CUTS[13] = vec4[13](
-  vec4(-0.03, 0.06, 0.998, 0.9), vec4(0.1, -0.64, 0.762, 0.95), vec4(0.7, -0.06, 0.712, 0.97),
-  vec4(-0.67, 0.02, 0.742, 0.95), vec4(-0.3, 0.74, 0.602, 0.96), vec4(0.5, 0.62, 0.605, 0.98),
-  vec4(-0.6, -0.64, 0.48, 0.97), vec4(0.7, -0.6, 0.387, 0.985), vec4(0.965, 0.14, 0.222, 0.985),
-  vec4(-0.96, -0.12, 0.253, 0.975), vec4(-0.1, -0.965, 0.243, 0.985), vec4(0.08, 0.96, 0.268, 0.98),
-  vec4(-0.8, 0.56, 0.216, 0.98)
-);
+// Cut along a plane with a direction and a depth. Two planes meet in a straight edge.
+void carve(inout vec3 n, inout vec2 depth, vec2 u, vec4 way) {
+  float z = (way.w - dot(way.xy, u)) / way.z;
 
-// The cut that shows at a place, and how far it is to the next one.
-vec4 carved(vec2 u) {
-  float top = 1e3;
-  float next = 1e3;
-  vec3 n = vec3(0.0, 0.0, 1.0);
-
-  for (int i = 0; i < 13; i++) {
-    vec4 way = CUTS[i];
-    float z = (way.w - dot(way.xy, u)) / way.z;
-
-    if (z < top) {
-      next = top;
-      top = z;
-      n = way.xyz;
-    } else if (z < next) {
-      next = z;
-    }
+  if (z < depth.x) {
+    depth = vec2(z, depth.x);
+    n = way.xyz;
+  } else if (z < depth.y) {
+    depth.y = z;
   }
+}
 
-  return vec4(n, next - top);
+// The cut that shows at a place, and how far it is to the next one. Older drivers fail with the
+// cuts in an array.
+vec4 carved(vec2 u) {
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  vec2 depth = vec2(1e3);
+  carve(n, depth, u, vec4(-0.03, 0.06, 0.998, 0.9));
+  carve(n, depth, u, vec4(0.1, -0.64, 0.762, 0.95));
+  carve(n, depth, u, vec4(0.7, -0.06, 0.712, 0.97));
+  carve(n, depth, u, vec4(-0.67, 0.02, 0.742, 0.95));
+  carve(n, depth, u, vec4(-0.3, 0.74, 0.602, 0.96));
+  carve(n, depth, u, vec4(0.5, 0.62, 0.605, 0.98));
+  carve(n, depth, u, vec4(-0.6, -0.64, 0.48, 0.97));
+  carve(n, depth, u, vec4(0.7, -0.6, 0.387, 0.985));
+  carve(n, depth, u, vec4(0.965, 0.14, 0.222, 0.985));
+  carve(n, depth, u, vec4(-0.96, -0.12, 0.253, 0.975));
+  carve(n, depth, u, vec4(-0.1, -0.965, 0.243, 0.985));
+  carve(n, depth, u, vec4(0.08, 0.96, 0.268, 0.98));
+  carve(n, depth, u, vec4(-0.8, 0.56, 0.216, 0.98));
+
+  return vec4(n, depth.y - depth.x);
 }
 
 // Bristles of a wide and nearly dry brush.

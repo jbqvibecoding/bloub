@@ -163,4 +163,13 @@ describe('LOOKS', () => {
       }
     }
   })
+
+  it('keeps arrays out of the constants of shaders', () => {
+    for (const [id, look] of recipes) {
+      for (const source of Object.values(listPrograms(look)).flat()) {
+        // Chrome 85 draws holes when a shader indexes one.
+        expect(/^const \w+ \w+\[.*/m.exec(source)?.[0], id).toBeUndefined()
+      }
+    }
+  })
 })
