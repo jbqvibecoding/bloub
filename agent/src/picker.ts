@@ -66,6 +66,8 @@ interface Card {
   id: AgentArtStyle
   button: HTMLButtonElement
   name: HTMLElement
+  /** The name with marks where it may wrap. */
+  title: string
   canvas: HTMLCanvasElement
   /** Width and height of the picture in CSS pixels. */
   size: number
@@ -141,6 +143,16 @@ function create<Tag extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** Show a name that may wrap at its marks. Older versions of Safari know the element, but not the mark. */
+function writeName(element: HTMLElement, name: string) {
+  const [first = '', ...rest] = name.split('\u200b')
+  element.textContent = first
+
+  for (const part of rest) {
+    element.append(document.createElement('wbr'), part)
+  }
+}
+
 function createCard(id: AgentArtStyle): Card {
   const wide = id === 'original'
   const canvas = create('canvas', '')
@@ -155,6 +167,7 @@ function createCard(id: AgentArtStyle): Card {
     id,
     button,
     name,
+    title: '',
     canvas,
     size: wide ? 66 : 104,
     words: '',
@@ -351,8 +364,9 @@ class Picker implements StylePicker {
       const { label, keywords } = ART_STYLES[card.id]
       const name = labels?.names?.[card.id] ?? label
       const words = [name, label, ...keywords, ...(labels?.keywords?.[card.id] ?? [])]
-      card.name.textContent = name
+      card.title = name
       card.words = words.map(simplify).join('\n')
+      writeName(card.name, name)
     }
 
     this.#bot.hidden = !preview
@@ -388,12 +402,12 @@ class Picker implements StylePicker {
 
   /** Mark the chosen style. It is also where the Tab key enters the list. */
   #mark() {
-    for (const { id, button, name } of this.#cards) {
+    for (const { id, button, title } of this.#cards) {
       const isChosen = id === this.#chosen
       button.setAttribute('aria-selected', String(isChosen))
 
       if (isChosen) {
-        this.#title.textContent = name.textContent
+        writeName(this.#title, title)
       }
     }
   }

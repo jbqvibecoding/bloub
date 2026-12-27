@@ -213,10 +213,15 @@ describe('createStylePicker', () => {
     expect(card('sumi').textContent).toBe('Ink wash')
   })
 
-  it('finds a name that marks where it may wrap', () => {
+  it('wraps a name at its marks and finds it without them', () => {
     manualClock()
     const names = { lamplight: '旧动画感\u200b彩绘像素' }
-    const { find, shown } = look(mount({ labels: { names } }))
+    const { root, card, find, shown } = look(mount({ artStyle: 'lamplight', labels: { names } }))
+
+    for (const element of [card('lamplight').querySelector('.name')!, root.querySelector('.title')!]) {
+      expect(element.innerHTML).toBe('旧动画感<wbr>彩绘像素')
+    }
+
     find('旧动画感彩绘像素')
     expect(shown()).toEqual(['lamplight'])
   })
