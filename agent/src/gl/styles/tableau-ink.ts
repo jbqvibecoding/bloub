@@ -1075,7 +1075,7 @@ vec4 paintBody(Body b, float lit) {
   // Shine is a red shape that ends in points. The rest is one block of black.
   float teeth = abs(fract((q.x - q.y) * 5.5 + 0.3) - 0.5) * 0.34;
   vec3 c = mix(uBase, uInk, cut(-form - 0.12 + teeth * 0.6));
-  c = mix(c, uAccent, cut(form - 0.7 - teeth));
+  c = mix(c, uAccent, cut(form - 0.52 - teeth));
   float inset = max(abs(-b.skin - 0.1) - 0.016, 0.9 - form);
   c = mix(c, uPaper, cover(inset));
 
@@ -1120,16 +1120,16 @@ vec4 drawBack() {
   float saw = 0.09 * abs(fract(v.y * 3.1 + 0.2) - 0.5) * 2.0;
   float red = quad(v, vec2(-1.36, -1.12), vec2(1.24, -1.4), vec2(1.4, 1.16), vec2(-1.2, 1.36)) + jag;
   red = max(red, beyond(v, vec2(1.24, -1.4), vec2(1.4, 1.16)) + saw);
-  float black = quad(v, vec2(-1.44, -1.34), vec2(1.36, -1.18), vec2(1.27, 1.4), vec2(-1.42, 1.2)) + torn(v, 5.0);
+  float black = quad(v, vec2(-1.42, -1.32), vec2(1.34, -1.2), vec2(1.24, 1.4), vec2(-1.4, 1.2)) + torn(v, 5.0);
   vec4 paint = scrap(vec4(0.0), black, uInk, 0.022);
   paint = scrap(paint, red, uAccent, 0.026);
   float inside = cover(red);
 
   // Dots gather in one corner, and a black band runs across.
   vec2 g = turned(0.6) * v / 0.092;
-  float tone = clamp(0.92 - 0.62 * length(v - vec2(-1.3, -1.25)), 0.0, 1.0);
+  float tone = clamp(0.84 - 0.66 * length(v - vec2(-1.3, -1.25)), 0.0, 1.0);
   paint = over(ink(uInk, cover((length(fract(g) - 0.5) - 0.62 * sqrt(tone)) * 0.092) * inside), paint);
-  float band = quad(v, vec2(-1.6, 0.62), vec2(1.6, -0.62), vec2(1.6, 0.12), vec2(-1.6, 1.06)) + torn(v, 7.0);
+  float band = quad(v, vec2(-1.6, 0.62), vec2(1.6, -0.62), vec2(1.6, -0.16), vec2(-1.6, 0.9)) + torn(v, 7.0);
   band = max(band, red + 0.02);
   paint = scrap(paint, band, uInk, 0.0);
   float thin = quad(v, vec2(-1.6, 0.46), vec2(1.6, -0.8), vec2(1.6, -0.74), vec2(-1.6, 0.53)) + 0.5 * torn(v, 11.0);

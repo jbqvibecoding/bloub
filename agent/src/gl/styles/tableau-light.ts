@@ -626,7 +626,7 @@ vec4 drawBack() {
   vec2 middle = vec2(0.02, -0.52);
   vec2 q = vAt - middle;
   float noise = speckle(vAt);
-  float size = 1.03;
+  float size = 1.13;
 
   // The ring is a flat disk. A part of it lies behind the planet.
   vec2 r = turned(0.27) * q;
@@ -658,7 +658,7 @@ vec4 drawBack() {
 
   // Colored mist lies over the ground and swallows whatever stands far away.
   float cloud = 0.1 * grain(vec2(vAt.x * 3.0 + uTime * 0.05, 2.0)) + 0.04 * sin(vAt.x * 7.0);
-  float mist = smoothstep(0.12, 0.62, vAt.y - cloud + 0.16 * noise) * smoothstep(1.46, 1.2, abs(vAt.x) + 0.24 * noise);
+  float mist = smoothstep(-0.12, 0.5, vAt.y - cloud + 0.16 * noise) * smoothstep(1.46, 1.2, abs(vAt.x) + 0.24 * noise);
   paint = over(ink(pale(uGlow, 0.42 - 0.3 * smoothstep(0.4, 0.9, vAt.y)), mist * step(vAt.y, 1.0)), paint);
 
   for (int i = 0; i < 6; i++) {
