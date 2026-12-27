@@ -73,6 +73,19 @@ const CURLS = 27
 
 const EYE_POINTS = 40
 
+/** Corners of an opening in a shell, as shares of its size. */
+const OPENING = [
+  [-0.62, 0.66],
+  [-1, -0.36],
+  [-0.46, -0.66],
+  [0.06, -1],
+  [0.6, -0.68],
+  [1, 0.12],
+  [0.68, 0.4],
+  [0.7, 0.98],
+  [0.08, 0.66],
+] as const
+
 /** Width of the paper that shows around a dark drawing, in body units. */
 const SHEET = 0.05
 
@@ -241,6 +254,19 @@ function drawGloss(pose: Pose): FlatShape[] {
       width: 11,
     }
   })
+}
+
+/** Broken opening around the eyes. It follows them, but not all the way. */
+function openingPath({ body, eyes: [left, right], figure: { face } }: Pose): string {
+  const x = (left.x + right.x) * 0.3
+  const y = lerp(face.y, (left.y + right.y) / 2, 0.6)
+  const corners = OPENING.map(([u, v]) => {
+    const [px, py] = deform(body, x + u * face.width * 0.74, y + v * face.eyes * 0.52)
+
+    return `${r2(px * UNIT)} ${r2(py * UNIT)}`
+  })
+
+  return `M${corners.join('L')}Z`
 }
 
 /** Outline of an eye with its curve and lid applied, in the same way as the felt shader. */
@@ -455,7 +481,18 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
     shapes.push(...drawGloss(pose))
   }
 
-  const felt = look ? pickFelt(palette.felt, fill ?? mixRgb(coat.base, BLACK, gloom)) : palette.felt
+  const inside = pick(style.opening, palette)
+
+  if (inside) {
+    shapes.push({
+      d: openingPath(pose),
+      color: toHex(inside),
+      alpha: 1,
+    })
+  }
+
+  const ground = inside ?? fill ?? mixRgb(coat.base, BLACK, gloom)
+  const felt = look ? pickFelt(palette.felt, ground) : palette.felt
 
   for (const eye of eyes) {
     const xs = eye.map(({ x }) => x)

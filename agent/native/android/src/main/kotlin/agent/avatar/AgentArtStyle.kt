@@ -159,4 +159,49 @@ enum class AgentArtStyle {
 
     /** Clay with fingerprints, shot in twelve pictures per second. */
     CLAYMATION,
+
+    /** Black-edged pixels of paint that swirls under the lines of an old screen. */
+    VORTEX,
+
+    /** Dark marble with stepped brass, amber lamps and water stains. */
+    MARBLE,
+
+    /** Cold blue cliffs in pixels, with snow on every ledge. */
+    SUMMIT,
+
+    /** Oil paint in the dark, with one warm beam from behind. */
+    CHIAROSCURO,
+
+    /** Near-black pixels before bright mist, wrapped in red. */
+    DUNGEON,
+
+    /** Hard planes of wood and copper with gears between them. */
+    CLOCKWORK,
+
+    /** Patched tin in fine pixels, at the edge of the light of a lamp. */
+    LAMPLIGHT,
+
+    /** A black iron boiler under snow, with one fire inside. */
+    BOILER,
+
+    /** A figure of matte clay next to huge things from a desk. */
+    PUPPET,
+
+    /** White panels in a patch of sun, some of them out of place. */
+    PANELS,
+
+    /** A few wide planes in one cold color, with a red mark. */
+    CHISELED,
+
+    /** Dark 3D in coarse pixels with a small circle of light. */
+    ALARM,
+
+    /** Red crystal in a white shell of few polygons. */
+    CRYSTAL,
+
+    /** Small cubes in real light, with one corner blown open. */
+    RUBBLE,
+
+    /** A dark city behind thin arcs of gold, with a glowing blade. */
+    FILIGREE,
 }

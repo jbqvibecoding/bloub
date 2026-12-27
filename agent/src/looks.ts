@@ -1,6 +1,7 @@
 import type { Coat } from './coats.js'
 import type { BlockOptions, FacetOptions } from './gl/solids.js'
 import type { AgentMaterial } from './materials.js'
+import type { Tone } from './states.js'
 import type { AgentArtStyle } from './styles.js'
 
 /** Colors that a style uses next to the coat. */
@@ -13,6 +14,8 @@ type FlatColor = InkName | 'coat' | 'tip'
 interface FlatLook {
   /** Fill of the body. Defaults to a gradient of the coat. */
   body?: FlatColor
+  /** What shows through a broken opening around the eyes. */
+  opening?: FlatColor
   /** Color of the antenna while it shows no state. Defaults to the coat. */
   wire?: FlatColor
   /** Color of a line around the body and the antenna. */
@@ -30,7 +33,7 @@ interface FlatLook {
 /** Recipe of an art style. Lengths are in body units. */
 interface Look {
   /** Shaders that draw it. They live in `gl/styles/`. */
-  engine: 'line' | 'paint' | 'craft' | 'light' | 'pixel' | 'facet' | 'block'
+  engine: 'line' | 'paint' | 'craft' | 'light' | 'tableau' | 'pixel' | 'facet' | 'block'
   /** Replaces the chosen material, because the style is a material itself. */
   material?: AgentMaterial
   /** Colors while the app chooses none. */
@@ -42,6 +45,11 @@ interface Look {
   darkEyes?: number
   /** Further colors as six-digit hex values. */
   inks?: Partial<Record<InkName, string>>
+  /**
+   * Colors of the antenna, at rest and in each state. A style that names them keeps to a small palette:
+   * its shades have the hue of their color, and a chosen color changes the coat alone.
+   */
+  signals?: Partial<Record<Exclude<Tone, 'pom'>, string>>
   /** Inks that take on the hue of a chosen color: lightness and share of its chroma, from 0 to 1. */
   follow?: Partial<Record<InkName, readonly [number, number]>>
   /** Constants of the shaders. */
@@ -1277,6 +1285,541 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     boil: 6,
     fps: 12,
+  },
+  // Black-edged pixels of paint that swirls under the lines of an old screen.
+  vortex: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#1e6b50',
+      eyes: '#f6f1e5',
+      pom: '#d9383a',
+    },
+    inks: {
+      ink: '#0c0f0e',
+      paper: '#f6f1e5',
+      accent: '#d9383a',
+      glow: '#2e7cf6',
+    },
+    signals: {
+      coat: '#f6f1e5',
+      live: '#2e7cf6',
+      notify: '#d9383a',
+      asking: '#f6f1e5',
+      failed: '#d9383a',
+      success: '#38a07b',
+    },
+    settings: {
+      SWIRL: 1,
+      OUTLINE: 1,
+      RING: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+    },
+    grid: 64,
+    growth: 0.3,
+    boil: 8,
+    margin: 0.05,
+    flat: {
+      line: 'ink',
+      width: 0.06,
+    },
+  },
+  // Dark marble with stepped brass, amber lamps and water stains.
+  marble: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#165e63',
+      eyes: '#f3b27a',
+      pom: '#d97828',
+    },
+    inks: {
+      ink: '#0b2225',
+      paper: '#f0ddb0',
+      accent: '#d4a853',
+      glow: '#d97828',
+    },
+    signals: {
+      coat: '#d4a853',
+      live: '#3f9ba1',
+      notify: '#d97828',
+      asking: '#d4a853',
+      failed: '#d97828',
+      success: '#d4a853',
+    },
+    settings: {
+      MARBLE: 1,
+    },
+    flat: {
+      line: 'accent',
+      width: 0.05,
+      sheet: 'ink',
+    },
+  },
+  // Cold blue cliffs in pixels, with snow on every ledge.
+  summit: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#4fb1fc',
+      eyes: '#0e2b4b',
+      pom: '#fb4955',
+    },
+    inks: {
+      ink: '#0e2b4b',
+      paper: '#f2faff',
+      accent: '#eaa2e1',
+      glow: '#fb4955',
+    },
+    signals: {
+      coat: '#fb4955',
+      live: '#f69ffc',
+      notify: '#fb4955',
+      asking: '#f69ffc',
+      failed: '#4fb1fc',
+      success: '#f69ffc',
+    },
+    settings: {
+      SUMMIT: 1,
+      HALO: 0.98,
+      EDGE_TONE: 0.6,
+      EDGE_INK: 0.94,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+    },
+    grid: 60,
+    growth: 0.2,
+    boil: 6,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Oil paint in the dark, with one warm beam from behind.
+  chiaroscuro: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#e2c089',
+      eyes: '#f0d9b0',
+      pom: '#e2c089',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#341e1b',
+      paper: '#f7e6c6',
+      accent: '#385d6b',
+      glow: '#c4534b',
+    },
+    signals: {
+      coat: '#97695f',
+      live: '#6f97a6',
+      notify: '#c4534b',
+      asking: '#e2c089',
+      failed: '#c4534b',
+      success: '#e2c089',
+    },
+    settings: {
+      CHIAROSCURO: 1,
+    },
+    back: true,
+    reach: 0.36,
+    flat: {
+      body: 'ink',
+      line: 'accent',
+      width: 0.04,
+    },
+  },
+  // Near-black pixels before bright mist, wrapped in red.
+  dungeon: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#0e2944',
+      eyes: '#ffe473',
+      pom: '#ffe473',
+    },
+    inks: {
+      ink: '#071421',
+      paper: '#ffe473',
+      accent: '#c02a29',
+      glow: '#99c6bb',
+    },
+    signals: {
+      coat: '#4a7ba6',
+      live: '#99c6bb',
+      notify: '#ffe473',
+      asking: '#ffe473',
+      failed: '#d8413e',
+      success: '#99c6bb',
+    },
+    settings: {
+      DUNGEON: 1,
+      OUTLINE: 1,
+      RING: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+    },
+    grid: 60,
+    growth: 0.2,
+    flat: {
+      line: 'glow',
+      width: 0.05,
+      sheet: 'ink',
+    },
+  },
+  // Hard planes of wood and copper with gears between them.
+  clockwork: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#824d28',
+      eyes: '#efdfd0',
+      pom: '#c98a55',
+    },
+    inks: {
+      ink: '#1c1512',
+      paper: '#efdfd0',
+      accent: '#b9a673',
+      glow: '#b64734',
+    },
+    signals: {
+      coat: '#94714f',
+      live: '#b9a673',
+      notify: '#b64734',
+      asking: '#c98a55',
+      failed: '#b64734',
+      success: '#b9a673',
+    },
+    settings: {
+      CLOCKWORK: 1,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.04,
+    },
+  },
+  // Patched tin in fine pixels, at the edge of the light of a lamp.
+  lamplight: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#459450',
+      eyes: '#f7e3b8',
+      pom: '#e9b665',
+    },
+    inks: {
+      ink: '#241d36',
+      paper: '#f7e3b8',
+      accent: '#4b4069',
+      glow: '#e9b665',
+    },
+    signals: {
+      coat: '#8577b5',
+      live: '#5fb26a',
+      notify: '#e9b665',
+      asking: '#e9b665',
+      failed: '#a396d0',
+      success: '#5fb26a',
+    },
+    settings: {
+      LAMPLIGHT: 1,
+      RING: 1,
+      EDGE_TONE: 0.45,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.2,
+    },
+    grid: 84,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // A black iron boiler under snow, with one fire inside.
+  boiler: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#2b5270',
+      eyes: '#dfeaf2',
+      pom: '#dfeaf2',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#1b232b',
+      paper: '#dfeaf2',
+      accent: '#5f8bad',
+      glow: '#e25822',
+    },
+    signals: {
+      coat: '#6c8496',
+      live: '#5f8bad',
+      notify: '#e25822',
+      asking: '#e25822',
+      failed: '#5f8bad',
+      success: '#dfeaf2',
+    },
+    settings: {
+      BOILER: 1,
+    },
+    back: true,
+    flat: {
+      body: 'ink',
+      line: 'accent',
+      width: 0.05,
+    },
+  },
+  // A figure of matte clay next to huge things from a desk.
+  puppet: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#af4329',
+      eyes: '#fbe9c8',
+      pom: '#dc9718',
+    },
+    inks: {
+      ink: '#2c2233',
+      paper: '#fbe9c8',
+      accent: '#526dae',
+      glow: '#dc9718',
+    },
+    signals: {
+      coat: '#af4329',
+      live: '#526dae',
+      notify: '#dc9718',
+      asking: '#dc9718',
+      failed: '#cf5a3c',
+      success: '#938721',
+    },
+    settings: {
+      PUPPET: 1,
+    },
+    back: true,
+  },
+  // White panels in a patch of sun, some of them out of place.
+  panels: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#0885e6',
+      eyes: '#0885e6',
+      pom: '#f49341',
+    },
+    inks: {
+      ink: '#354046',
+      paper: '#edece6',
+      accent: '#f49341',
+    },
+    signals: {
+      coat: '#74838b',
+      live: '#f49341',
+      notify: '#f49341',
+      asking: '#f49341',
+      failed: '#f49341',
+      success: '#f49341',
+    },
+    settings: {
+      PANELS: 1,
+    },
+    flat: {
+      body: 'paper',
+      line: 'ink',
+      width: 0.035,
+    },
+  },
+  // A few wide planes in one cold color, with a red mark.
+  chiseled: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#20a4b5',
+      eyes: '#fbe3c0',
+      pom: '#d92b2b',
+    },
+    inks: {
+      ink: '#241b1d',
+      paper: '#fbe3c0',
+      accent: '#d92b2b',
+      glow: '#e09132',
+    },
+    signals: {
+      coat: '#241b1d',
+      live: '#20a4b5',
+      notify: '#e09132',
+      asking: '#e09132',
+      failed: '#d92b2b',
+      success: '#20a4b5',
+    },
+    settings: {
+      CHISELED: 1,
+    },
+    flat: {
+      wire: 'coat',
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Dark 3D in coarse pixels with a small circle of light.
+  alarm: {
+    engine: 'facet',
+    material: 'clay',
+    coat: {
+      color: '#576773',
+      eyes: '#f3d486',
+      pom: '#f3d486',
+    },
+    inks: {
+      ink: '#0b0d0f',
+      paper: '#f3d486',
+      accent: '#c23100',
+      glow: '#e20005',
+    },
+    signals: {
+      coat: '#7d909e',
+      live: '#a3b4c0',
+      notify: '#c23100',
+      asking: '#f3d486',
+      failed: '#e20005',
+      success: '#f3d486',
+    },
+    settings: {
+      ROD_STEPS: 5,
+      ROD_CASE: 0.03,
+      ALARM: 1,
+      SNAP: 40,
+      HARD: 1,
+    },
+    facets: {
+      corners: 12,
+      rings: [0.74, 0.4],
+      jitter: 0,
+      even: true,
+    },
+    grid: 110,
+    boil: 9,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Red crystal in a white shell of few polygons.
+  crystal: {
+    engine: 'facet',
+    material: 'clay',
+    coat: {
+      color: '#e61e2a',
+      eyes: '#ffffff',
+      pom: '#181b20',
+    },
+    inks: {
+      ink: '#181b20',
+      paper: '#ffffff',
+      accent: '#c6ced8',
+    },
+    signals: {
+      coat: '#181b20',
+      live: '#181b20',
+      notify: '#e61e2a',
+      asking: '#181b20',
+      failed: '#e61e2a',
+      success: '#181b20',
+    },
+    settings: {
+      ROD_STEPS: 6,
+      ROD_CASE: 0.024,
+      CRYSTAL: 1,
+      RIM: 0.95,
+    },
+    facets: {
+      corners: 13,
+      rings: [0.82, 0.58, 0.3],
+      jitter: 0.8,
+      opening: [0.7, 0.52],
+    },
+    flat: {
+      body: 'paper',
+      opening: 'coat',
+      line: 'accent',
+      width: 0.06,
+    },
+  },
+  // Small cubes in real light, with one corner blown open.
+  rubble: {
+    engine: 'block',
+    material: 'clay',
+    coat: {
+      color: '#8f6044',
+      eyes: '#f4f2ee',
+      pom: '#a3a09c',
+    },
+    inks: {
+      ink: '#231a16',
+      paper: '#f4f2ee',
+      accent: '#af7729',
+      glow: '#e9994b',
+    },
+    signals: {
+      coat: '#af7729',
+      live: '#a3a09c',
+      notify: '#e9994b',
+      asking: '#e9994b',
+      failed: '#e9994b',
+      success: '#af7729',
+    },
+    settings: {
+      RUBBLE: 1,
+      ROD_SIZE: 1.8,
+    },
+    blocks: {
+      cell: [0.11, 0.11, 0.11],
+      square: 0.055,
+      blast: 0.5,
+    },
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.04,
+    },
+  },
+  // A dark city behind thin arcs of gold, with a glowing blade.
+  filigree: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#0f4a3f',
+      eyes: '#fbeaa0',
+      pom: '#12e6a9',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#4d0f0e',
+      paper: '#fbeaa0',
+      accent: '#f9de5b',
+      glow: '#12e6a9',
+    },
+    signals: {
+      coat: '#12e6a9',
+      live: '#12e6a9',
+      notify: '#d3610a',
+      asking: '#f9de5b',
+      failed: '#d3610a',
+      success: '#12e6a9',
+    },
+    settings: {
+      FILIGREE: 1,
+    },
+    reach: 0.36,
+    flat: {
+      line: 'accent',
+      width: 0.03,
+      sheet: 'ink',
+    },
   },
 }
 

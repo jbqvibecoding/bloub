@@ -11,6 +11,7 @@ import {
   EDGE_FRAGMENT,
   PIXEL_FRAGMENT,
   QUAD_VERTEX,
+  SMOKE_FRAGMENT,
 } from './pixel.js'
 import { SCENE, SCENE_MAIN, SCENE_VERTEX, SOFT_SHADOW } from './scene.js'
 import {
@@ -23,6 +24,7 @@ import {
   ROD_BLOCK_VERTEX,
   ROD_FACET_VERTEX,
 } from './solid.js'
+import { TABLEAU } from './tableau.js'
 import type { Look } from '../../looks.js'
 
 /** Sources of a program: the vertex shader and the fragment shader. */
@@ -36,6 +38,7 @@ const SCENES: Partial<Record<Look['engine'], string>> = {
   light: LIGHT,
   line: LINE,
   paint: PAINT,
+  tableau: TABLEAU,
 }
 
 /** Put the settings of a style right after the version line of a shader. */
@@ -70,7 +73,9 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
         wires: adapt(ROD_FACET_VERTEX, FACET_FRAGMENT),
         body: adapt(FACET_VERTEX, FACET_FRAGMENT),
         eyes: adapt(FACET_EYE_VERTEX, FACET_EYE_FRAGMENT),
-        show: [QUAD_VERTEX, look.grid ? DITHER_FRAGMENT : COPY_FRAGMENT],
+        show: look.settings?.ALARM
+          ? adapt(QUAD_VERTEX, DITHER_FRAGMENT)
+          : [QUAD_VERTEX, look.grid ? DITHER_FRAGMENT : COPY_FRAGMENT],
       }
 
     case 'block':
@@ -78,11 +83,12 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
         shadow: [SHADOW_VERTEX, SHADOW_FRAGMENT],
         wires: adapt(ROD_BLOCK_VERTEX, BLOCK_FRAGMENT),
         body: adapt(BLOCK_VERTEX, BLOCK_FRAGMENT),
-        show: [QUAD_VERTEX, COPY_FRAGMENT],
+        show: [QUAD_VERTEX, look.blocks?.blast ? SMOKE_FRAGMENT : COPY_FRAGMENT],
       }
 
     default: {
-      const shadow = look.pool ? POOL : SOFT_SHADOW
+      const own = look.engine === 'tableau'
+      const shadow = own ? '' : look.pool ? POOL : SOFT_SHADOW
 
       return {
         scene: adapt(SCENE_VERTEX, `${SCENE}${shadow}${SCENES[look.engine]}${SCENE_MAIN}`),

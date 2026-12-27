@@ -110,7 +110,7 @@ describe('createStylePicker', () => {
     )
     expect(
       [...root.querySelectorAll('.group')].map((group) => group.querySelectorAll('.card').length),
-    ).toEqual([40, 10])
+    ).toEqual([40, 10, 15])
     expect(picker.artStyle).toBe('sumi')
     expect(chosen()).toEqual(['sumi'])
     expect(entries()).toEqual(['sumi'])
@@ -156,8 +156,12 @@ describe('createStylePicker', () => {
     find('ZELDA')
     expect(shown()).toEqual(['toon'])
     expect(entries()).toEqual(['toon'])
-    expect(groups()).toEqual([true, false])
+    expect(groups()).toEqual([true, false, false])
     expect(status.textContent).toBe('Styles found: 1')
+
+    find('balatro')
+    expect(shown()).toEqual(['vortex'])
+    expect(groups()).toEqual([false, false, true])
 
     find('8 bit')
     expect(shown()).toContain('cartridge')
@@ -217,10 +221,10 @@ describe('createStylePicker', () => {
     // The original spans a row of its own. The others stand in rows of three below their heading.
     function place(this: HTMLElement) {
       const index = cards.indexOf(this as HTMLButtonElement)
-      const game = index <= 40
-      const at = game ? index - 1 : index - 41
-      const top = index === 0 ? 0 : 100 + (game ? 0 : 1500) + Math.floor(at / 3) * 100
-      const left = index === 0 ? 0 : (at % 3) * 100
+      const start = [51, 41, 1].find((first) => index >= first) ?? 0
+      const at = index - start
+      const top = start * 40 + Math.floor(at / 3) * 100 + (index === 0 ? 0 : 100)
+      const left = (at % 3) * 100
 
       return { top, bottom: top + 90, left, width: index === 0 ? 300 : 90 } as DOMRect
     }
@@ -234,12 +238,16 @@ describe('createStylePicker', () => {
     expect(press('ArrowUp')).toBe('original')
     expect(press('ArrowUp')).toBe('original')
     expect(press('ArrowLeft')).toBe('original')
-    expect(press('End')).toBe('claymation')
-    expect(press('ArrowRight')).toBe('claymation')
+    expect(press('End')).toBe('filigree')
+    expect(press('ArrowRight')).toBe('filigree')
     expect(press('Home')).toBe('original')
     expect(press('a')).toBe('original')
 
-    // Forty styles leave one in the last row, and the general ones follow below it.
+    // Ten general styles leave one in the last row, and the further ones follow below it. So do
+    // the general ones below forty styles of games.
+    card('claymation').focus()
+    expect(press('ArrowDown')).toBe('vortex')
+    expect(press('ArrowUp')).toBe('claymation')
     card('pastel').focus()
     expect(press('ArrowDown')).toBe('pixel')
     expect(press('ArrowUp')).toBe('pastel')
@@ -263,7 +271,7 @@ describe('createStylePicker', () => {
     const { card } = look(picker)
     const sight = FakeObserver.latest
     const drawn = () => draw.mock.calls.map(([{ figure }]) => `${figure.shape} ${figure.artStyle}`)
-    expect(sight.observe).toHaveBeenCalledTimes(51)
+    expect(sight.observe).toHaveBeenCalledTimes(66)
     clock.tick(5)
     expect(draw).not.toHaveBeenCalled()
 

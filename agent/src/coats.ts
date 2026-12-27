@@ -72,14 +72,21 @@ const COATS: Record<CoatId, Coat> = {
 /** Preset coats in display order. The first one is the default. */
 const COAT_IDS = Object.keys(COATS) as readonly CoatId[]
 
+/** A state that has a color of its own. */
+type Signal = Exclude<Tone, 'coat' | 'pom'>
+
 /** Colors that carry meaning. They stay the same on every coat. */
-const ACCENTS: Record<Exclude<Tone, 'coat' | 'pom'>, string> = {
+const ACCENTS: Record<Signal, string> = {
   live: '#1fc8db',
   notify: '#ff6b4a',
   asking: '#ffb020',
   failed: '#f0453a',
   success: '#2fbf71',
 }
+
+/** Share of the red, green and blue light that reaches the lower side of light eyes. */
+const WARM_SHADE: Rgb = [0.6, 0.42, 0.28]
+const PURE_SHADE: Rgb = [0.42, 0.42, 0.42]
 
 const HEX = /^#[\da-f]{6}$/i
 
@@ -151,28 +158,49 @@ function mixInks({ inks = {}, follow = {} }: Look, coat: Ramp, chosen: boolean) 
 
 /** Prepare the colors that both renderers draw with. `chosen` tells that the app picked the coat. */
 function createPalette(coat: Coat, look: Look | null = null, chosen = false): Palette & FlatPalette {
-  const ramp = createRamp(coat.color, coat.tips)
+  const signals = look?.signals
+
+  // A style with signals of its own keeps to its palette, so none of its shades changes the hue.
+  const isPure = signals !== undefined
+  const ramp = createRamp(coat.color, coat.tips, isPure)
+  const signal = (tone: Signal) => createRamp(signals?.[tone] ?? ACCENTS[tone], undefined, isPure)
   const shades: Record<Tone, () => Ramp> = {
-    coat: () => ramp,
-    pom: () => createRamp(coat.pom),
-    live: () => createRamp(ACCENTS.live),
-    notify: () => createRamp(ACCENTS.notify),
-    asking: () => createRamp(ACCENTS.asking),
-    failed: () => createRamp(ACCENTS.failed),
-    success: () => createRamp(ACCENTS.success),
+    coat: () => (signals?.coat ? createRamp(signals.coat, undefined, isPure) : ramp),
+    pom: () => createRamp(coat.pom, undefined, isPure),
+    live: () => signal('live'),
+    notify: () => signal('notify'),
+    asking: () => signal('asking'),
+    failed: () => signal('failed'),
+    success: () => signal('success'),
   }
-  const felt = createRamp(coat.eyes)
+  const felt = createRamp(coat.eyes, undefined, isPure)
   const dark = toLch(felt.base)[0] < 0.5
+  const [red, green, blue] = isPure ? PURE_SHADE : WARM_SHADE
 
   return {
     coat: ramp,
     tones: TONES.map((tone) => shades[tone]()),
     felt: felt.base,
-    feltShade: dark ? felt.deep : [felt.base[0] * 0.6, felt.base[1] * 0.42, felt.base[2] * 0.28],
+    feltShade: dark ? felt.deep : [felt.base[0] * red, felt.base[1] * green, felt.base[2] * blue],
     light: LIGHT,
     inks: look ? mixInks(look, ramp, chosen) : {},
     chosen,
   }
+}
+
+/** Eyes of a style with a small palette, on a color that the app chose. */
+function pickEyes(color: string, { coat, darkEyes }: Look): string {
+  // In some styles the eyes are what carries the color.
+  if (coat.eyes === coat.color) {
+    return color
+  }
+
+  if (isPale(color, darkEyes)) {
+    return INK
+  }
+
+  // Dark eyes of the style would not show on a dark color.
+  return isPale(coat.eyes, 0.5) || isPale(color, 0.5) ? coat.eyes : CREAM
 }
 
 /** Prepare the colors of a figure. Its art style brings a coat while the app names none. */
@@ -181,10 +209,20 @@ function pickPalette(look: Look | null, color: string | Coat | undefined): Palet
   let coat = chosen ?? look?.coat ?? COATS.blue
 
   // An app that sends a complete coat has picked the eyes as well.
-  if (chosen && typeof color === 'string' && look?.darkEyes !== undefined) {
-    coat = {
-      ...chosen,
-      eyes: isPale(chosen.color, look.darkEyes) ? INK : CREAM,
+  if (chosen && look && typeof color === 'string') {
+    const { darkEyes, signals } = look
+
+    if (signals) {
+      coat = {
+        color: chosen.color,
+        eyes: pickEyes(chosen.color, look),
+        pom: look.coat.pom,
+      }
+    } else if (darkEyes !== undefined) {
+      coat = {
+        ...chosen,
+        eyes: isPale(chosen.color, darkEyes) ? INK : CREAM,
+      }
     }
   }
 

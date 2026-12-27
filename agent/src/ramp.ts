@@ -116,15 +116,18 @@ function warmth(hue: number) {
   return Math.cos(((hue - 60) * Math.PI) / 180) > 0
 }
 
-/** Derive the fiber shades from a coat color and an optional contrasting tip color. */
-function createRamp(color: string, tips?: string): Ramp {
+/**
+ * Derive the fiber shades from a coat color and an optional contrasting tip color. `pure` shades keep
+ * the hue of their color.
+ */
+function createRamp(color: string, tips?: string, pure = false): Ramp {
   const base = parseHex(color)
   const [lightness, chroma, hue] = toLch(base)
   const warm = warmth(hue)
 
   // Shadows sink toward red or violet, and light lifts toward yellow or cyan.
-  const shadow = toward(hue, warm ? 22 : 288, 0.3)
-  const light = toward(hue, warm ? 92 : 205, 0.34)
+  const shadow = toward(hue, warm ? 22 : 288, pure ? 0 : 0.3)
+  const light = toward(hue, warm ? 92 : 205, pure ? 0 : 0.34)
   const tip: Lch = tips
     ? toLch(parseHex(tips))
     : [lerp(lightness, 0.9, 0.36), chroma * lerp(1.02, 0.82, lightness), light]
@@ -133,7 +136,7 @@ function createRamp(color: string, tips?: string): Ramp {
     deep: fit([lightness * lerp(0.42, 0.62, clamp(lightness * 2 - 1)), chroma * 0.8 + 0.012, shadow]),
     base,
     tip: fit(tip),
-    rim: fit([lerp(tip[0], 0.97, 0.55), tip[1] * 0.72, toward(tip[2], warm ? 95 : 200, 0.3)]),
+    rim: fit([lerp(tip[0], 0.97, 0.55), tip[1] * 0.72, toward(tip[2], warm ? 95 : 200, pure ? 0 : 0.3)]),
   }
 }
 

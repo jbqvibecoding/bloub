@@ -20,6 +20,8 @@ interface StylePickerLabels {
   game: string
   /** Heading above the general techniques. */
   general: string
+  /** Heading above the further games, whose styles each keep to four colors. */
+  more: string
   /** Read out after a search. `{count}` stands for the number of styles. */
   found: string
   /** Shown when no style matches. */
@@ -78,6 +80,7 @@ interface Card {
 }
 
 interface Group {
+  id: (typeof GROUPS)[number]
   element: HTMLElement
   heading: HTMLElement
   cards: readonly Card[]
@@ -85,11 +88,15 @@ interface Group {
 
 type Texts = Omit<StylePickerLabels, 'names' | 'keywords'>
 
+/** Groups of styles from top to bottom. Each one has its heading among the texts. */
+const GROUPS = ['game', 'general', 'more'] as const
+
 const LABELS: Texts = {
   title: 'Art style',
   search: 'Search styles',
   game: 'Game styles',
   general: 'General styles',
+  more: 'More game styles',
   found: 'Styles found: {count}',
   empty: 'No style found',
 }
@@ -157,7 +164,7 @@ function createCard(id: AgentArtStyle): Card {
   }
 }
 
-function createGroup(id: string, cards: readonly Card[]): Group {
+function createGroup(id: Group['id'], cards: readonly Card[]): Group {
   const heading = create('div', 'heading')
   const grid = create('div', 'cards', ...cards.map(({ button }) => button))
   const element = create('div', 'group', heading, grid)
@@ -166,7 +173,7 @@ function createGroup(id: string, cards: readonly Card[]): Group {
   element.setAttribute('role', 'group')
   element.setAttribute('aria-labelledby', id)
 
-  return { element, heading, cards }
+  return { id, element, heading, cards }
 }
 
 function addStyles(root: ShadowRoot) {
@@ -229,7 +236,7 @@ class Picker implements StylePicker {
   readonly element = document.createElement('div')
   #options: StylePickerOptions
   #cards = ART_STYLE_IDS.map(createCard)
-  #groups: Readonly<Record<'game' | 'general', Group>>
+  #groups: readonly Group[]
   #title = create('p', 'title')
   #search = create('input', '')
   #status = create('p', 'status')
@@ -251,10 +258,7 @@ class Picker implements StylePicker {
     this.#options = { ...options }
     const root = this.element.attachShadow({ mode: 'open' })
     const pick = (group: string) => this.#cards.filter(({ id }) => ART_STYLES[id].group === group)
-    this.#groups = {
-      game: createGroup('game', pick('game')),
-      general: createGroup('general', pick('general')),
-    }
+    this.#groups = GROUPS.map((group) => createGroup(group, pick(group)))
     addStyles(root)
     root.append(
       create('div', 'top', this.#bot, create('div', 'now', this.#title, this.#search)),
@@ -263,8 +267,7 @@ class Picker implements StylePicker {
     )
     this.#list.append(
       ...pick('original').map(({ button }) => button),
-      this.#groups.game.element,
-      this.#groups.general.element,
+      ...this.#groups.map(({ element }) => element),
     )
     this.#list.setAttribute('role', 'listbox')
     this.#status.setAttribute('role', 'status')
@@ -339,8 +342,10 @@ class Picker implements StylePicker {
     this.#list.setAttribute('aria-label', texts.title)
     this.#search.placeholder = texts.search
     this.#search.setAttribute('aria-label', texts.search)
-    this.#groups.game.heading.textContent = texts.game
-    this.#groups.general.heading.textContent = texts.general
+
+    for (const { id, heading } of this.#groups) {
+      heading.textContent = texts[id]
+    }
 
     for (const card of this.#cards) {
       const { label, keywords } = ART_STYLES[card.id]
@@ -423,7 +428,7 @@ class Picker implements StylePicker {
       button.hidden = !words.every((word) => known.includes(word))
     }
 
-    for (const { element, cards } of Object.values(this.#groups)) {
+    for (const { element, cards } of this.#groups) {
       element.hidden = cards.every(({ button }) => button.hidden)
     }
 

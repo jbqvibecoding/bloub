@@ -33,6 +33,9 @@ layout(location = 1) in vec4 aNormal;
 layout(location = 2) in vec4 aCenter;
 flat out vec4 vNormal;
 flat out vec2 vCenter;
+#ifdef CRYSTAL
+flat out vec2 vKind;
+#endif
 out vec3 vEdge;
 out vec2 vAt;
 
@@ -47,6 +50,19 @@ void main() {
   vec3 n = normalize(vec3(aNormal.xy - uTurn * 0.8, aNormal.z));
   vNormal = vec4(n, aNormal.w);
   vCenter = aCenter.xy;
+#ifdef CRYSTAL
+  vKind = aCenter.zw;
+
+  if (aCenter.z > 1.5) {
+    // Loose pieces hang in the air and turn slowly.
+    float own = aNormal.w * 6.2831853;
+    float a = 0.5 * sin(uTime * 0.35 + own);
+    vec2 arm = aCorner.xy - aCenter.xy;
+    p = aCenter.xy + mat2(cos(a), sin(a), -sin(a), cos(a)) * arm;
+    p += 0.03 * vec2(sin(uTime * 0.7 + own), cos(uTime * 0.9 + own * 2.0)) - uTurn * 0.12;
+    q = p + uBody.xy;
+  }
+#endif
   vAt = p;
   vEdge = vec3(aCorner.w == 0.0, aCorner.w == 1.0, aCorner.w == 2.0);
   gl_Position = project(q);
@@ -62,6 +78,9 @@ uniform vec4 uWire;
 uniform float uCenter;
 flat out vec4 vNormal;
 flat out vec2 vCenter;
+#ifdef CRYSTAL
+flat out vec2 vKind;
+#endif
 out vec3 vEdge;
 out vec2 vAt;
 
@@ -98,6 +117,9 @@ void main() {
   vec3 n = normalize(vec3(slope, sqrt(max(0.05, 1.0 - middle * middle))));
   vNormal = vec4(n, hash(vec2(r, float(face) + 4.0)));
   vCenter = mid.xy;
+#ifdef CRYSTAL
+  vKind = vec2(0.0);
+#endif
   vEdge = vec3(1.0);
   vec2 p = here.xy + across * side * width;
 #ifdef SNAP
@@ -113,6 +135,13 @@ uniform float uPart;
 uniform float uPx;
 flat in vec4 vNormal;
 flat in vec2 vCenter;
+#ifdef CRYSTAL
+flat in vec2 vKind;
+#endif
+#ifdef ALARM
+uniform float uCenter;
+uniform vec4 uPlace[2];
+#endif
 in vec3 vEdge;
 in vec2 vAt;
 out vec4 color;
@@ -139,6 +168,70 @@ void main() {
   c = mix(uDeep, uBase, smoothstep(0.0, 0.62, wrap));
   c = mix(c, uTip, smoothstep(0.62, 1.05, wrap) * 0.8);
   c *= 0.94 + 0.12 * (vEdge.x - vEdge.y) + chance * 0.1;
+#elif defined(CRYSTAL)
+  // Distance to the closest side where the shell ends.
+  vec3 wide = fwidth(vEdge) + 1e-5;
+  float seam = 1.0;
+  float border = 1.0;
+
+  for (int i = 0; i < 3; i++) {
+    float away = vEdge[i] / wide[i] / uPx;
+    int side = int(vKind.y + 0.5) >> i;
+    seam = (side & 1) == 1 ? min(seam, away) : seam;
+    border = (side & 8) == 8 ? min(border, away) : border;
+  }
+
+  if (uPart > 1.5) {
+    // White around black things, so they show on a black page.
+    c = uPaper;
+  } else if (uPart > 0.5) {
+    c = lit > 0.55 ? mix(uBase, uTip, 0.45) : lit > 0.0 ? uBase : mix(uDeep, uBase, 0.4);
+  } else if (vKind.x > 0.5 && vKind.x < 2.5) {
+    // Red glass. The faces behind it shine through as bands.
+    float wrap = clamp(lit * 0.6 + 0.4 + chance * 0.5, 0.0, 1.0);
+    c = mix(uDeep, uBase, smoothstep(0.0, 0.45, wrap));
+    c = mix(c, uTip, smoothstep(0.5, 1.0, wrap) * 0.62);
+    vec2 way = vec2(cos(chance * 9.0), sin(chance * 9.0));
+    float band = fract(dot(vAt, way) * 2.3 + chance * 5.0);
+    c *= band < 0.42 ? 0.86 : 1.06;
+    float edge = min(vEdge.x / wide.x, min(vEdge.y / wide.y, vEdge.z / wide.z));
+    c = mix(c, mix(uTip, uPaper, 0.35), (1.0 - smoothstep(0.7, 1.8, edge)) * 0.75);
+    c = seam < 0.085 && vKind.x < 1.5 ? mix(uDeep, uBase, 0.3) : c;
+  } else {
+    // A white shell with hardly any shade.
+    c = mix(uAccent, uPaper, smoothstep(-0.25, 0.75, lit + chance * 0.55));
+    c = mix(uAccent * 0.84, c, smoothstep(-0.55, 0.0, lit));
+    c = seam < 0.03 ? uPaper : c;
+    c = mix(c, uAccent * 0.8, 1.0 - smoothstep(0.012, 0.012 + 1.5 / uPx, border));
+  }
+#elif defined(ALARM)
+  // Flat gray in a few hard steps. Only the circle of a flashlight shows more than an outline.
+  float shade = floor(clamp(lit * 0.55 + 0.5, 0.0, 0.99) * 5.0) / 4.0;
+  vec2 aim = (uPlace[0].xy + uPlace[1].xy) * 0.5;
+  vec2 q = vAt - mix(vec2(0.0, uCenter), aim, 0.7);
+  float far = length(q * vec2(0.86, 1.0));
+
+  if (uPart > 1.5) {
+    c = uInk;
+  } else if (uPart > 0.5) {
+    c = mix(mix(uDeep, uBase, 0.4), uBase, step(0.0, lit));
+    c = lit > 0.6 ? mix(uBase, uTip, 0.6) : c;
+  } else {
+    vec3 dark = mix(uInk, uBase, 0.14 + 0.34 * shade * shade);
+    vec3 bright = mix(uBase * 0.8, uTip, 0.15 + 0.55 * shade);
+    c = far < 0.5 ? bright : far < 0.58 ? mix(dark, bright, 0.45) : dark;
+
+    // Small buttons in a row. One after the other lights up.
+    vec2 b = vec2(abs(vAt.x), vAt.y - uCenter - 0.66);
+    float spot = b.x < 0.1 ? 0.0 : 1.0;
+    b.x -= spot * 0.2;
+    float turn = floor(mod(uTime * 1.6, 4.0));
+    bool on = spot < 0.5 ? turn == 1.0 : turn == 2.0 || turn == 0.0;
+
+    if (max(abs(b.x), abs(b.y)) < 0.042) {
+      c = on ? uAccent * 1.15 : uAccent * 0.55;
+    }
+  }
 #else
   float height = clamp((0.96 - vCenter.y) / (0.96 - uTop), 0.0, 1.0);
   vec3 local = mix(uBase, uTip, (0.12 + 0.72 * height * height) * (1.0 - uPart));
@@ -184,7 +277,7 @@ vec3 cubeCorner(int face, vec2 c) {
 }
 `
 
-const BLOCK_VERTEX = `${HEADER}${BODY}${COMMON}${BLOCK_SIDES}
+const BLOCK_VERTEX = `${HEADER}${BODY}${NOISE}${COMMON}${BLOCK_SIDES}
 layout(location = 0) in vec4 aBlock;
 layout(location = 1) in vec4 aInfo;
 
@@ -211,13 +304,31 @@ void main() {
 
   int light = int(aInfo.y + 0.5) >> ((face * 4 + n) * 2) & 3;
   vShade = face > 2 ? 1.0 : float(light) / 3.0;
+#ifdef RUBBLE
+  float own = hash(aBlock.xy);
+  bool loose = aInfo.w > 1.5;
+  at *= loose ? aInfo.z : 1.0;
+  vShade = loose ? 1.0 : vShade;
   vec3 place = aBlock.xyz + at * uCell;
+
+  if (loose) {
+    place.y += 0.03 * sin(uTime * 0.8 + own * 6.3);
+    place.x += 0.02 * cos(uTime * 0.6 + own * 9.0);
+  }
+#else
+  vec3 place = aBlock.xyz + at * uCell;
+#endif
   vec2 lean = uLean + uTurn * 0.9;
   vec2 p = place.xy + lean * (place.z - LEAN_AT);
   vUv = c;
   vAt = p;
   vFace = ivec2(face, open);
   vBlock = vec4(aBlock.y, aBlock.w, aInfo.zw);
+#ifdef RUBBLE
+  // Boards are five blocks long, and each row starts at another place.
+  float row = floor(aBlock.y / uCell.y + 0.5);
+  vBlock.z = hash(vec2(floor(aBlock.x / uCell.x / 5.0 + 0.1 + hash(vec2(row, 7.0))), row + 40.0));
+#endif
   vLayer = uCorner + lean * (aBlock.z + uCell.z * 0.5 - LEAN_AT);
   gl_Position = shown ? project(deform(p)) : vec4(2.0, 2.0, 2.0, 1.0);
 }
@@ -259,6 +370,7 @@ uniform float uPx;
 uniform vec3 uCell;
 uniform vec2 uSquare;
 uniform float uCenter;
+uniform vec3 uBlast; // middle of the hole and its radius
 in vec2 vUv;
 in vec2 vAt;
 in float vShade;
@@ -266,6 +378,10 @@ flat in ivec2 vFace;
 flat in vec4 vBlock;
 flat in vec2 vLayer;
 out vec4 color;
+
+float luma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
 
 void main() {
   int face = vFace.x;
@@ -336,6 +452,35 @@ void main() {
     c = mix(c, uPaper, 0.5 * glint);
     c = mix(c, uTip, 0.22 * (1.0 - smoothstep(0.1, 0.8, vUv.y)));
   }
+#elif defined(RUBBLE)
+  // Wooden boards under a gray roof, in the light of a bright sky.
+  bool roof = vBlock.x < uTop + 0.36;
+  float kind = uPart > 0.5 ? 0.0 : vBlock.w;
+  float board = kind > 1.5 ? vBlock.y : vBlock.z;
+  vec3 local = mix(mix(uDeep, uBase, 0.62), mix(uBase, uTip, 0.3), board);
+  local = board > 0.86 ? uAccent : local;
+  local = roof ? uPaper * mix(0.355, 0.543, board) : local;
+  local = uPart > 0.5 ? uBase : local * (0.93 + 0.14 * vBlock.y);
+  vec3 sky = mix(local, uPaper, uPart > 0.5 ? 0.35 : 0.72);
+  c = face == 0 ? sky : face == 1 ? local * 0.52 : local * mix(0.8, 1.04, max(height, uPart));
+  c *= mix(0.42, 1.0, smoothstep(0.0, 1.0, vShade));
+
+  // Neighbors meet in a fine dark line.
+  vec2 e = min(vUv, 1.0 - vUv) * uCell.xy * uPx;
+  c *= 0.8 + 0.2 * smoothstep(0.0, 1.6, min(e.x, e.y));
+
+  // The fire in the hole colors everything around it.
+  vec2 q = vAt - uBlast.xy;
+  float glow = uPart > 0.5 ? 0.0 : exp(-dot(q, q) * 5.5);
+  float flicker = 0.86 + 0.14 * sin(uTime * 7.0) * sin(uTime * 4.3 + 1.0);
+
+  if (kind > 0.5 && kind < 1.5) {
+    float ember = hash(vec2(floor(vBlock.y * 97.0), floor(uTime * 1.5 + vBlock.y * 7.0)));
+    c = mix(uInk, c, 0.35 + 0.3 * vBlock.y);
+    c = mix(c, uGlow * (face == 1 ? 0.72 : 1.0), smoothstep(0.45, 0.8, ember) * smoothstep(0.55, 0.0, length(q)));
+  }
+
+  c = mix(c, uGlow * (0.45 + 0.55 * luma(c)), glow * 0.55 * flicker);
 #else
   vec3 local = mix(uBase, uTip, 0.62 * height * height * (1.0 - uPart));
   local = mix(local, uDeep, 0.2 * (1.0 - smoothstep(0.0, 0.5, height + uPart)));
@@ -349,6 +494,13 @@ void main() {
   c = mix(c, face == 2 && vUv.y < 0.5 ? mix(c, uPaper, 0.4) : c * 0.88, bevel * 0.6);
 #endif
   c = clamp(c, 0.0, 1.0) * uDim;
+
+#ifdef RUBBLE
+  if (vBlock.w > 1.5) {
+    color = vec4(c, 1.0);
+    return;
+  }
+#endif
 
   if (face == 2 && uPart < 0.5) {
     // The eyes are painted on the front in small squares, or smoothly where squares would be tiny.

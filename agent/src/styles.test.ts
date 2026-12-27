@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { listPrograms } from './gl/styles/index.js'
 import { LOOKS } from './looks.js'
+import { parseHex, toLch } from './ramp.js'
 import { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle } from './styles.js'
+import type { AgentArtStyle } from './styles.js'
 
 const recipes = Object.entries(LOOKS)
+
+/** The four colors that each style of the last section is made of. */
+const PALETTES: Partial<Record<AgentArtStyle, readonly string[]>> = {
+  vortex: ['#1e6b50', '#d9383a', '#2e7cf6', '#f6f1e5'],
+  marble: ['#165e63', '#d4a853', '#d97828', '#0b2225'],
+  summit: ['#fb4955', '#4fb1fc', '#f69ffc', '#eaa2e1'],
+  chiaroscuro: ['#e2c089', '#c4534b', '#385d6b', '#341e1b'],
+  dungeon: ['#ffe473', '#c02a29', '#99c6bb', '#0e2944'],
+  clockwork: ['#824d28', '#b9a673', '#b64734', '#efdfd0'],
+  lamplight: ['#24c3fb', '#459450', '#e9b665', '#4b4069'],
+  boiler: ['#dfeaf2', '#2b5270', '#e25822', '#1b232b'],
+  puppet: ['#af4329', '#938721', '#526dae', '#dc9718'],
+  panels: ['#0885e6', '#f49341', '#edece6', '#354046'],
+  chiseled: ['#d92b2b', '#20a4b5', '#e09132', '#241b1d'],
+  alarm: ['#e20005', '#c23100', '#f3d486', '#576773'],
+  crystal: ['#e61e2a', '#ffffff', '#c6ced8', '#181b20'],
+  rubble: ['#e9994b', '#8f6044', '#af7729', '#cfcdca'],
+  filigree: ['#12e6a9', '#f9de5b', '#d3610a', '#4d0f0e'],
+}
 
 /** The bodies of all loops in a shader. */
 function listLoops(source: string): string[] {
@@ -21,13 +42,40 @@ function listLoops(source: string): string[] {
   })
 }
 
+/** A pattern for calls that take derivatives in a shader, directly or in functions of their own. */
+function findDerivatives(source: string): RegExp {
+  const functions = [...source.matchAll(/^\w+ (\w+)\([^)]*\) \{\n([^]*?)^\}/gm)]
+  const names = new Set(['fwidth', 'dFdx', 'dFdy'])
+  let calls = /./
+  let known = 0
+
+  while (known < names.size) {
+    known = names.size
+    calls = new RegExp(`\\b(?:${[...names].join('|')})\\(`)
+
+    for (const [, name, body] of functions) {
+      if (calls.test(body!)) {
+        names.add(name!)
+      }
+    }
+  }
+
+  return calls
+}
+
 describe('ART_STYLES', () => {
-  it('lists the original look, 40 styles of games and 10 general ones in this order', () => {
+  it('lists the original look, 40 styles of games, 10 general ones and 15 further ones', () => {
     const groups = ART_STYLE_IDS.map((id) => ART_STYLES[id].group)
 
+    expect(groups).toEqual([
+      'original',
+      ...Array(40).fill('game'),
+      ...Array(10).fill('general'),
+      ...Array(15).fill('more'),
+    ])
     expect(ART_STYLE_IDS[0]).toBe('original')
-    expect(groups).toEqual(['original', ...Array(40).fill('game'), ...Array(10).fill('general')])
     expect(Object.keys(LOOKS)).toEqual(ART_STYLE_IDS.slice(1))
+    expect(Object.keys(PALETTES)).toEqual(ART_STYLE_IDS.slice(51))
   })
 
   it('names every style once and finds it by further words', () => {
@@ -51,9 +99,28 @@ describe('ART_STYLES', () => {
 })
 
 describe('LOOKS', () => {
-  it.each(recipes)('writes the colors of %s as hex values', (_, { coat, inks = {}, shades = [] }) => {
-    for (const color of [...Object.values(coat), ...Object.values(inks), ...shades]) {
+  it.each(recipes)('writes the colors of %s as hex values', (_, { coat, inks, signals, shades = [] }) => {
+    for (const color of [coat, inks ?? {}, signals ?? {}].flatMap(Object.values).concat(shades)) {
       expect(color).toMatch(/^#[\da-f]{6}$/)
+    }
+  })
+
+  it.each(Object.entries(PALETTES))('keeps %s in the hues of its palette', (id, palette) => {
+    const { coat, inks, signals } = LOOKS[id as keyof typeof LOOKS]
+    const colors = [coat, inks!, signals!].flatMap(Object.values)
+    const hues = palette.map((color) => toLch(parseHex(color))).filter(([, chroma]) => chroma > 0.01)
+
+    // Its main colors are used as they are.
+    expect(palette.filter((color) => colors.includes(color)).length).toBeGreaterThan(2)
+
+    for (const color of colors) {
+      const [lightness, chroma, hue] = toLch(parseHex(color))
+      const away = hues.map(([, , other]) => Math.abs(((hue - other + 540) % 360) - 180))
+
+      // Hues are hard to tell in the darkest and the grayest colors.
+      if (lightness > 0.24 && chroma > 0.035) {
+        expect(Math.min(...away), color).toBeLessThan(22)
+      }
     }
   })
 
@@ -68,7 +135,7 @@ describe('LOOKS', () => {
         return source.includes(`#define ${name} `) && words.length > 1
       })
 
-      expect(used || name in { STICKER: 0, EDGE: 0, ROD_STEPS: 0 }, name).toBe(true)
+      expect(used || name in { STICKER: 0, EDGE: 0, ROD_STEPS: 0, ROD_CASE: 0 }, name).toBe(true)
       expect(Number.isFinite(value), name).toBe(true)
     }
   })
@@ -84,11 +151,15 @@ describe('LOOKS', () => {
 
   it('takes no derivatives in loops, where Direct3D may give wrong ones', () => {
     for (const [id, look] of recipes) {
-      const loops = Object.values(listPrograms(look)).flat().flatMap(listLoops)
-      expect(loops.length, id).toBeGreaterThan(0)
+      const sources = Object.values(listPrograms(look)).flat()
+      expect(sources.flatMap(listLoops).length, id).toBeGreaterThan(0)
 
-      for (const loop of loops) {
-        expect(/\b(?:cut|fwidth|dFdx|dFdy)\(/.exec(loop), id).toBeNull()
+      for (const source of sources) {
+        const derivatives = findDerivatives(source)
+
+        for (const loop of listLoops(source)) {
+          expect(derivatives.exec(loop), id).toBeNull()
+        }
       }
     }
   })

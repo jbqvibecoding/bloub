@@ -1,5 +1,7 @@
+import { DEPTH } from '../../body.js'
 import { BODY, HEADER, NOISE } from '../shaders.js'
 import { CELL_EYES, PLACE, WIRES } from './scene.js'
+import { SCENERY, SKINS } from './sprites.js'
 
 const QUAD_VERTEX = `${HEADER}
 void main() {
@@ -69,7 +71,7 @@ out vec4 color;
 #ifndef VOLUME
 #define VOLUME 0.3
 #endif
-
+${SKINS}
 void main() {
   ivec2 cell = ivec2(gl_FragCoord.xy);
   vec4 sum = vec4(0.0);
@@ -108,6 +110,12 @@ void main() {
       return;
     }
 
+#ifdef RING
+    if (d < 1.3) {
+      color = vec4(uInk, 1.0);
+      return;
+    }
+#endif
 #ifdef HALO
     // Dark eyes keep a lighter edge, so they show on a dark side too.
     if (d < 1.3) {
@@ -149,6 +157,15 @@ void main() {
   // Light the body as a ball. The material alone would look flat with so few colors.
   vec2 p = undeform(v);
   vec4 form = lookUp(p);
+
+#ifdef SKIN
+  // The surface slides toward the side that the body turns to.
+  vec2 at = p - uTurn * form.y * form.y * ${(1 / DEPTH).toFixed(4)};
+  form = lookUp(at);
+  float front = sqrt(max(0.0, 1.0 - dot(form.zw, form.zw)));
+  color = vec4(drawSkin(cell, v, at, form.y * ${(1 / DEPTH).toFixed(4)}, dot(vec3(form.zw, front), uLight)), 1.0);
+  return;
+#endif
 
   if (form.x < 0.0) {
     float lit = dot(vec3(form.zw, sqrt(max(0.0, 1.0 - dot(form.zw, form.zw)))), uLight);
@@ -231,6 +248,8 @@ uniform vec2 uCells;
 uniform vec3 uInk;
 uniform vec3 uPaper;
 uniform vec3 uShades[4];
+uniform float uCenter;
+${SCENERY}
 out vec4 color;
 
 vec4 raw(ivec2 p) {
@@ -343,14 +362,29 @@ void main() {
 #else
   // The outline takes on a darker shade of the color that it surrounds.
   if (full > 0.5 && !thin && within < 0.5) {
+#ifdef EDGE_INK
+    paint.rgb = mix(here.rgb * EDGE_TONE, uInk, EDGE_INK);
+#else
     float lower = max(1.0 - down, 1.0 - right);
     paint.rgb = mix(here.rgb * EDGE_TONE, uInk, 0.35 + 0.3 * lower);
+#endif
   } else if (full < 0.5) {
     vec4 near = slim(above) > 0.5 ? above : slim(below) > 0.5 ? below : slim(before) > 0.5 ? before : after;
 
     if (slim(near) > 0.5) {
+#ifdef EDGE_INK
+      paint = vec4(mix(near.rgb * 0.42, uInk, EDGE_INK), 1.0);
+#else
       paint = vec4(mix(near.rgb * 0.42, uInk, 0.4), 1.0);
+#endif
     }
+  }
+#endif
+
+#ifdef SCENERY
+  if (paint.a < 0.9) {
+    vec2 v = (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx;
+    paint += drawScenery(cell, v) * (1.0 - paint.a);
   }
 #endif
 
@@ -366,6 +400,7 @@ uniform vec2 uCanvas;
 uniform vec2 uCells;
 uniform float uCellSize;
 uniform float uTime;
+uniform vec3 uAccent;
 uniform vec3 uGlow;
 uniform vec3 uShades[4];
 out vec4 color;
@@ -440,6 +475,19 @@ void main() {
   }
 
   paint = min(paint, vec4(1.0));
+#elif defined(SWIRL)
+  // An old tube: its lines bend, and red and blue do not quite meet.
+  vec2 view = gl_FragCoord.xy / uCanvas * 2.0 - 1.0;
+  float lines = fract((place.y - view.y * view.x * view.x * 4.0) * 0.5);
+  paint.rgb *= 1.0 - 0.2 * step(0.5, lines) * step(3.0, uCellSize);
+
+  if (paint.a < 0.9 && uCellSize > 1.5) {
+    ivec2 last = ivec2(uCells) - 1;
+    float right = texelFetch(uPicture, min(ivec2(floor(place + vec2(0.5, 0.0))), last), 0).a;
+    float left = texelFetch(uPicture, max(ivec2(floor(place - vec2(0.5, 0.0))), ivec2(0)), 0).a;
+    vec4 seam = right > 0.9 ? vec4(uAccent, 1.0) : left > 0.9 ? vec4(uGlow, 1.0) : vec4(0.0);
+    paint += seam * 0.7 * (1.0 - paint.a);
+  }
 #endif
 
   color = vec4(min(paint.rgb, vec3(paint.a)), paint.a);
@@ -447,9 +495,11 @@ void main() {
 `
 
 /** Dithers a picture down to the colors of an early 3D console. */
-const DITHER_FRAGMENT = `${HEADER}${BAYER}
+const DITHER_FRAGMENT = `${HEADER}${BAYER}${NOISE}
 uniform sampler2D uPicture;
 uniform float uCellSize;
+uniform float uBeat;
+uniform vec3 uCoat;
 out vec4 color;
 
 void main() {
@@ -462,7 +512,63 @@ void main() {
   }
 
   vec3 c = here.rgb / here.a;
+#ifdef ALARM
+  // Fewer steps of light, but the same hue, with grain and the lines of a dirty screen.
+  float l = max(luma(c), 0.004);
+
+  // The edge that faces the light stays visible in the dark.
+  bool open = texelFetch(uPicture, cell + ivec2(0, 1), 0).a < 0.5;
+  open = open || (cell.x > 0 && texelFetch(uPicture, cell - ivec2(1, 0), 0).a < 0.5);
+  c = open && l < 0.2 ? mix(c, uCoat, 0.55) : c;
+  l = max(luma(c), 0.004);
+  float noise = hash(vec2(cell) + uBeat * 7.0) - 0.5;
+  c *= max(floor(l * 13.0 + 0.5 + bayer(cell) * 0.8 + noise * 0.55), 0.35) / 13.0 / l;
+  color = vec4(min(c, 1.0) * (1.0 - 0.17 * float(cell.y & 1)), 1.0);
+  return;
+#endif
   color = vec4(floor(c * 15.0 + 0.5 + bayer(cell) * 1.1) / 15.0, 1.0);
+}
+`
+
+/** Shows a finished picture, with smoke that rises from the hole in the body. */
+const SMOKE_FRAGMENT = `${HEADER}${NOISE}
+uniform sampler2D uPicture;
+uniform int uFine;
+uniform vec2 uCanvas;
+uniform vec4 uFrame;
+uniform vec4 uBody;
+uniform vec3 uBlast;
+uniform vec3 uPaper;
+uniform vec3 uGlow;
+uniform float uTime;
+out vec4 color;
+
+void main() {
+  ivec2 corner = ivec2(gl_FragCoord.xy) * uFine;
+  int count = uFine * uFine;
+  color = vec4(0.0);
+
+  for (int i = 0; i < count; i++) {
+    color += texelFetch(uPicture, corner + ivec2(i % uFine, i / uFine), 0);
+  }
+
+  color /= float(count);
+  vec2 v = mix(uFrame.xw, uFrame.zy, gl_FragCoord.xy / uCanvas) - uBody.xy - uBlast.xy;
+
+  // Puffs grow and thin out on their way up.
+  for (int i = 0; i < 9; i++) {
+    float k = float(i);
+    float t = fract(uTime * 0.09 + k / 9.0);
+    float sway = 0.1 * sin(k * 2.7 + uTime * 0.4) * t;
+    vec2 middle = vec2(0.12 * (hash(vec2(k, 1.0)) - 0.5) + sway + 0.14 * t, 0.06 - 0.62 * t);
+    float size = uBlast.z * (0.2 + 0.42 * t);
+    vec2 q = (v - middle) / size;
+    float d = length(q) + 0.5 * (grain(v * 9.0 + vec2(k * 5.0, uTime * 0.5)) - 0.5);
+    float puff = (1.0 - smoothstep(0.35, 1.05, d)) * smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.72;
+    float lit = clamp(0.62 - 0.3 * (q.x + q.y), 0.0, 1.0);
+    vec3 c = mix(uPaper * mix(0.44, 0.848, lit), uGlow, (1.0 - smoothstep(0.0, 0.3, t)) * 0.6);
+    color = vec4(c, 1.0) * puff + color * (1.0 - puff);
+  }
 }
 `
 
@@ -474,4 +580,5 @@ export {
   EDGE_FRAGMENT,
   PIXEL_FRAGMENT,
   QUAD_VERTEX,
+  SMOKE_FRAGMENT,
 }

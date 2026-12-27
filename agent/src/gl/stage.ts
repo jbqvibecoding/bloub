@@ -2,11 +2,12 @@ import { clamp } from '@meowsora/bloub-core/internal'
 import { countCells, measureEyes } from '../cells.js'
 import { EXPOSURE, FIRST_SNORE, POM, STALK } from '../pose.js'
 import { fit, mixRgb, parseHex, toLch } from '../ramp.js'
+import { TONES } from '../states.js'
 import { RecentCache } from './cache.js'
 import { MAP_SIZE, createBodyMap, measureHull } from './map.js'
 import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
 import { draftProgram, finishProgram, isBuilt } from './program.js'
-import { BLOCK_STRIDE, FACET_STRIDE, cutFacets, findFloor, stackBlocks } from './solids.js'
+import { BLOCK_STRIDE, FACET_STRIDE, cutFacets, findBlast, findFloor, stackBlocks } from './solids.js'
 import { listPrograms } from './styles/index.js'
 import { Targets, filterTexture } from './targets.js'
 import type { EyeSpan } from '../cells.js'
@@ -65,6 +66,9 @@ const INKS = {
   accent: 'uAccent',
   glow: 'uGlow',
 } as const
+
+/** Tone of a pom-pom that is only an ornament, while nothing needs attention. */
+const OWN = TONES.indexOf('pom')
 
 /** Angle from which the viewer sees blocks: from above and from the right. */
 const LEAN = {
@@ -348,7 +352,10 @@ class StyleStage {
     const edges = this.#targets.open('edges', width, height)
     at = this.#use(kit.edges!, shot, view)
     this.#read(at, cells)
+    this.#shade(at, palette.coat)
     gl.uniform2f(at('uCells'), width, height)
+    gl.uniform1f(at('uCellSize'), cell)
+    gl.uniform2f(at('uOrigin'), view.x, view.height - view.y)
     const shades = look.shades && listShades(look.shades, palette).flat()
 
     if (shades) {
@@ -464,6 +471,7 @@ class StyleStage {
     this.#read(at, picture)
     gl.uniform1f(at('uCellSize'), cell)
     gl.uniform1i(at('uFine'), fine)
+    gl.uniform2f(at('uCanvas'), view.width, view.height)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
@@ -530,13 +538,20 @@ class StyleStage {
   }
 
   #drawFacetWires(shot: Shot, small: View) {
-    const steps = shot.look.settings?.ROD_STEPS ?? 0
+    const { ROD_STEPS: steps = 0, ROD_CASE: rim = 0 } = shot.look.settings ?? {}
     const at = this.#use(shot.kit.wires!, shot, small)
-    this.#gl.uniform1f(at('uPart'), PARTS.wire)
+    const wires = listSolidWires(shot.pose)
 
-    for (const wire of listSolidWires(shot.pose)) {
-      this.#passWire(at, wire, shot.palette)
-      this.#gl.drawArrays(this.#gl.TRIANGLES, 0, 18 * (steps + 2))
+    // Dark things get a pale case first, all of them before the first dark one.
+    for (const [part, extra] of rim
+      ? [[PARTS.wire + 1, rim] as const, [PARTS.wire, 0] as const]
+      : [[PARTS.wire, 0] as const]) {
+      this.#gl.uniform1f(at('uPart'), part)
+
+      for (const wire of wires) {
+        this.#passWire(at, { ...wire, radius: wire.radius + extra }, shot.palette)
+        this.#gl.drawArrays(this.#gl.TRIANGLES, 0, 18 * (steps + 2))
+      }
     }
   }
 
@@ -641,8 +656,15 @@ class StyleStage {
       (view.height - view.y) / view.scale,
     )
     gl.uniform4f(at('uPom'), pom.points[0]!, pom.points[1]!, pom.radius, pom.alpha)
+
+    if (at('uMark')) {
+      gl.uniform4f(at('uMark'), ...display(blendTones(pom, palette).base), pom.tones[OWN]!)
+    }
+
+    const { face } = figure
     gl.uniform1f(at('uCenter'), figure.y)
     gl.uniform1f(at('uTop'), figure.top)
+    gl.uniform4f(at('uFace'), face.y, face.width, face.height, face.eyes)
     gl.uniform1f(at('uTime'), fur.windPhase)
     gl.uniform1f(at('uBeat'), Math.floor(fur.windPhase * (look.boil ?? 0)) % 997)
     gl.uniform1f(at('uDim'), Math.min(1.1, fur.exposure / EXPOSURE))
@@ -661,6 +683,7 @@ class StyleStage {
       gl.uniform3fv(at('uCell'), look.blocks.cell)
       gl.uniform2f(at('uCorner'), -look.blocks.cell[0] / 2, findFloor(figure))
       gl.uniform2f(at('uLean'), LEAN.x, LEAN.y)
+      gl.uniform3f(at('uBlast'), ...findBlast(figure), look.blocks.blast ?? 0)
     }
 
     if (at('uMap')) {

@@ -105,4 +105,34 @@ public enum AgentArtStyle: String, CaseIterable, Sendable {
   case papercut
   /// Clay with fingerprints, shot in twelve pictures per second.
   case claymation
+  /// Black-edged pixels of paint that swirls under the lines of an old screen.
+  case vortex
+  /// Dark marble with stepped brass, amber lamps and water stains.
+  case marble
+  /// Cold blue cliffs in pixels, with snow on every ledge.
+  case summit
+  /// Oil paint in the dark, with one warm beam from behind.
+  case chiaroscuro
+  /// Near-black pixels before bright mist, wrapped in red.
+  case dungeon
+  /// Hard planes of wood and copper with gears between them.
+  case clockwork
+  /// Patched tin in fine pixels, at the edge of the light of a lamp.
+  case lamplight
+  /// A black iron boiler under snow, with one fire inside.
+  case boiler
+  /// A figure of matte clay next to huge things from a desk.
+  case puppet
+  /// White panels in a patch of sun, some of them out of place.
+  case panels
+  /// A few wide planes in one cold color, with a red mark.
+  case chiseled
+  /// Dark 3D in coarse pixels with a small circle of light.
+  case alarm
+  /// Red crystal in a white shell of few polygons.
+  case crystal
+  /// Small cubes in real light, with one corner blown open.
+  case rubble
+  /// A dark city behind thin arcs of gold, with a glowing blade.
+  case filigree
 }

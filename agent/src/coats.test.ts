@@ -3,6 +3,7 @@ import { COATS, COAT_IDS, createPalette, pickPalette, resolveCoat } from './coat
 import { LOOKS } from './looks.js'
 import { createRamp, difference, parseHex, toHex, toLch } from './ramp.js'
 import { TONES } from './states.js'
+import type { Look } from './looks.js'
 
 describe('createRamp', () => {
   it.each(COAT_IDS)('orders the shades of %s from dark to light', (id) => {
@@ -98,6 +99,40 @@ describe('pickPalette', () => {
     expect(pickPalette(LOOKS.handheld, '#000000').felt).toEqual(light)
     expect(pickPalette(LOOKS.inked, 'cream').felt).toEqual(light)
     expect(pickPalette(LOOKS.inked, COATS.cream).felt).toEqual(dark)
+  })
+
+  it('takes the colors of all states from the palette of a style that has one', () => {
+    const { boiler, comic } = LOOKS
+    const { tones, coat } = pickPalette(boiler, undefined)
+    const chosen = pickPalette(boiler, '#12a594')
+
+    for (const [i, tone] of TONES.entries()) {
+      expect(toHex(tones[i]!.base), tone).toBe(tone === 'pom' ? boiler.coat.pom : boiler.signals![tone])
+
+      // A chosen color changes the coat alone.
+      expect(chosen.tones[i], tone).toEqual(tones[i])
+    }
+
+    expect(toHex(coat.base)).toBe(boiler.coat.color)
+    expect(toHex(chosen.coat.base)).toBe('#12a594')
+    expect(pickPalette(comic, undefined).tones[TONES.indexOf('success')]).toEqual(
+      createPalette(COATS.blue).tones[TONES.indexOf('success')],
+    )
+  })
+
+  it('gives such a style eyes that show on a chosen color', () => {
+    const eyes = (look: Look, color?: string) => toHex(pickPalette(look, color).felt)
+    const { puppet, summit, panels, boiler } = LOOKS
+
+    // Light eyes turn dark on a pale coat, and dark ones light on a dark coat.
+    expect(eyes(puppet, '#1f2937')).toBe(puppet.coat.eyes)
+    expect(eyes(puppet, '#f4efe6')).toBe(COATS.cream.eyes)
+    expect(eyes(summit, '#ff7eb6')).toBe(summit.coat.eyes)
+    expect(eyes(summit, '#1f2937')).toBe(COATS.blue.eyes)
+
+    // The body stays dark on any coat here, and there the eyes are what carries the color.
+    expect(eyes(boiler, '#f4efe6')).toBe(boiler.coat.eyes)
+    expect(eyes(panels, '#ff7eb6')).toBe('#ff7eb6')
   })
 
   it('carries a chosen hue into the inks that follow it', () => {

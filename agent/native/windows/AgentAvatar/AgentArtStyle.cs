@@ -159,4 +159,49 @@ public enum AgentArtStyle
 
     /// <summary>Clay with fingerprints, shot in twelve pictures per second.</summary>
     Claymation,
+
+    /// <summary>Black-edged pixels of paint that swirls under the lines of an old screen.</summary>
+    Vortex,
+
+    /// <summary>Dark marble with stepped brass, amber lamps and water stains.</summary>
+    Marble,
+
+    /// <summary>Cold blue cliffs in pixels, with snow on every ledge.</summary>
+    Summit,
+
+    /// <summary>Oil paint in the dark, with one warm beam from behind.</summary>
+    Chiaroscuro,
+
+    /// <summary>Near-black pixels before bright mist, wrapped in red.</summary>
+    Dungeon,
+
+    /// <summary>Hard planes of wood and copper with gears between them.</summary>
+    Clockwork,
+
+    /// <summary>Patched tin in fine pixels, at the edge of the light of a lamp.</summary>
+    Lamplight,
+
+    /// <summary>A black iron boiler under snow, with one fire inside.</summary>
+    Boiler,
+
+    /// <summary>A figure of matte clay next to huge things from a desk.</summary>
+    Puppet,
+
+    /// <summary>White panels in a patch of sun, some of them out of place.</summary>
+    Panels,
+
+    /// <summary>A few wide planes in one cold color, with a red mark.</summary>
+    Chiseled,
+
+    /// <summary>Dark 3D in coarse pixels with a small circle of light.</summary>
+    Alarm,
+
+    /// <summary>Red crystal in a white shell of few polygons.</summary>
+    Crystal,
+
+    /// <summary>Small cubes in real light, with one corner blown open.</summary>
+    Rubble,
+
+    /// <summary>A dark city behind thin arcs of gold, with a glowing blade.</summary>
+    Filigree,
 }

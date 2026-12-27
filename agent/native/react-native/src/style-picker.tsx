@@ -14,6 +14,8 @@ interface AgentStylePickerLabels {
   game?: string
   /** Heading above the general techniques. */
   general?: string
+  /** Heading above the styles of further games. */
+  more?: string
   /** Read out after a search. `{count}` stands for the number of styles. */
   found?: string
   /** Shown when no style matches. */
