@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { connectHost, readMessage } from './bridge.js'
+import { connectHost, connectPicker, readMessage } from './bridge.js'
 import { manualClock } from '../../tests/helpers/clock.js'
 import type { HostWindow } from './bridge.js'
 
@@ -21,9 +21,11 @@ beforeEach(() => {
 afterEach(() => {
   const host = window as HostWindow
   host.agentAvatar?.destroy()
+  host.agentStylePicker?.destroy()
   delete host.webkit
   delete host.agentAvatarHost
   delete host.agentAvatarOptions
+  delete host.agentStylePickerOptions
   document.body.replaceChildren()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -195,4 +197,49 @@ it('tells a tap from a drag', () => {
   point('pointerdown', 5, 5)
   point('pointerup', 5, 5)
   expect(sent()).toEqual([])
+})
+
+it('shows the list of art styles and reports each choice', () => {
+  const host = window as HostWindow
+  const postMessage = vi.fn()
+  host.agentAvatarHost = { postMessage }
+  host.agentStylePickerOptions = JSON.parse(
+    '{"artStyle":"sumi","shape":null,"color":null,"labels":null,"theme":"dark"}',
+  )
+  const target = document.createElement('div')
+  document.body.append(target)
+  const bridge = connectPicker(target, host)
+  const { shadowRoot } = target.firstElementChild!
+  const sent = () => postMessage.mock.calls.map(([message]) => JSON.parse(message))
+  const card = (id: string) => shadowRoot!.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+  expect(sent()).toEqual([{ type: 'ready' }])
+  expect(target.dataset['theme']).toBe('dark')
+  expect(card('sumi').getAttribute('aria-selected')).toBe('true')
+
+  card('knit').click()
+  expect(sent()[1]).toEqual({ type: 'pick', artStyle: 'knit' })
+
+  // The app can change its mind, and only messages with a theme change the theme.
+  bridge.update(JSON.parse('{"artStyle":"glass","labels":{"names":{"glass":"Vitrail"}}}'))
+  expect(card('glass').getAttribute('aria-selected')).toBe('true')
+  expect(card('glass').textContent).toBe('Vitrail')
+  expect(target.dataset['theme']).toBe('dark')
+  const data = { type: 'update', options: { artStyle: null, theme: null } }
+  window.dispatchEvent(new MessageEvent('message', { data }))
+  expect(card('original').getAttribute('aria-selected')).toBe('true')
+  expect(target.dataset['theme']).toBe('')
+  expect(sent()).toHaveLength(2)
+
+  for (const [element, blocked] of [
+    [card('knit'), true],
+    [shadowRoot!.querySelector('input')!, false],
+  ] as const) {
+    const click = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true })
+    element.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(blocked)
+  }
+
+  bridge.destroy()
+  expect(host.agentStylePicker).toBeUndefined()
+  expect(target.children).toHaveLength(0)
 })

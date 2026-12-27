@@ -1,5 +1,14 @@
 // The other modules already need the polyfills while they load.
 import './polyfills.js'
-import { connectHost } from '../src/bridge.js'
+import { connectHost, connectPicker } from '../src/bridge.js'
+import type { HostWindow } from '../src/bridge.js'
 
-connectHost(document.getElementById('avatar')!)
+const target = document.getElementById('avatar')!
+const host: HostWindow = window
+
+if (host.agentStylePickerOptions) {
+  target.id = 'styles'
+  connectPicker(target)
+} else {
+  connectHost(target)
+}

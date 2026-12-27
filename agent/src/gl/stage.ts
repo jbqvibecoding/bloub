@@ -97,6 +97,9 @@ class StyleStage {
   #drafts = new Map<string, Draft>()
   #programs = new Map<string, Program>()
 
+  /** What the browser still builds for a style. */
+  #waiting = new Map<Look, readonly Draft[]>()
+
   /** Programs by style, or `null` for a style that the graphics driver rejects. */
   #kits = new Map<Look, Kit | null>()
 
@@ -122,9 +125,14 @@ class StyleStage {
       return true
     }
 
-    const drafts = Object.values(listPrograms(look))
-      .filter((source) => !this.#programs.has(source.join('')))
-      .map((source) => this.#draft(source))
+    let drafts = this.#waiting.get(look)
+
+    if (!drafts) {
+      drafts = Object.values(listPrograms(look))
+        .filter((source) => !this.#programs.has(source.join('')))
+        .map((source) => this.#draft(source))
+      this.#waiting.set(look, drafts)
+    }
 
     return drafts.every((draft) => isBuilt(this.#gl, draft))
   }
@@ -203,6 +211,7 @@ class StyleStage {
     }
 
     this.#kits.set(look, kit)
+    this.#waiting.delete(look)
 
     return kit
   }
@@ -558,11 +567,14 @@ class StyleStage {
   #open({ width, height }: View) {
     const gl = this.#gl
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.enable(gl.SCISSOR_TEST)
-    gl.scissor(0, 0, width, height)
     gl.viewport(0, 0, width, height)
+    gl.enable(gl.SCISSOR_TEST)
     gl.clearColor(0, 0, 0, 0)
+
+    // Enlarging the picture later blends its edge with what lies beyond, so empty that as well.
+    gl.scissor(0, 0, width + 2, height + 2)
     gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.scissor(0, 0, width, height)
     this.#overlay()
   }
 

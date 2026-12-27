@@ -2,7 +2,8 @@ import { clamp } from '@meowsora/bloub-core/internal'
 import { observeWidth, subscribeFrames } from '@meowsora/bloub-core/runtime'
 import { pickPalette } from './coats.js'
 import { resolveFigure } from './figure.js'
-import { drawFlat, frameFull, paintFlat, paintPixels } from './flat.js'
+import { frameFull } from './flat.js'
+import { copyPicture, opticsFor, paintPose, renderPose } from './picture.js'
 import { Rig } from './rig.js'
 import { joinShared, shared } from './shared.js'
 import { STATES, isAgentState } from './states.js'
@@ -12,7 +13,6 @@ import type { Figure } from './figure.js'
 import type { FurRenderer } from './gl/renderer.js'
 import type { Look } from './looks.js'
 import type { AgentMaterial } from './materials.js'
-import type { Pose } from './pose.js'
 import type { Gesture, RigInput, Vector } from './rig.js'
 import type { AgentShape } from './shapes.js'
 import type { AgentState } from './states.js'
@@ -76,9 +76,6 @@ interface AgentAvatarOptions {
 /** Smallest display size that still shows the material, in CSS pixels. */
 const FUR_SIZE = 28
 
-/** Smallest display size at which flat shapes show tufts, in CSS pixels. */
-const TUFT_SIZE = 40
-
 /** Seconds in which one still picture dissolves into the next with reduced motion. */
 const FADE = 0.16
 
@@ -119,16 +116,6 @@ function watchPointer() {
       window.removeEventListener('pointermove', trackPointer)
       document.documentElement.removeEventListener('pointerleave', losePointer)
     }
-  }
-}
-
-/** Enlarge the eyes and the antenna at small sizes, where they carry the whole expression. */
-function opticsFor(size: number) {
-  const small = clamp((72 - size) / 48)
-
-  return {
-    eyes: 1 + 0.26 * small,
-    wires: 1 + 0.08 * small,
   }
 }
 
@@ -362,18 +349,20 @@ class AgentAvatar {
       return
     }
 
-    if (!this.#input.reduced) {
-      // Browsers build the shaders of an art style in the background. Every frame asks again.
-      if (this.#renderer()?.prepare(this.#figure) === false) {
-        return
-      }
+    const renderer = this.#input.reduced ? null : this.#renderer()
 
-      // The first frame of a new figure can take a tenth of a second. Draw one that nobody sees
-      // before the body starts to move.
-      if (this.#rate > 0) {
-        this.#render({ ...this.#rig.pose, figure: this.#figure })?.renderer.finish()
-        this.#time = -1
-      }
+    // Browsers build the shaders of an art style in the background. Every frame asks again.
+    if (renderer && !renderer.prepare(this.#figure)) {
+      return
+    }
+
+    // The first frame of a new figure can take a tenth of a second. Draw one that nobody sees before
+    // the body starts to move.
+    if (renderer && this.#rate > 0) {
+      const pose = { ...this.#rig.pose, figure: this.#figure }
+      renderPose(renderer, pose, this.#palette(this.#figure), this.#pixels, shared.control.detail)
+      renderer.finish()
+      this.#time = -1
     }
 
     this.#input.figure = this.#figure
@@ -532,35 +521,6 @@ class AgentAvatar {
     return palette
   }
 
-  /**
-   * Let the shared renderer draw a pose in the lower left corner of its canvas. Without a result, flat
-   * shapes have to do.
-   */
-  #render(pose: Pose) {
-    const { figure } = pose
-    const { detail } = shared.control
-    const frame = frameFull(figure)
-    const renderer = this.#renderer()
-
-    // Most art styles cost the same for every pixel, so slow devices draw fewer of them.
-    const share = figure.look && !figure.look.grid ? Math.sqrt(detail) : 1
-    const size = Math.round(this.#pixels * share)
-    const scale = size / frame.size
-    const view = {
-      width: size,
-      height: size,
-      scale,
-      x: -frame.x * scale,
-      y: -frame.y * scale,
-    }
-
-    if (!renderer?.draw(pose, this.#palette(figure), view, share < 1 ? 1 : detail)) {
-      return null
-    }
-
-    return { renderer, size }
-  }
-
   #draw() {
     const { shadow = true } = this.#options
     const size = this.#pixels
@@ -580,29 +540,17 @@ class AgentAvatar {
       context.drawImage(ghost.canvas, 0, 0)
     }
 
-    const picture = this.#render(pose)
+    const palette = this.#palette(pose.figure)
+    const renderer = this.#renderer()
+    const drawn = renderer ? renderPose(renderer, pose, palette, size, shared.control.detail) : 0
 
-    if (picture) {
-      const { size: drawn } = picture
-      const { canvas } = picture.renderer
+    if (renderer && drawn > 0) {
       context.globalAlpha = ghost?.gone ?? 1
-      context.drawImage(canvas, 0, canvas.height - drawn, drawn, drawn, 0, 0, size, size)
+      copyPicture(context, renderer, drawn, size)
       context.globalAlpha = 1
     } else {
       context.globalAlpha = 1
-      this.#drawFlat(pose)
-    }
-  }
-
-  #drawFlat(pose: Pose) {
-    const { figure } = pose
-    const shapes = drawFlat(pose, this.#palette(figure), { detail: this.#cssSize >= TUFT_SIZE })
-    const grid = figure.look?.grid
-
-    if (grid) {
-      paintPixels(this.#context, shapes, frameFull(figure), this.#pixels, grid)
-    } else {
-      paintFlat(this.#context, shapes, frameFull(figure), this.#pixels)
+      paintPose(context, pose, palette, size, this.#cssSize)
     }
   }
 

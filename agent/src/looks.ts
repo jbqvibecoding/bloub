@@ -21,6 +21,8 @@ interface FlatLook {
   width?: number
   /** Reflections on the brow. */
   gloss?: boolean
+  /** Share of the light that a dark room takes away, from 0 to 1. */
+  dim?: number
 }
 
 /** Recipe of an art style. Lengths are in body units. */
@@ -292,6 +294,9 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     lens: true,
     back: true,
+    flat: {
+      dim: 0.95,
+    },
   },
   // Misprinted colors, dots and a spray of marks.
   graffiti: {

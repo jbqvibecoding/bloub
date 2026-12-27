@@ -1,10 +1,19 @@
 import { AgentAvatar } from './avatar.js'
+import { createStylePicker } from './picker.js'
 import { STATE_IDS } from './states.js'
 import type { AgentAvatarOptions } from './avatar.js'
+import type { StylePickerOptions } from './picker.js'
 import type { Gesture } from './rig.js'
+import type { AgentArtStyle } from './styles.js'
 
 /** Options a native app can send. They match `AgentAvatarOptions` without the target. */
 type HostOptions = Partial<Omit<AgentAvatarOptions, 'target'>>
+
+/** Options a native app can send to the list of art styles. */
+type HostPickerOptions = Partial<Omit<StylePickerOptions, 'target' | 'onPick'>> & {
+  /** Suit a light or a dark background. Follows the system when omitted. */
+  theme?: 'light' | 'dark' | undefined
+}
 
 /** Message from a native app or a parent frame. Distances are in CSS pixels. */
 type HostMessage =
@@ -40,6 +49,13 @@ type AvatarMessage =
   /** The character received a secondary click or a long press that opens a menu. */
   | { type: 'menu' }
 
+/** Message from the list of art styles to its host. */
+type PickerMessage =
+  /** The list is on screen and accepts messages. */
+  | { type: 'ready' }
+  /** Someone chose another art style. */
+  | { type: 'pick'; artStyle: AgentArtStyle }
+
 interface AvatarBridge {
   update(options: HostOptions): void
   level(value: number | null): void
@@ -50,10 +66,18 @@ interface AvatarBridge {
   destroy(): void
 }
 
+interface PickerBridge {
+  update(options: HostPickerOptions): void
+  destroy(): void
+}
+
 interface HostWindow extends Window {
   /** Set by a native app before the page loads. */
   agentAvatarOptions?: HostOptions
   agentAvatar?: AvatarBridge
+  /** Set by a native app before the page loads to show the list of art styles instead. */
+  agentStylePickerOptions?: HostPickerOptions
+  agentStylePicker?: PickerBridge
   webkit?: { messageHandlers?: { agentAvatar?: { postMessage(message: unknown): void } } }
   chrome?: {
     webview?: {
@@ -73,7 +97,7 @@ const GESTURES: ReadonlySet<unknown> = new Set(['hello', 'nod', 'shake'])
 
 /** Send a message through whichever channel the surrounding app provides. */
 function createSender(host: HostWindow) {
-  return (message: AvatarMessage) => {
+  return (message: AvatarMessage | PickerMessage) => {
     if (host.webkit?.messageHandlers?.agentAvatar) {
       host.webkit.messageHandlers.agentAvatar.postMessage(message)
     } else if (host.agentAvatarHost) {
@@ -91,7 +115,7 @@ function createSender(host: HostWindow) {
 }
 
 /** Turn the `null` values of a JSON object into `undefined`, which restores the defaults. */
-function readOptions(options: object): HostOptions {
+function readOptions(options: object): object {
   return Object.fromEntries(Object.entries(options).map(([key, value]) => [key, value ?? undefined]))
 }
 
@@ -290,5 +314,70 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
   return bridge
 }
 
-export { connectHost, readMessage }
-export type { AvatarBridge, AvatarMessage, HostMessage, HostOptions, HostWindow }
+/** Fill the page with the list of art styles and connect it to the app that shows the page. */
+function connectPicker(target: HTMLElement, host: HostWindow = window): PickerBridge {
+  const send = createSender(host)
+
+  function read(options: object): Partial<StylePickerOptions> {
+    const { theme, ...others }: HostPickerOptions = readOptions(options)
+
+    // Apps can have a theme of their own, which the page cannot see.
+    if ('theme' in options) {
+      target.dataset['theme'] = theme ?? ''
+    }
+
+    return others
+  }
+
+  const picker = createStylePicker({
+    ...read(host.agentStylePickerOptions ?? {}),
+    target,
+    onPick: (artStyle) => send({ type: 'pick', artStyle }),
+  })
+
+  function receive(event: MessageEvent) {
+    const message = readMessage(event.data)
+
+    if (message?.type === 'update') {
+      picker.update(read(message.options))
+    }
+  }
+
+  function blockMenu(event: Event) {
+    // The browser's own menu only helps to paste into the search field.
+    if (!(event.composedPath()[0] instanceof HTMLInputElement)) {
+      event.preventDefault()
+    }
+  }
+
+  host.addEventListener('contextmenu', blockMenu)
+  host.addEventListener('message', receive)
+  host.chrome?.webview?.addEventListener('message', receive)
+
+  const bridge: PickerBridge = {
+    update: (options) => picker.update(read(options)),
+    destroy() {
+      host.removeEventListener('contextmenu', blockMenu)
+      host.removeEventListener('message', receive)
+      host.chrome?.webview?.removeEventListener('message', receive)
+      picker.destroy()
+      delete host.agentStylePicker
+    },
+  }
+  host.agentStylePicker = bridge
+  send({ type: 'ready' })
+
+  return bridge
+}
+
+export { connectHost, connectPicker, readMessage }
+export type {
+  AvatarBridge,
+  AvatarMessage,
+  HostMessage,
+  HostOptions,
+  HostPickerOptions,
+  HostWindow,
+  PickerBridge,
+  PickerMessage,
+}

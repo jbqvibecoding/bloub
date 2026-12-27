@@ -60,6 +60,8 @@ const CURLS = 27
 
 const EYE_POINTS = 40
 
+const BLACK: Rgb = [0, 0, 0]
+
 /** Felt that shows on any body: dark on a light one, and light on a dark one. */
 const DARK_FELT = parseHex('#2f2a2b')
 const LIGHT_FELT = parseHex('#fff3dc')
@@ -317,13 +319,12 @@ function pickFelt(felt: Rgb, body: Rgb): Rgb {
 /** The piece of land under a miniature: a diamond of turf on two walls of earth. */
 function drawTile({ inks }: FlatPalette): FlatShape[] {
   const { accent, glow } = inks
-  const black: Rgb = [0, 0, 0]
 
   return [
     { d: 'M-150 95L0 170V187L-150 112Z', color: glow },
-    { d: 'M150 95L0 170V187L150 112Z', color: glow && mixRgb(glow, black, 0.55) },
+    { d: 'M150 95L0 170V187L150 112Z', color: glow && mixRgb(glow, BLACK, 0.55) },
     { d: 'M-150 95L0 20L150 95L0 170Z', color: accent },
-  ].map(({ d, color = black }) => ({
+  ].map(({ d, color = BLACK }) => ({
     d,
     color: toHex(color),
     alpha: 1,
@@ -386,9 +387,11 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
     return shapes
   }
 
-  const light = toHex(mixRgb(coat.base, coat.tip, 0.34))
+  // The little light of a dark room comes from above.
+  const gloom = style.dim ?? 0
+  const light = toHex(mixRgb(mixRgb(coat.base, coat.tip, 0.34), BLACK, gloom * 0.7))
   const dim = clamp(EXPOSURE - pose.fur.exposure) * 1.2
-  const dark = toHex(mixRgb(coat.base, coat.deep, 0.12 + dim))
+  const dark = toHex(mixRgb(mixRgb(coat.base, coat.deep, 0.12 + dim), BLACK, gloom))
   const isClear = figure.surface === 'jelly'
   const fill = pick(style.body, palette)
   surround(body, 0, 1)
@@ -409,7 +412,7 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
     shapes.push(...drawGloss(pose))
   }
 
-  const felt = look ? pickFelt(palette.felt, fill ?? coat.base) : palette.felt
+  const felt = look ? pickFelt(palette.felt, fill ?? mixRgb(coat.base, BLACK, gloom)) : palette.felt
 
   for (const d of eyes) {
     shapes.push({

@@ -21,6 +21,7 @@ class DetailControl {
   /** Share of the fibers to draw, up to 1. */
   detail = 1
   #last = -1
+  #skipping = false
   #slowdowns: number[] = []
   #late = 0
   #smooth = 0
@@ -28,6 +29,11 @@ class DetailControl {
   /** Seconds to wait before drawing more, or before trying less in vain. Doubles with every trial. */
   #patience = 10
   #trial: { detail: number; slowdown: number; seconds: number } | null = null
+
+  /** Leave the next frame out, because something other than an avatar holds it up. */
+  skip() {
+    this.#skipping = true
+  }
 
   /**
    * Record a frame by its timestamp in milliseconds, the seconds since the previous one and the
@@ -39,6 +45,13 @@ class DetailControl {
     }
 
     this.#last = ms
+
+    if (this.#skipping) {
+      this.#skipping = false
+
+      return
+    }
+
     const slowdown = seconds * rate
 
     // The whole app may pause for many reasons. A pause weighs no more than one slow frame.

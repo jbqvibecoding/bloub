@@ -48,6 +48,21 @@ describe('DetailControl', () => {
     expect(thin).toBeLessThan(8)
   })
 
+  it('ignores frames that other work holds up', () => {
+    const control = new DetailControl()
+    run(control, 10, () => {
+      control.skip()
+
+      return 0.3
+    })
+    expect(control.detail).toBe(1)
+
+    // Only the next frame is left out.
+    control.skip()
+    run(control, 10, (detail) => display(0.03 * detail))
+    expect(control.detail).toBeLessThan(0.5)
+  })
+
   it('ignores pauses and frames that several avatars share', () => {
     const control = new DetailControl()
     let time = run(control, 2, () => 1 / 60)

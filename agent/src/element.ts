@@ -134,5 +134,5 @@ function defineAgentAvatar(name = 'agent-avatar') {
   customElements.define(name, Element)
 }
 
-export { defineAgentAvatar, readAttributes }
+export { defineAgentAvatar, readAttributes, readFlag }
 export type { AgentAvatarElement }

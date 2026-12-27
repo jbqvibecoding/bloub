@@ -27,6 +27,43 @@
         height: min(100vw, 100vh);
         margin: auto;
       }
+
+      /* The list of art styles fills the page, and the app provides the background. */
+      #styles {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        box-sizing: border-box;
+        padding: 12px max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+          max(12px, env(safe-area-inset-left));
+        color: #1c1c1e;
+        color-scheme: light dark;
+        font:
+          15px system-ui,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+
+        /* On Apple devices this follows the text size that people choose. */
+        font: -apple-system-body;
+      }
+
+      #styles[data-theme='dark'] {
+        color: #f2f2f7;
+        color-scheme: dark;
+      }
+
+      #styles[data-theme='light'] {
+        color-scheme: light;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        #styles:not([data-theme='light']) {
+          color: #f2f2f7;
+        }
+      }
     </style>
   </head>
   <body>
