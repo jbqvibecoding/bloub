@@ -11,7 +11,7 @@ interface Target {
   }
 }
 
-/** Samples per pixel for smooth edges. Every device with WebGL 2 offers as many. */
+/** Samples per pixel for smooth edges. */
 const SAMPLES = 4
 
 /**
@@ -19,14 +19,22 @@ const SAMPLES = 4
  * turns with them.
  */
 class Targets {
+  /** Samples that the graphics driver can take per pixel. Some virtual machines offer none. */
+  readonly samples: number
+
   #gl: WebGL2RenderingContext
   #known = new Map<string, Target>()
 
   constructor(gl: WebGL2RenderingContext) {
+    const offers = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES) as Int32Array | null
     this.#gl = gl
+    this.samples = Math.min(offers?.[0] ?? 0, SAMPLES)
   }
 
-  /** Empty the lower left corner of a picture and draw there from now on. */
+  /**
+   * Empty the lower left corner of a picture and draw there from now on. A smooth one takes
+   * several samples per pixel if the graphics driver can.
+   */
   open(name: string, width: number, height: number, smooth = false): Target {
     const gl = this.#gl
     let target = this.#known.get(name)
@@ -73,10 +81,10 @@ class Targets {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
     const target: Target = { frame, texture, width, height }
 
-    if (smooth) {
+    if (smooth && this.samples > 1) {
       const buffer = gl.createRenderbuffer()!
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMPLES, gl.RGBA8, width, height)
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA8, width, height)
       target.samples = {
         frame: gl.createFramebuffer()!,
         buffer,

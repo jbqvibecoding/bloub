@@ -430,9 +430,12 @@ class StyleStage {
     const gl = this.#gl
     const { pose, look, view, kit } = shot
     const cell = look.grid ? Math.max(1, Math.round(view.width / look.grid)) : 1
-    const width = Math.ceil(view.width / cell)
-    const height = Math.ceil(view.height / cell)
-    const small = resize(view, width, height, 1 / cell)
+
+    // Without several samples per pixel, the picture is twice as large to get smooth edges.
+    const fine = look.grid || this.#targets.samples > 1 ? 1 : 2
+    const width = Math.ceil(view.width / cell) * fine
+    const height = Math.ceil(view.height / cell) * fine
+    const small = resize(view, width, height, fine / cell)
     const picture = this.#targets.open(look.grid ? 'cells' : 'solid', width, height, !look.grid)
     this.#overlay()
 
@@ -457,6 +460,7 @@ class StyleStage {
     const at = this.#use(kit.show!, shot, view)
     this.#read(at, picture)
     gl.uniform1f(at('uCellSize'), cell)
+    gl.uniform1i(at('uFine'), fine)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 

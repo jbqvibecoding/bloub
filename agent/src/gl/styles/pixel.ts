@@ -7,13 +7,22 @@ void main() {
 }
 `
 
-/** Shows a finished picture as it is. */
+/** Shows a finished picture as it is, or the average of small squares from a larger one. */
 const COPY_FRAGMENT = `${HEADER}
 uniform sampler2D uPicture;
+uniform int uFine;
 out vec4 color;
 
 void main() {
-  color = texelFetch(uPicture, ivec2(gl_FragCoord.xy), 0);
+  ivec2 corner = ivec2(gl_FragCoord.xy) * uFine;
+  int count = uFine * uFine;
+  color = vec4(0.0);
+
+  for (int i = 0; i < count; i++) {
+    color += texelFetch(uPicture, corner + ivec2(i % uFine, i / uFine), 0);
+  }
+
+  color /= float(count);
 }
 `
 
