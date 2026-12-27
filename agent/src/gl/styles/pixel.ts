@@ -523,6 +523,8 @@ void main() {
     paint = right.a > 0.5 && luma(right.rgb) - own > 0.24 ? vec4(uGlow * 0.62, 1.0) : paint;
   }
 
+  // Nothing casts a shadow outside of the room.
+  paint *= step(0.5, paint.a);
   paint.rgb *= 1.0 - 0.24 * step(fract(place.y), 0.5) * step(3.0, uCellSize);
 #elif defined(BOKEH)
   // A lens that shows only the middle clearly. Far lights over the water turn into disks.

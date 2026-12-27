@@ -221,7 +221,7 @@ vec4 drawBack() {
 
   for (int i = 0; i < 3; i++) {
     float k = float(i);
-    vec2 at = i == 0 ? vec2(0.83, -0.62) : i == 1 ? vec2(-1.02, -0.2) : vec2(1.14, 0.1);
+    vec2 at = i == 0 ? vec2(0.83, -0.62) : i == 1 ? vec2(-1.02, -0.2) : vec2(1.1, 0.1);
     vec2 size = i == 0 ? vec2(0.2, 1.5) : i == 1 ? vec2(0.26, 1.15) : vec2(0.2, 0.85);
     vec2 q = v - at;
     float d = max(mesa(q, size, k * 7.0 + 2.0), v.y - 0.88);
@@ -383,8 +383,8 @@ vec4 drawBack() {
     float k = float(i);
     float side = mod(k, 2.0) * 2.0 - 1.0;
     float near = floor(k / 2.0) * 0.5;
-    vec2 at = vec2(side * (0.72 + 0.3 * near + 0.07 * hash(vec2(k, 2.0))), 0.62 + 0.24 * near);
-    float size = 0.98 - 0.24 * near + 0.1 * hash(vec2(k, 5.0));
+    vec2 at = vec2(side * (0.72 + 0.24 * near + 0.05 * hash(vec2(k, 2.0))), 0.62 + 0.24 * near);
+    float size = 0.96 - 0.25 * near + 0.08 * hash(vec2(k, 5.0));
     float sway = 0.022 * sin(uTime * 0.9 + k * 1.7) + side * 0.05;
     vec2 q = turned(sway) * (vAt - at);
     float d = tree(q, size, k);
@@ -397,10 +397,10 @@ vec4 drawBack() {
   }
 
   // A round stone with signs along its rim.
-  vec2 size = vec2(1.3, 0.13);
-  vec2 g = (vAt - vec2(0.0, 0.92)) / size;
+  vec2 size = vec2(1.3, 0.12);
+  vec2 g = (vAt - vec2(0.0, 0.89)) / size;
   float stone = ellipse(g * size, size);
-  float side = ellipse(g * size - vec2(0.0, 0.055), size);
+  float side = ellipse(g * size - vec2(0.0, 0.048), size);
   paint = cutout(paint, min(stone, side), uAccent * 0.5, 0.026);
   paint = over(ink(uAccent, cover(stone)), paint);
   float turn = atan(g.y, g.x) / TAU * 26.0;
@@ -660,6 +660,7 @@ vec4 drawFront(vec4 under) {
   float d = lookUp(p).x;
   float level = uFace.x + 0.02;
   vec2 ear = rim(vec2(0.0, level), vec2(side, 0.0));
+  ear.x = clamp(ear.x, -1.1, 1.1);
   float band = max(abs(d - 0.052) - 0.042, p.y - level);
   vec3 c = mix(uAccent, uAccent * vec3(0.7, 0.72, 0.86), cut(-(d - 0.045)));
   vec4 paint = lay(c, cover(band), lay(uInk, cover(band - 0.03), under));
@@ -686,6 +687,7 @@ vec4 paintWire(Wire w, vec3 n, float lit) {
 vec4 drawBack() {
   float jump = 1.0 + 0.045 * beat();
   vec2 v = (vAt - vec2(0.0, -0.34)) / jump;
+  v.y *= v.y > 0.0 ? 1.14 : 1.0;
   float point = floor((atan(v.y, v.x) / TAU + 0.5) * 16.0);
   float d = spike(v, 16.0, 1.12, mix(1.52, 1.12, 0.45 * hash(vec2(point, 3.0))));
   vec4 paint = lay(uGlow, cover(d), ink(uInk, cover(d - 0.034)));

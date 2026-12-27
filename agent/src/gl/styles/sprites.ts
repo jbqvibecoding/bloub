@@ -475,9 +475,9 @@ vec3 neon(vec3 light, float strength) {
 // A room from the side, with a window on the left and a tube of light on the right.
 vec4 drawScenery(ivec2 cell, vec2 v) {
   float unit = uCellSize / uPx;
-  float floorLine = 0.955;
+  float floorLine = 0.79;
   vec3 wall = uInk * 1.85;
-  vec2 q = abs(v - vec2(0.0, -0.16)) / vec2(1.48, 1.3);
+  vec2 q = abs(v - vec2(0.0, -0.2)) / vec2(1.45, 1.25);
   float far = pow(dot(q * q, q * q), 0.25) + bayer(cell) * 0.09;
 
   if (far > 0.96) {
@@ -613,14 +613,14 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
   float wide = mix(0.98, 1.26, deep);
   vec2 lamp = mix(vec2(0.35, uTop - 0.3), uPom.xy, uPom.w);
 
-  if (v.y < back || abs(v.x) > wide) {
+  if (v.y < back || v.y > 1.1 || abs(v.x) > wide) {
     return vec4(0.0);
   }
 
   if (v.y > front) {
-    // The side of the slab, with larger stones.
+    // The side of the slab, with larger stones and a dark lower edge.
     float brick = (v.x + 2.0) / 0.36;
-    bool joint = fract(brick) * 0.36 < unit || v.y - front < unit;
+    bool joint = fract(brick) * 0.36 < unit || v.y > 1.1 - unit;
     vec3 c = uAccent * (0.5 + 0.2 * hash(vec2(floor(brick), 9.0)));
     return vec4(joint ? uInk : c, 1.0);
   }

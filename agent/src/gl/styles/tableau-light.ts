@@ -74,13 +74,22 @@ vec4 drawBack() {
         vec2 r = abs(at - vec2(0.0, -0.38)) / vec2(1.4, 1.4);
         float far = pow(dot(r * r * r, r * r * r), 0.1667) + 0.24 * (order - 0.5);
 
-        if (far > (at.y > 0.4 ? 0.97 : 0.88) || (layer == 1 && order > 0.6)) {
+        if (far > 0.97 || (layer == 1 && order > (at.y > 0.5 ? 0.95 : 0.6))) {
           continue;
         }
 
-        // Knives follow the walls, the water and the stones.
-        float lean = at.y > 0.42 ? (order > 0.5 ? 0.46 : -0.46) : at.x < -0.6 ? 1.5 : 0.12;
-        vec2 d = turned(-lean - 0.7 * (hash(id + seed + 5.0) - 0.5)) * (vAt - at) / size;
+        // Knives follow the walls, the water and the stones. They never cross the edge of the picture.
+        bool ground = at.y > 0.42;
+        float lean = ground ? (order > 0.5 ? 0.46 : -0.46) * smoothstep(0.98, 0.7, at.y) : at.x < -0.6 ? 1.5 : 0.12;
+        lean += (ground ? 0.35 : 0.7) * (hash(id + seed + 5.0) - 0.5);
+        vec2 along = abs(vec2(cos(lean), sin(lean)));
+        vec2 room = 1.49 - abs(at - vec2(0.0, -0.4)) - (along * 0.98 + along.yx * 0.53) * size;
+
+        if (min(room.x, room.y) < 0.0) {
+          continue;
+        }
+
+        vec2 d = turned(-lean) * (vAt - at) / size;
         float thick;
         float edge = knife(d, order, vec2(0.98, 0.5), thick);
         float alpha = cover(-edge * size);
