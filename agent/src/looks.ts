@@ -1430,7 +1430,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     flat: {
       body: 'ink',
       line: 'accent',
-      width: 0.04,
+      width: 0.07,
     },
   },
   // Near-black pixels before bright mist, wrapped in red.
