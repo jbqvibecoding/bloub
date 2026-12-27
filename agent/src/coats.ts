@@ -102,6 +102,11 @@ function isCoat(value: Partial<Coat> | null | undefined): value is Coat {
   return colors.every((color) => typeof color === 'string' && HEX.test(color))
 }
 
+/** Pale coats need dark eyes. An art style can move the lightness from which that is so. */
+function isPale(color: string, from = 0.76): boolean {
+  return toLch(parseHex(color))[0] > from
+}
+
 /** Read a preset, a hex color or a complete coat. Anything else gives `null`. */
 function readCoat(color: string | Coat | undefined): Coat | null {
   if (typeof color !== 'string') {
@@ -117,8 +122,7 @@ function readCoat(color: string | Coat | undefined): Coat | null {
     return null
   }
 
-  // Pale coats need dark eyes.
-  const pale = toLch(parseHex(color))[0] > 0.76
+  const pale = isPale(color)
 
   return {
     color,
@@ -173,9 +177,18 @@ function createPalette(coat: Coat, look: Look | null = null, chosen = false): Pa
 
 /** Prepare the colors of a figure. Its art style brings a coat while the app names none. */
 function pickPalette(look: Look | null, color: string | Coat | undefined): Palette & FlatPalette {
-  const coat = readCoat(color)
+  const chosen = readCoat(color)
+  let coat = chosen ?? look?.coat ?? COATS.blue
 
-  return createPalette(coat ?? look?.coat ?? COATS.blue, look, coat !== null)
+  // An app that sends a complete coat has picked the eyes as well.
+  if (chosen && typeof color === 'string' && look?.darkEyes !== undefined) {
+    coat = {
+      ...chosen,
+      eyes: isPale(chosen.color, look.darkEyes) ? INK : CREAM,
+    }
+  }
+
+  return createPalette(coat, look, chosen !== null)
 }
 
 export { ACCENTS, COATS, COAT_IDS, createPalette, isCoatId, pickPalette, resolveCoat }

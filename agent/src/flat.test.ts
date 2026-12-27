@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { COATS, createPalette, pickPalette } from './coats.js'
 import { createFigure } from './figure.js'
-import { FULL, UNIT, drawFlat, flatSvg, frameFull, framePeek } from './flat.js'
+import { FULL, UNIT, drawFlat, flatSvg, frameFull, framePeek, paintPixels } from './flat.js'
 import { MATERIAL_IDS } from './materials.js'
 import { parseHex, toLch } from './ramp.js'
 import { Rig } from './rig.js'
@@ -38,6 +38,10 @@ function lightness({ color }: FlatShape) {
 
   return (from! + to!) / 2
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 it.each(STATE_IDS)('draws a complete SVG for %s', (state) => {
   const svg = flatSvg(drawFlat(still(state), palette, { detail: true }), FULL, 64)
@@ -152,6 +156,42 @@ it('shows the land under a miniature completely', () => {
   expect(frameFull(createFigure())).toEqual(FULL)
   expect(Math.max(...numbers)).toBeLessThanOrEqual(Math.min(x + size, y + size) * UNIT)
   expect(Math.min(...numbers)).toBeGreaterThanOrEqual(x * UNIT)
+})
+
+it('makes eyes cover whole pixels when they are large', () => {
+  const setTransform = vi.fn()
+  const context = {
+    setTransform,
+    clearRect() {},
+    fill() {},
+    drawImage() {},
+    putImageData() {},
+    getImageData: () => ({
+      data: [],
+    }),
+  }
+  vi.stubGlobal('Path2D', class {})
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      getContext: () => context,
+    }),
+  })
+  const figure = createFigure('round', 'fur', 'farm')
+  const eyes = STATE_IDS.flatMap((state) => drawFlat(still(state, 0, figure), palette).slice(-2))
+
+  for (const eye of eyes) {
+    setTransform.mockClear()
+    paintPixels(context as never, [eye], FULL, 200, 42)
+    const [sx, , , sy, x, y] = setTransform.mock.calls[0]!
+    const [left, top, right, bottom] = eye.box!
+
+    for (const edge of [left * sx + x, right * sx + x, top * sy + y, bottom * sy + y]) {
+      expect(edge).toBeCloseTo(Math.round(edge), 6)
+    }
+
+    expect((right - left) * sx).toBeGreaterThan(0.99)
+    expect((bottom - top) * sy).toBeGreaterThan(0.99)
+  }
 })
 
 it('leaves art styles out of a one-color drawing', () => {

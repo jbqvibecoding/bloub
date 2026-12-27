@@ -57,8 +57,21 @@ out vec4 color;
 
 // How far a cell may stick out of an eye. Coarse eyes get square corners.
 #ifndef FULL
-#define FULL 0.12
+#define FULL 0.1
 #endif
+
+// Cells that small eyes gain, so they stay clear.
+#ifndef GROWTH
+#define GROWTH 0.1
+#endif
+
+// Distance to an eye in cells. The offset from its middle is in cells as well.
+float cellEye(vec2 o, int i, vec2 lean, vec2 across, vec2 extent) {
+  // A tilt moves whole rows and columns, so the edges stay clean.
+  o.x -= floor(lean.x * o.y + 0.5);
+  o.y -= floor(lean.y * o.x + 0.5);
+  return eyeDistance(o / across, extent, uShape[i].x, uShape[i].zw) * across.y;
+}
 
 void main() {
   ivec2 cell = ivec2(gl_FragCoord.xy);
@@ -74,38 +87,47 @@ void main() {
   float bulk = luma(sum.rgb);
   vec2 v = (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx;
 
-  // Eyes sit on whole cells, so both look the same wherever they are.
+  // Eyes cover whole cells, so both look alike wherever they are. The middle of an eye lies
+  // in the middle of a cell when it is an odd number of cells wide, and between two otherwise.
   float unit = uPx / uCellSize;
 
   for (int i = 0; i < 2; i++) {
-    vec2 middle = deform(uPlace[i].xy) * unit + uOrigin * vec2(1.0, -1.0) / uCellSize;
-    vec2 shift = (floor(middle) + 0.5 - middle) / unit;
-    Eye e = eye(undeform(v - shift), i);
+    if (uShape[i].y < 0.4) {
+      continue;
+    }
 
-    if (e.alpha > 0.4) {
-      if (e.d < FULL / unit) {
-        color = vec4(uFelt, 1.0);
-        vec2 u = e.q / max(e.extent, vec2(0.02));
-        color.rgb = u.y > 0.55 && u.x > 0.1 ? mix(uFelt, uFeltShade, 0.5) : uFelt;
-        return;
-      }
+    vec2 place = uPlace[i].xy;
+    vec2 middle = deform(place);
+    vec2 right = (deform(place + uAxes[i].xy * 0.02) - middle) * 50.0 * unit;
+    vec2 down = (deform(place + uAxes[i].zw * 0.02) - middle) * 50.0 * unit;
+    vec2 lean = clamp(vec2(down.x / max(down.y, 0.01), right.y / max(right.x, 0.01)), -0.6, 0.6);
+    vec2 across = vec2(length(right), length(down));
+    vec2 count = max(floor(uPlace[i].zw * across + GROWTH + 0.5), 1.0);
+    vec2 extent = count * 0.5 / across;
+    vec2 odd = mod(count, 2.0) * 0.5;
+    middle = floor(middle * unit + uOrigin * vec2(1.0, -1.0) / uCellSize - odd + 0.5) + odd;
+    vec2 o = gl_FragCoord.xy * vec2(1.0, -1.0) - middle;
+    float d = cellEye(o, i, lean, across, extent);
+
+    if (d < FULL) {
+      vec2 u = o * 2.0 / count;
+      color = vec4(u.y > 0.55 && u.x > 0.1 ? mix(uFelt, uFeltShade, 0.5) : uFelt, 1.0);
+      return;
+    }
 
 #ifdef HALO
-      // Dark eyes keep a lighter edge, so they show on a dark side too.
-      if (e.d < 1.3 / unit) {
-        color = vec4(vec3(HALO), 1.0);
-        return;
-      }
+    // Dark eyes keep a lighter edge, so they show on a dark side too.
+    if (d < 1.3) {
+      color = vec4(vec3(HALO), 1.0);
+      return;
+    }
 #endif
 #ifdef SOCKET
-      Eye f = eye(undeform(v - shift - vec2(1.0, 1.0) / unit), i);
-
-      if (f.d < FULL / unit) {
-        color = vec4(uDeep, 1.0);
-        return;
-      }
-#endif
+    if (cellEye(o - 1.0, i, lean, across, extent) < FULL) {
+      color = vec4(uDeep, 1.0);
+      return;
     }
+#endif
   }
 
   // The contact shadow is black and see-through. Everything else is solid.

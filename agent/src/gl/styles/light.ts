@@ -146,7 +146,8 @@ vec4 drawEyes(Body b, vec4 under) {
     under = over(ink(mix(bright, uGlow, 0.45 * smoothstep(-0.6, 1.0, u.y)), inside * 0.9) * e.alpha, under);
 #elif defined(DUNES)
     under.rgb += uPaper * halo(e.far, 16.0) * 0.27 * e.alpha * under.a;
-    under = over(ink(mix(uPaper, uFelt, dome), inside) * e.alpha, under);
+    float rise = luma(uFelt) < 0.45 ? smoothstep(0.0, 0.3, dome) : dome;
+    under = over(ink(mix(uPaper, uFelt, rise), inside) * e.alpha, under);
 #elif defined(SPIRIT)
     vec2 p = e.q + vec2(r * 0.26, e.extent.y * 0.42);
     vec3 c = mix(uInk, mix(uInk, uGlow, 0.6), smoothstep(0.1, 1.0, u.y) * 0.75);
@@ -167,7 +168,7 @@ vec4 drawEyes(Body b, vec4 under) {
     under = over(ink(mix(uAccent, bright, 0.8), cover(e.d + 0.05, 0.012) * 0.92) * e.alpha, under);
 #elif defined(HOLOGRAM)
     under = over(ink(uTip, halo(e.far, 14.0) * 0.5) * e.alpha, under);
-    under = over(ink(bright * (0.95 + 0.05 * scanning(vAt)), inside) * e.alpha, under);
+    under = over(ink(uFelt * (0.95 + 0.05 * scanning(vAt)), inside) * e.alpha, under);
 #else
     under = over(ink(uFelt, inside) * e.alpha, under);
 #endif

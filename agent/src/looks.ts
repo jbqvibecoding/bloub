@@ -33,6 +33,11 @@ interface Look {
   material?: AgentMaterial
   /** Colors while the app chooses none. */
   coat: Coat
+  /**
+   * Lightness from which a chosen color gets dark eyes, from 0 to 1. Styles name it when they make
+   * a body much lighter or darker than its color.
+   */
+  darkEyes?: number
   /** Further colors as six-digit hex values. */
   inks?: Partial<Record<InkName, string>>
   /** Inks that take on the hue of a chosen color: lightness and share of its chroma, from 0 to 1. */
@@ -122,6 +127,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       LIFT: 1.1,
       SOCKET: 1,
       FULL: 0.3,
+      GROWTH: 0,
     },
     grid: 42,
     tones: 4,
@@ -139,6 +145,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#ffe9a8',
       pom: '#7ff0b2',
     },
+    darkEyes: 1,
     inks: {
       ink: '#0d0a14',
       accent: '#ff9a2b',
@@ -149,6 +156,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       WIDTH: 0.06,
       VARY: 0.7,
       ROUGH: 0.022,
+      EYE_LINE: 0.022,
     },
     flat: {
       line: 'ink',
@@ -164,6 +172,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#2f4260',
       pom: '#5fb0b0',
     },
+    darkEyes: 0.45,
     inks: {
       paper: '#fffaf3',
       accent: '#63aeb4',
@@ -186,6 +195,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#101014',
       pom: '#e9f0dd',
     },
+    darkEyes: 0.45,
     inks: {
       ink: '#2b2c33',
       paper: '#e6f3dd',
@@ -259,6 +269,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#fff1c9',
       pom: '#b3202a',
     },
+    darkEyes: 1,
     inks: {
       ink: '#0b090a',
       accent: '#7f97a6',
@@ -268,6 +279,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       WIDTH: 0.09,
       VARY: 0.75,
       ROUGH: 0.045,
+      EYE_LINE: 0.022,
     },
     flat: {
       line: 'ink',
@@ -611,6 +623,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#17161b',
       pom: '#17161b',
     },
+    darkEyes: 0.5,
     inks: {
       paper: '#ffffff',
     },
@@ -693,6 +706,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       SHADOW_GRAIN: 0,
       LIFT: 1.2,
       FULL: 0.42,
+      GROWTH: 0.65,
     },
     grid: 34,
     tones: 3,
@@ -710,6 +724,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#12361c',
       pom: '#eef79a',
     },
+    darkEyes: 0.45,
     inks: {
       ink: '#12361c',
     },
@@ -720,6 +735,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       LIFT: 1.05,
       VOLUME: 0.6,
       FULL: 0.3,
+      GROWTH: 0.3,
       HALO: 0.55,
     },
     grid: 46,
@@ -1063,6 +1079,8 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       SHADOW_GRAIN: 0.1,
       LIFT: 1.1,
       SOCKET: 1,
+      FULL: 0.3,
+      GROWTH: 0,
     },
     grid: 52,
     tones: 5,

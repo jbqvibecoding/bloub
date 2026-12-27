@@ -72,6 +72,21 @@ describe('pickPalette', () => {
     expect(pickPalette(null, undefined)).toEqual(createPalette(COATS.blue))
   })
 
+  it('gives a chosen color eyes that show in the art style', () => {
+    const { felt: light } = createPalette(COATS.blue)
+    const { felt: dark } = createPalette(COATS.cream)
+
+    // A style without a preference leaves the eyes to the coat.
+    expect(pickPalette(LOOKS.comic, 'coral').felt).toEqual(light)
+    expect(pickPalette(LOOKS.comic, 'cream').felt).toEqual(dark)
+
+    // An old display lightens the body, and heavy ink darkens it.
+    expect(pickPalette(LOOKS.handheld, 'coral').felt).toEqual(dark)
+    expect(pickPalette(LOOKS.handheld, '#000000').felt).toEqual(light)
+    expect(pickPalette(LOOKS.inked, 'cream').felt).toEqual(light)
+    expect(pickPalette(LOOKS.inked, COATS.cream).felt).toEqual(dark)
+  })
+
   it('carries a chosen hue into the inks that follow it', () => {
     const followers = Object.values(LOOKS).filter(({ follow }) => follow)
     expect(followers.length).toBeGreaterThan(0)

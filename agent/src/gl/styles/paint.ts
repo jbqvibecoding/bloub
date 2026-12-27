@@ -147,7 +147,8 @@ vec4 drawEyes(Body b, vec4 under) {
     float d = e.d + (fbm(e.q * 9.0 + 4.0) - 0.5) * 0.03;
     float ring = exp(-pow((d - 0.016) / 0.016, 2.0));
     under.rgb = mix(under.rgb, under.rgb * mix(uDeep, uBase, 0.4), ring * 0.8 * e.alpha);
-    vec3 paint = mix(uPaper, uFelt, 0.5) * (1.0 - 0.12 * smoothstep(0.1, 1.2, u.y));
+    float load = luma(uFelt) < 0.45 ? 0.86 : 0.5;
+    vec3 paint = mix(uPaper, uFelt, load) * (1.0 - 0.12 * smoothstep(0.1, 1.2, u.y));
     under = over(ink(paint, cover(d, 0.012)) * e.alpha, under);
 #endif
   }

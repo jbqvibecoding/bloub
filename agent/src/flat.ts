@@ -40,6 +40,8 @@ interface FlatShape {
   width?: number
   /** Fill only the area covered an odd number of times. */
   hollow?: boolean
+  /** Left, top, right and bottom of an eye. It covers whole pixels when they are large. */
+  box?: readonly [number, number, number, number]
 }
 
 interface FlatOptions {
@@ -225,9 +227,9 @@ function drawGloss(pose: Pose): FlatShape[] {
 }
 
 /** Outline of an eye with its curve and lid applied, in the same way as the felt shader. */
-function eyePath(pose: Pose, eye: EyePose, grow = 1): string {
-  const ex = (eye.width / 2) * grow
-  const ey = (eye.height / 2) * grow
+function traceEye(pose: Pose, eye: EyePose): Point[] {
+  const ex = eye.width / 2
+  const ey = eye.height / 2
   const radius = Math.min(ex, ey)
   const lid = ey * (eye.lid * 2 - 1)
   const sideways = ex > ey
@@ -259,7 +261,7 @@ function eyePath(pose: Pose, eye: EyePose, grow = 1): string {
     })
   }
 
-  return closedPath(points)
+  return points
 }
 
 function wirePath({ points, length, radius }: WirePose): string {
@@ -374,11 +376,11 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
   }
 
   const body = bodyPath(pose, detail)
-  const eyes = pose.eyes.map((eye) => eyePath(pose, eye))
+  const eyes = pose.eyes.map((eye) => traceEye(pose, eye))
 
   if (mono) {
     shapes.push({
-      d: body + eyes.join(''),
+      d: body + eyes.map((eye) => closedPath(eye)).join(''),
       color: mono,
       alpha: 1,
       hollow: true,
@@ -414,15 +416,43 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
 
   const felt = look ? pickFelt(palette.felt, fill ?? mixRgb(coat.base, BLACK, gloom)) : palette.felt
 
-  for (const d of eyes) {
+  for (const eye of eyes) {
+    const xs = eye.map(({ x }) => x)
+    const ys = eye.map(({ y }) => y)
     shapes.push({
-      d,
+      d: closedPath(eye),
       color: toHex(felt),
       alpha: 1,
+      box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
     })
   }
 
   return shapes
+}
+
+/** Paint one shape with the transform that the canvas has. */
+function paintShape(context: CanvasRenderingContext2D, { d, color, width, hollow }: FlatShape) {
+  const path = new Path2D(d)
+  let paint: string | CanvasGradient
+
+  if (typeof color === 'string') {
+    paint = color
+  } else {
+    paint = context.createLinearGradient(0, color.from, 0, color.to)
+    paint.addColorStop(0, color.colors[0])
+    paint.addColorStop(1, color.colors[1])
+  }
+
+  if (width === undefined) {
+    context.fillStyle = paint
+    context.fill(path, hollow ? 'evenodd' : 'nonzero')
+  } else {
+    context.lineCap = 'round'
+    context.lineJoin = 'round'
+    context.strokeStyle = paint
+    context.lineWidth = width
+    context.stroke(path)
+  }
 }
 
 /** Paint shapes on a canvas that is `size` pixels wide and tall. */
@@ -434,35 +464,24 @@ function paintFlat(
 ) {
   const scale = size / (framing.size * UNIT)
   context.setTransform(scale, 0, 0, scale, -framing.x * UNIT * scale, -framing.y * UNIT * scale)
-  context.lineCap = 'round'
-  context.lineJoin = 'round'
 
-  for (const { d, color, alpha, width, hollow } of shapes) {
-    const path = new Path2D(d)
-    let paint: string | CanvasGradient
-
-    if (typeof color === 'string') {
-      paint = color
-    } else {
-      paint = context.createLinearGradient(0, color.from, 0, color.to)
-      paint.addColorStop(0, color.colors[0])
-      paint.addColorStop(1, color.colors[1])
-    }
-
-    context.globalAlpha = alpha
-
-    if (width === undefined) {
-      context.fillStyle = paint
-      context.fill(path, hollow ? 'evenodd' : 'nonzero')
-    } else {
-      context.strokeStyle = paint
-      context.lineWidth = width
-      context.stroke(path)
-    }
+  for (const shape of shapes) {
+    context.globalAlpha = shape.alpha
+    paintShape(context, shape)
   }
 
   context.globalAlpha = 1
   context.setTransform(1, 0, 0, 1, 0, 0)
+}
+
+/** Scale and offset that make an eye cover whole cells, so both eyes look alike anywhere. */
+function settle(from: number, to: number, start: number, scale: number): [number, number] {
+  const size = Math.max(to - from, 0.01)
+  const count = Math.max(Math.round(size * scale), 1)
+  const middle = (from + to) / 2
+  const odd = (count % 2) / 2
+
+  return [count / size, Math.round((middle - start * UNIT) * scale - odd) + odd - (middle * count) / size]
 }
 
 /** Paint shapes in large pixels. `grid` is the number of pixels across the picture. */
@@ -483,18 +502,27 @@ function paintPixels(
     return
   }
 
+  const scale = grid / (framing.size * UNIT)
   canvas.width = grid
   canvas.height = grid
   context.imageSmoothingEnabled = false
 
   for (const shape of shapes) {
+    const { box } = shape
+    const [sx, x] = box ? settle(box[0], box[2], framing.x, scale) : [scale, -framing.x * UNIT * scale]
+    const [sy, y] = box ? settle(box[1], box[3], framing.y, scale) : [scale, -framing.y * UNIT * scale]
+
+    // A cell belongs to a shape or it does not, so colors never mix along an edge. Eyes keep their
+    // corners.
+    const least = box ? 96 : 128
     layer.clearRect(0, 0, grid, grid)
-    paintFlat(layer, [{ ...shape, alpha: 1 }], framing, grid)
+    layer.setTransform(sx, 0, 0, sy, x, y)
+    paintShape(layer, shape)
+    layer.setTransform(1, 0, 0, 1, 0, 0)
     const image = layer.getImageData(0, 0, grid, grid)
 
-    // A cell belongs to a shape or it does not, so colors never mix along an edge.
     for (let i = 3; i < image.data.length; i += 4) {
-      image.data[i] = image.data[i]! < 128 ? 0 : 255
+      image.data[i] = image.data[i]! < least ? 0 : 255
     }
 
     layer.putImageData(image, 0, 0)
