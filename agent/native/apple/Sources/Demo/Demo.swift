@@ -8,6 +8,8 @@
   final class Demo: NSObject, NSApplicationDelegate {
     private let companion = AgentCompanion()
     private let status = AgentStatusItem()
+    private let picker = AgentStylePickerView()
+    private lazy var settings = makeSettings()
 
     static func main() {
       let app = NSApplication.shared
@@ -34,6 +36,9 @@
       menu.addItem(.separator())
       menu.addItem(submenu("Shape", AgentShape.allCases.map(\.rawValue), #selector(chooseShape)))
       menu.addItem(submenu("Material", AgentMaterial.allCases.map(\.rawValue), #selector(chooseMaterial)))
+      let styles = NSMenuItem(title: "Art Style…", action: #selector(openSettings), keyEquivalent: "")
+      styles.target = self
+      menu.addItem(styles)
       menu.addItem(.separator())
       menu.addItem(
         NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate), keyEquivalent: "q")
@@ -41,6 +46,7 @@
       status.item.menu = menu
       companion.menu = menu
       companion.avatar.onTap = { [companion] in companion.avatar.play(.hello) }
+      picker.onPick = { [companion] in companion.avatar.artStyle = $0 }
       companion.show()
     }
 
@@ -60,15 +66,37 @@
       return item
     }
 
+    private func makeSettings() -> NSWindow {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 420, height: 640),
+        styleMask: [.titled, .closable, .resizable],
+        backing: .buffered,
+        defer: false
+      )
+      window.title = "Art Style"
+      window.contentView = picker
+      window.isReleasedWhenClosed = false
+      window.center()
+
+      return window
+    }
+
+    @objc private func openSettings(_ item: NSMenuItem) {
+      NSApplication.shared.activate(ignoringOtherApps: true)
+      settings.makeKeyAndOrderFront(nil)
+    }
+
     @objc private func chooseShape(_ item: NSMenuItem) {
       if let id = item.representedObject as? String, let shape = AgentShape(rawValue: id) {
         companion.avatar.shape = shape
+        picker.shape = shape
       }
     }
 
     @objc private func chooseMaterial(_ item: NSMenuItem) {
       if let id = item.representedObject as? String, let material = AgentMaterial(rawValue: id) {
         companion.avatar.material = material
+        picker.material = material
       }
     }
 

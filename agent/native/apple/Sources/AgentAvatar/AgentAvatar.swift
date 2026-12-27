@@ -11,7 +11,8 @@ public struct AgentAvatar: View {
   private let progress: Double?
   private let shape: AgentShape
   private let material: AgentMaterial
-  private let color: String
+  private let artStyle: AgentArtStyle
+  private let color: String?
   private let label: String?
   private let controller: AgentAvatarController?
   private let action: (() -> Void)?
@@ -21,7 +22,9 @@ public struct AgentAvatar: View {
   ///   - progress: Completed share of the task from 0 to 1 while `working`, if known.
   ///   - shape: Outline of the body.
   ///   - material: What the character is made of.
-  ///   - color: Name of a preset coat or a color such as `#4f6bff`.
+  ///   - artStyle: How the character is drawn.
+  ///   - color: Name of a preset coat or a color such as `#4f6bff`. `nil` takes the colors of the art
+  ///     style.
   ///   - label: Describes the state to VoiceOver. Defaults to English.
   ///   - controller: Sends loudness and reactions to this avatar.
   ///   - action: Called after a click or tap on the character.
@@ -30,7 +33,8 @@ public struct AgentAvatar: View {
     progress: Double? = nil,
     shape: AgentShape = .round,
     material: AgentMaterial = .fur,
-    color: String = "blue",
+    artStyle: AgentArtStyle = .original,
+    color: String? = nil,
     label: String? = nil,
     controller: AgentAvatarController? = nil,
     action: (() -> Void)? = nil
@@ -39,6 +43,7 @@ public struct AgentAvatar: View {
     self.progress = progress
     self.shape = shape
     self.material = material
+    self.artStyle = artStyle
     self.color = color
     self.label = label
     self.controller = controller
@@ -51,6 +56,7 @@ public struct AgentAvatar: View {
       progress: progress,
       shape: shape,
       material: material,
+      artStyle: artStyle,
       color: color,
       controller: controller,
       action: action
@@ -94,7 +100,8 @@ private struct AvatarHost {
   let progress: Double?
   let shape: AgentShape
   let material: AgentMaterial
-  let color: String
+  let artStyle: AgentArtStyle
+  let color: String?
   let controller: AgentAvatarController?
   let action: (() -> Void)?
 
@@ -105,6 +112,7 @@ private struct AvatarHost {
       progress: progress,
       shape: shape,
       material: material,
+      artStyle: artStyle,
       color: color
     )
     update(view)
@@ -118,6 +126,7 @@ private struct AvatarHost {
     view.progress = progress
     view.shape = shape
     view.material = material
+    view.artStyle = artStyle
     view.color = color
     view.onTap = action
 

@@ -1,0 +1,162 @@
+package agent.avatar
+
+/**
+ * How the character is drawn. The names match the art styles of the web avatar.
+ *
+ * Every style keeps the shape, the states and the gestures. Some of them replace the material,
+ * because they are a material themselves.
+ */
+enum class AgentArtStyle {
+    /** The material itself, such as long fur. */
+    ORIGINAL,
+
+    /** Pen strokes and mist around a slate body with glowing eyes. */
+    GLOOM,
+
+    /** Large warm pixels with a brown outline. */
+    FARM,
+
+    /** Heavy black shadows and light from behind. */
+    INKED,
+
+    /** Pale washes under thin lines from a compass. */
+    AQUARELLE,
+
+    /** Two colors, with dots that make the shades. */
+    DITHER,
+
+    /** Thick strokes in warm and cold colors. */
+    OIL,
+
+    /** A bold outline with hatching in the shade. */
+    HATCHED,
+
+    /** Deep black shadows with carved lines. */
+    GOTHIC,
+
+    /** A dark room with light from above and a lamp for a pom-pom. */
+    LANTERN,
+
+    /** Misprinted colors, dots and a spray of marks. */
+    GRAFFITI,
+
+    /** Airbrushed bands of sky with stars in the shade. */
+    PULP,
+
+    /** Brass rays and rivets around enamel, with portholes for eyes. */
+    DECO,
+
+    /** Ice with snow on the head and fire inside. */
+    FROST,
+
+    /** The trembling ink of the first cartoons, with film grain. */
+    RUBBERHOSE,
+
+    /** Soft light in two steps with a bright rim and no outline. */
+    TOON,
+
+    /** Sand with long crests, a woven band and sparkling grains. */
+    DUNES,
+
+    /** A body of light with drifting specks. */
+    SPIRIT,
+
+    /** Black in gray fog, with white eyes and grass. */
+    SILHOUETTE,
+
+    /** One stroke of a dry brush around a pale wash. */
+    SUMI,
+
+    /** Black, white and one color, cut out in a hurry. */
+    POP,
+
+    /** Three flat colors for the three sides of a building. */
+    TEMPLE,
+
+    /** Large blocks with a small picture on every side. */
+    BLOCK,
+
+    /** Sharp red glass with white edges. */
+    SHARD,
+
+    /** Quill strokes and gold leaf on vellum. */
+    MANUSCRIPT,
+
+    /** Layers of hills with pines and a low sun inside the body. */
+    FOREST,
+
+    /** Coarse pixels with few colors. */
+    CARTRIDGE,
+
+    /** Four shades of green on a display with visible dots. */
+    HANDHELD,
+
+    /** Tubes of light around a sunset over a grid. */
+    NEON,
+
+    /** Thin even lines with flat colors and small ticks for shade. */
+    CLEARLINE,
+
+    /** Hard shade, a ring of light on the head and glossy eyes. */
+    ANIME,
+
+    /** Rows of stitches with a pattern, and buttons for eyes. */
+    KNIT,
+
+    /** Printed cloth held together by visible stitches. */
+    PATCHWORK,
+
+    /** Shiny plastic bricks with studs. */
+    BRICKS,
+
+    /** Wax strokes over rough paper with a shaky outline. */
+    CRAYON,
+
+    /** Graphite hatching with the first guide lines left in. */
+    PENCIL,
+
+    /** Blue lines and graded colors with waves at the hem. */
+    WOODBLOCK,
+
+    /** Bright pieces held by lead. */
+    GLASS,
+
+    /** See-through light with scan lines and short glitches. */
+    HOLOGRAM,
+
+    /** The shiny plastic of early computer graphics. */
+    GLOSSY,
+
+    /** Two or three calm flat colors without an outline. */
+    PASTEL,
+
+    /** Fine pixels with a colored outline. */
+    PIXEL,
+
+    /** Pixels under soft light with dust in the air. */
+    DIORAMA,
+
+    /** Small cubes seen from above. */
+    VOXEL,
+
+    /** Flat triangles with a cornered outline. */
+    LOWPOLY,
+
+    /** Few triangles that shiver, drawn in coarse dithered pixels. */
+    RETRO,
+
+    /** A small model on a tile, seen through a lens with little depth. */
+    MINIATURE,
+
+    /** Pigment that pools at the edges of rough paper. */
+    WATERCOLOR,
+
+    /** Ink lines, dots and a hard highlight. */
+    COMIC,
+
+    /** Sheets of colored paper with shadows between them. */
+    PAPERCUT,
+
+    /** Clay with fingerprints, shot in twelve pictures per second. */
+    CLAYMATION,
+}

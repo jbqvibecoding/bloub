@@ -12,7 +12,7 @@ import WebKit
 /// The avatar draws in a transparent web view and stays square and centered in any frame. Each web
 /// view costs a process, so show one live avatar per screen and still images in long lists.
 @MainActor
-public final class AgentAvatarView: WKWebView {
+public final class AgentAvatarView: AgentPageView {
   /// What the agent is doing.
   public var state: AgentState {
     didSet {
@@ -31,33 +31,6 @@ public final class AgentAvatarView: WKWebView {
     }
   }
 
-  /// Outline of the body.
-  public var shape: AgentShape {
-    didSet {
-      if shape != oldValue {
-        setNeedsUpdate()
-      }
-    }
-  }
-
-  /// What the character is made of.
-  public var material: AgentMaterial {
-    didSet {
-      if material != oldValue {
-        setNeedsUpdate()
-      }
-    }
-  }
-
-  /// Name of a preset coat, such as `coral`, or a color such as `#4f6bff`.
-  public var color: String {
-    didSet {
-      if color != oldValue {
-        setNeedsUpdate()
-      }
-    }
-  }
-
   /// Name for assistive technology. `nil` describes the state in English.
   public var accessibleName: String? {
     didSet {
@@ -71,7 +44,7 @@ public final class AgentAvatarView: WKWebView {
   public var level: Double? {
     didSet {
       if level != oldValue {
-        send("level(value)", ["value": level ?? NSNull()])
+        sendLevel()
       }
     }
   }
@@ -99,42 +72,24 @@ public final class AgentAvatarView: WKWebView {
 
   /// Edge of the character in shares of the drawing. Empty until the page has loaded.
   private var outline = CGMutablePath()
-  private var isReady = false
-  private var isUpdateScheduled = false
 
   public init(
     state: AgentState = .idle,
     progress: Double? = nil,
     shape: AgentShape = .round,
     material: AgentMaterial = .fur,
-    color: String = "blue"
+    artStyle: AgentArtStyle = .original,
+    color: String? = nil
   ) {
     self.state = state
     self.progress = progress
-    self.shape = shape
-    self.material = material
-    self.color = color
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
-    super.init(frame: CGRect(x: 0, y: 0, width: 120, height: 120), configuration: configuration)
-
-    // The controller keeps its handlers alive, so give it one that does not hold the view.
-    configuration.userContentController.add(MessageRelay(view: self), name: "agentAvatar")
-    navigationDelegate = self
-    allowsLinkPreview = false
-
-    #if canImport(UIKit)
-      isOpaque = false
-      backgroundColor = .clear
-      scrollView.backgroundColor = .clear
-      scrollView.isScrollEnabled = false
-      scrollView.contentInsetAdjustmentBehavior = .never
-    #else
-      // WebKit has no public switch for a clear background on macOS.
-      setValue(false, forKey: "drawsBackground")
-    #endif
-
-    load()
+    super.init(
+      bridge: "agentAvatar",
+      shape: shape,
+      material: material,
+      artStyle: artStyle,
+      color: color
+    )
   }
 
   @available(*, unavailable)
@@ -188,85 +143,19 @@ public final class AgentAvatarView: WKWebView {
     }
   #endif
 
-  private var options: [String: Any] {
-    [
-      "state": state.rawValue,
-      "progress": progress ?? NSNull(),
-      "shape": shape.rawValue,
-      "material": material.rawValue,
-      "color": color,
-      "ariaLabel": accessibleName ?? NSNull(),
-    ]
+  override var options: [String: Any] {
+    var options = super.options
+    options["state"] = state.rawValue
+    options["progress"] = finite(progress) ?? NSNull()
+    options["ariaLabel"] = accessibleName ?? NSNull()
+
+    return options
   }
 
-  private func load() {
-    guard let page = Bundle.module.url(forResource: "agent-avatar", withExtension: "html") else {
-      assertionFailure("Run `pnpm build` in the agent folder to create agent-avatar.html.")
-      return
-    }
-
-    isReady = false
-
-    // Start in the right state instead of changing to it after the first frame.
-    if let data = try? JSONSerialization.data(withJSONObject: options),
-      let json = String(data: data, encoding: .utf8)
-    {
-      let scripts = configuration.userContentController
-      scripts.removeAllUserScripts()
-      scripts.addUserScript(
-        WKUserScript(
-          source: "window.agentAvatarOptions = \(json)",
-          injectionTime: .atDocumentStart,
-          forMainFrameOnly: true
-        )
-      )
-    }
-
-    loadFileURL(page, allowingReadAccessTo: page)
-  }
-
-  /// Send all changes made in one pass of the run loop together.
-  private func setNeedsUpdate() {
-    guard isReady, !isUpdateScheduled else {
-      return
-    }
-
-    isUpdateScheduled = true
-    Task { [weak self] in
-      guard let self else {
-        return
-      }
-
-      self.isUpdateScheduled = false
-      self.send("update(options)", ["options": self.options])
-    }
-  }
-
-  private func send(_ call: String, _ arguments: [String: Any] = [:]) {
-    guard isReady else {
-      return
-    }
-
-    callAsyncJavaScript(
-      "window.agentAvatar?.\(call)",
-      arguments: arguments,
-      in: nil,
-      in: .page,
-      completionHandler: nil
-    )
-  }
-
-  fileprivate func receive(_ message: Any) {
-    guard let message = message as? [String: Any], let type = message["type"] as? String else {
-      return
-    }
-
+  override func receive(_ type: String, _ message: [String: Any]) {
     switch type {
     case "ready":
-      // Repeat what changed while the page was loading.
-      isReady = true
-      send("update(options)", ["options": options])
-      send("level(value)", ["value": level ?? NSNull()])
+      sendLevel()
     case "outline":
       if let points = message["points"] as? [Double] {
         let corners = stride(from: 0, to: points.count - 1, by: 2)
@@ -288,35 +177,13 @@ public final class AgentAvatarView: WKWebView {
       break
     }
   }
-}
 
-extension AgentAvatarView: WKNavigationDelegate {
-  public func webView(
-    _ webView: WKWebView,
-    decidePolicyFor navigationAction: WKNavigationAction,
-    decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
-  ) {
-    decisionHandler(navigationAction.request.url?.isFileURL == true ? .allow : .cancel)
+  private func sendLevel() {
+    send("level(value)", ["value": finite(level) ?? NSNull()])
   }
 
-  /// The system may stop the web process to free memory. Load the page again.
-  public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-    load()
-  }
-}
-
-@MainActor
-private final class MessageRelay: NSObject, WKScriptMessageHandler {
-  private weak var view: AgentAvatarView?
-
-  init(view: AgentAvatarView) {
-    self.view = view
-  }
-
-  func userContentController(
-    _ userContentController: WKUserContentController,
-    didReceive message: WKScriptMessage
-  ) {
-    view?.receive(message.body)
+  /// JSON has no infinity and no NaN, which a task without steps can have as its progress.
+  private func finite(_ value: Double?) -> Double? {
+    value.flatMap { $0.isFinite ? $0 : nil }
   }
 }

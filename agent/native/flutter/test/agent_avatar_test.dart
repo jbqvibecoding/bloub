@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:agent_avatar/agent_avatar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
@@ -53,8 +54,8 @@ class FakePage extends PlatformInAppWebViewController {
   late JavaScriptHandlerCallback _handler;
 
   /// Deliver a message from the page.
-  void send(String type) => _handler([
-    jsonEncode({'type': type}),
+  void send(String type, [Map<String, Object?> fields = const {}]) => _handler([
+    jsonEncode({'type': type, ...fields}),
   ]);
 
   @override
@@ -63,7 +64,7 @@ class FakePage extends PlatformInAppWebViewController {
 
   @override
   Future<dynamic> evaluateJavascript({required String source, ContentWorld? contentWorld}) async =>
-      calls.add(source.replaceFirst('window.agentAvatar?.', ''));
+      calls.add(source.replaceFirst(RegExp(r'^window\.\w+\?\.'), ''));
 
   @override
   Future<void> loadData({
@@ -116,7 +117,8 @@ void main() {
       page.html,
       contains(
         '<head><script>window.agentAvatarOptions = '
-        r'{"state":"working","progress":0.4,"shape":"round","material":"fur","color":"<\/script>"}',
+        r'{"state":"working","progress":0.4,"shape":"round","material":"fur",'
+        r'"artStyle":"original","color":"<\/script>"}',
       ),
     );
     expect(page.html, contains('window.agentAvatarHost'));
@@ -135,7 +137,8 @@ void main() {
 
     page.send('ready');
     expect(page.calls, [
-      'update({"state":"listening","progress":null,"shape":"round","material":"fur","color":"blue"})',
+      'update({"state":"listening","progress":null,"shape":"round","material":"fur",'
+          '"artStyle":"original","color":null})',
       'level(0.5)',
     ]);
     page.calls.clear();
@@ -147,13 +150,15 @@ void main() {
         state: AgentState.speaking,
         shape: AgentShape.ghost,
         material: AgentMaterial.clay,
+        artStyle: AgentArtStyle.neon,
         controller: controller,
       ),
     );
     expect(page.calls, [
       'level(null)',
       'play("nod")',
-      'update({"state":"speaking","progress":null,"shape":"ghost","material":"clay","color":"blue"})',
+      'update({"state":"speaking","progress":null,"shape":"ghost","material":"clay",'
+          '"artStyle":"neon","color":null})',
     ]);
 
     await tester.pumpWidget(const SizedBox());
@@ -178,6 +183,51 @@ void main() {
     expect(taps, 3);
     expect(platform.pages, hasLength(1));
   });
+
+  testWidgets('shows the list of art styles and reports each choice', (tester) async {
+    final picked = <AgentArtStyle>[];
+    final page = await show(
+      tester,
+      AgentStylePicker(shape: AgentShape.cloud, labels: const {'search': 'Rechercher'}, onPick: picked.add),
+    );
+    expect(
+      page.html,
+      contains(
+        '<head><script>window.agentStylePickerOptions = '
+        '{"artStyle":"original","shape":"cloud","material":"fur","color":null,"preview":true,'
+        '"labels":{"search":"Rechercher"},"theme":"light"}',
+      ),
+    );
+    page.send('ready');
+    page.calls.clear();
+    page.send('pick', {'artStyle': 'hatched'});
+    expect(picked, [AgentArtStyle.hatched]);
+
+    await show(
+      tester,
+      const AgentStylePicker(
+        artStyle: AgentArtStyle.hatched,
+        coat: 'coral',
+        showsPreview: false,
+        brightness: Brightness.dark,
+      ),
+    );
+    expect(page.calls, [
+      'update({"artStyle":"hatched","shape":"round","material":"fur","color":"coral","preview":false,'
+          '"labels":null,"theme":"dark"})',
+    ]);
+    expect(platform.pages, hasLength(1));
+  });
+
+  testWidgets('leaves the movements of a finger to the page', (tester) async {
+    final page = await show(tester, const AgentAvatar());
+
+    // The plugin withholds them on Android when it has to keep the page from scrolling.
+    expect(
+      page.view.params.initialSettings!.disableVerticalScroll,
+      defaultTargetPlatform != TargetPlatform.android,
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
 
   testWidgets('starts another page after the system ended the first', (tester) async {
     const avatar = AgentAvatar(state: AgentState.thinking);

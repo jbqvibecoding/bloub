@@ -31,18 +31,22 @@ public sealed class CompanionWindow : Window
     private Point? _dragged;
 
     /// <param name="state">What the agent is doing.</param>
-    /// <param name="coat">Name of a preset coat or a color such as <c>#4f6bff</c>.</param>
+    /// <param name="coat">
+    /// Name of a preset coat or a color such as <c>#4f6bff</c>. <c>null</c> takes the colors of the art style.
+    /// </param>
     /// <param name="size">Width and height in device-independent pixels.</param>
     /// <param name="name">File name that stores the position. Use a different one for each companion.</param>
     /// <param name="shape">Outline of the body.</param>
     /// <param name="material">What the character is made of.</param>
+    /// <param name="artStyle">How the character is drawn.</param>
     public CompanionWindow(
         AgentState state = AgentState.Idle,
-        string coat = "blue",
+        string? coat = null,
         double size = 160,
         string name = "companion",
         AgentShape shape = AgentShape.Round,
-        AgentMaterial material = AgentMaterial.Fur)
+        AgentMaterial material = AgentMaterial.Fur,
+        AgentArtStyle artStyle = AgentArtStyle.Original)
     {
         var app = Assembly.GetEntryAssembly()?.GetName().Name ?? "AgentAvatar";
         _positionFile = Path.Combine(
@@ -55,6 +59,7 @@ public sealed class CompanionWindow : Window
             State = state,
             Shape = shape,
             Material = material,
+            ArtStyle = artStyle,
             Coat = coat,
         };
         Content = Avatar;

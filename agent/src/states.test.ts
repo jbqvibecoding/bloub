@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { MATERIAL_IDS } from './materials.js'
 import { SHAPE_IDS } from './shapes.js'
 import { STATES, STATE_IDS } from './states.js'
+import { ART_STYLE_IDS } from './styles.js'
 
 const native = resolve(import.meta.dirname, '../native')
 
@@ -39,8 +40,8 @@ describe('native packages', () => {
     expect(
       readLabels('android/src/main/kotlin/agent/avatar/AgentState.kt', /^ {4}([A-Z]+)\("([^"]+)"\)/gm),
     ).toEqual(labels)
-    expect(readLabels('flutter/lib/agent_avatar.dart', /^ {2}(\w+)\('([^']+)'\)[,;]/gm)).toEqual(labels)
-    expect(readLabels('react-native/src/index.tsx', /^ {2}(\w+): '([^']+)',$/gm)).toEqual(labels)
+    expect(readLabels('flutter/lib/src/types.dart', /^ {2}(\w+)\('([^']+)'\)[,;]/gm)).toEqual(labels)
+    expect(readLabels('react-native/src/avatar.tsx', /^ {2}(\w+): '([^']+)',$/gm)).toEqual(labels)
 
     // C# names a state after its member unless the label differs.
     const members = readMembers('windows/AgentAvatar/AgentState.cs', /enum AgentState\s*\{/, '}')
@@ -53,13 +54,14 @@ describe('native packages', () => {
     ['gestures', 'AgentState', 'AgentGesture', ['hello', 'nod', 'shake']],
     ['shapes', 'AgentFigure', 'AgentShape', SHAPE_IDS],
     ['materials', 'AgentFigure', 'AgentMaterial', MATERIAL_IDS],
+    ['art styles', 'AgentArtStyle', 'AgentArtStyle', ART_STYLE_IDS],
   ] as const)('know the same %s', (_, file, type, names) => {
     for (const [path, start, end] of [
       [`apple/Sources/AgentAvatar/${file}.swift`, `enum ${type}[^{]*\\{`, '}'],
       [`android/src/main/kotlin/agent/avatar/${file}.kt`, `enum class ${type}\\s*\\{`, '}'],
       [`windows/AgentAvatar/${file}.cs`, `enum ${type}\\s*\\{`, '}'],
-      ['flutter/lib/agent_avatar.dart', `enum ${type}\\s*\\{`, '}'],
-      ['react-native/src/index.tsx', `type ${type} =`, '\n\n'],
+      ['flutter/lib/src/types.dart', `enum ${type}\\s*\\{`, '}'],
+      ['react-native/src/types.ts', `type ${type} =`, '\n\n'],
     ] as const) {
       expect(readMembers(path, new RegExp(start), end), path).toEqual(names)
     }

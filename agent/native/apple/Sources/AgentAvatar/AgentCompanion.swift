@@ -26,12 +26,19 @@
       state: AgentState = .idle,
       shape: AgentShape = .round,
       material: AgentMaterial = .fur,
-      color: String = "blue",
+      artStyle: AgentArtStyle = .original,
+      color: String? = nil,
       size: CGFloat = 160,
       name: String = "AgentCompanion"
     ) {
       let frame = NSRect(x: 0, y: 0, width: size, height: size)
-      avatar = AgentAvatarView(state: state, shape: shape, material: material, color: color)
+      avatar = AgentAvatarView(
+        state: state,
+        shape: shape,
+        material: material,
+        artStyle: artStyle,
+        color: color
+      )
       avatar.frame = frame
       avatar.autoresizingMask = [.width, .height]
 
