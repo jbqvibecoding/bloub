@@ -365,8 +365,11 @@ void main() {
   vAt = p;
   vFace = ivec2(face, 7);
   vBlock = vec4(9.0, hash(vec2(float(gl_InstanceID), 3.0)), 6.0, 1.0);
-#ifdef RUBBLE
+#if defined(RUBBLE) || defined(TORCHLIGHT)
   vBlock.z = size;
+#endif
+#ifdef TORCHLIGHT
+  vBlock.w = uCount < 1.5 ? 2.0 : 1.0;
 #endif
   vLayer = uCorner;
   gl_Position = face > 2 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p * uView.xy + uView.zw, 0.0, 1.0);
@@ -382,6 +385,14 @@ uniform vec3 uCell;
 uniform vec2 uSquare;
 uniform float uCenter;
 uniform vec3 uBlast; // middle of the hole and its radius
+#ifdef TORCHLIGHT
+uniform vec4 uPom;
+uniform vec4 uMark;
+uniform vec4 uFace;
+
+// The stone that glitters in the dark. Nothing else has its color.
+const vec3 GEM = vec3(0.357, 0.227, 0.62);
+#endif
 in vec2 vUv;
 in vec2 vAt;
 in float vShade;
@@ -418,6 +429,53 @@ void main() {
   c = mix(low, high, floor(grit * 4.0) / 3.0);
   c *= face == 0 ? 1.06 : face == 1 ? 0.66 : 0.86;
   c *= mix(0.62, 1.0, vShade);
+#elif defined(TORCHLIGHT)
+  // Every side has a picture of 16 by 16 squares. Small sizes show fewer and larger ones.
+  bool rod = uPart > 0.5;
+  float size = (rod ? vBlock.z : uCell.x) * uPx;
+  float fine = rod ? 8.0 : 16.0;
+  fine = size / fine < 1.6 ? fine * 0.5 : fine;
+  fine = size / fine < 1.6 ? fine * 0.5 : fine;
+  vec2 cell = floor(vUv * fine);
+  float seed = floor(vBlock.y * 90.0) * 8.0 + float(face) * 31.0;
+  float grit = hash(cell + seed);
+  float lump = hash(floor(cell * 0.5) + seed + 5.0);
+  float speck = floor((grit * 0.6 + lump * 0.4) * 5.0) / 4.0;
+
+  // Each material has one color. Only its lightness changes from square to square.
+  vec2 middle = vec2(floor((vAt.x - vLayer.x) / uCell.x) * uCell.x, vBlock.x - uFace.x);
+  bool calm = face == 2 && abs(middle.x) < 0.66 && abs(middle.y) < 0.38;
+  vec3 local = uBase;
+  float tone = speck < 0.3 ? 0.42 : 0.62 + 0.5 * speck;
+
+  if (rod) {
+    // The torch has a pale core. Everything else on the antenna is wood or paint.
+    bool flame = vBlock.w > 1.5 && uMark.w > 0.5;
+    vec2 q = abs(cell + 0.5 - fine * 0.5) / fine;
+    local = flame && max(q.x, q.y) < 0.27 ? mix(uGlow, uPaper, 0.7) : uBase;
+    tone = 0.86 + 0.24 * speck;
+  } else if (vBlock.y > 0.85 && !calm) {
+    // Gems in dark rock.
+    bool gem = lump > 0.55;
+    local = gem ? GEM : mix(uInk, GEM, 0.3);
+    tone = gem ? 1.0 + 0.6 * grit : 0.7 + 0.5 * grit;
+  }
+
+  // Light has whole steps, and each block gets one of them.
+  vec2 torch = mix(vec2(0.0, uTop - 0.3), uPom.xy, uPom.w);
+  float far = length(vec2(middle.x, vBlock.x) - torch) / uCell.x;
+  float level = rod ? 1.0 : max(1.08 - 0.075 * floor(max(far - 1.0, 0.0)), 0.5);
+  c = local * tone;
+  c *= face == 0 ? 1.16 : face == 1 ? 0.6 : 0.88;
+  c *= mix(0.62, 1.0, floor(vShade * 3.0 + 0.5) / 3.0);
+  c = c * level + uGlow * luma(c) * max(level - 0.7, 0.0) * 1.1;
+
+  if (rod) {
+    // A dark line keeps symbols clear on any page.
+    vec2 rim = face == 0 ? vUv * vec2(1.0, 0.26) : (1.0 - vUv) * vec2(0.17, 1.0);
+    rim = face == 2 ? vec2(vUv.x, 1.0 - vUv.y) : rim;
+    c = mix(uInk, c, step(ROD_RIM, min(rim.x, rim.y) * vBlock.z));
+  }
 #elif defined(BRICK)
   vec3 tone = uBase;
   int row = int(vBlock.z + 0.5);

@@ -24,6 +24,10 @@ const PALETTES: Partial<Record<AgentArtStyle, readonly string[]>> = {
   crystal: ['#e61e2a', '#ffffff', '#c6ced8', '#181b20'],
   rubble: ['#e9994b', '#8f6044', '#af7729', '#cfcdca'],
   filigree: ['#12e6a9', '#f9de5b', '#d3610a', '#4d0f0e'],
+  videotape: ['#ff2a85', '#00e8ff', '#7b3fe4', '#130d21'],
+  torchlight: ['#5d9b3a', '#8b5a2b', '#5b3a9e', '#e07a2e'],
+  logbook: ['#efefe2', '#c4c4b4', '#64665c', '#1c1e1b'],
+  bokeh: ['#e8ae4c', '#7a4c2e', '#4a778e', '#261e19'],
 }
 
 /** The bodies of all loops in a shader. */
@@ -64,14 +68,14 @@ function findDerivatives(source: string): RegExp {
 }
 
 describe('ART_STYLES', () => {
-  it('lists the original look, 40 styles of games, 10 general ones and 15 further ones', () => {
+  it('lists the original look, 40 styles of games, 10 general ones and 19 further ones', () => {
     const groups = ART_STYLE_IDS.map((id) => ART_STYLES[id].group)
 
     expect(groups).toEqual([
       'original',
       ...Array(40).fill('game'),
       ...Array(10).fill('general'),
-      ...Array(15).fill('more'),
+      ...Array(19).fill('more'),
     ])
     expect(ART_STYLE_IDS[0]).toBe('original')
     expect(Object.keys(LOOKS)).toEqual(ART_STYLE_IDS.slice(1))

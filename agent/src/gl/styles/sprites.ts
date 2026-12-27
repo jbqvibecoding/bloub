@@ -168,6 +168,114 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   c = tone > 0.75 ? mix(uDeep, uBase, 0.55) : tone > 0.1 ? mix(uDeep, uAccent, 0.62) : c;
   return seam ? mix(uAccent, uInk, 0.7) : rivet ? mix(uAccent, uPaper, 0.35) : c;
 }
+#elif defined(VIDEOTAPE)
+#define SKIN
+uniform vec3 uInk;
+uniform vec3 uPaper;
+${SPRITE_INPUTS}
+// Color exists only where light falls: pink through blinds from the left, blue from a tube on the
+// right, and violet where they mix. Everything else is nearly black.
+vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
+  float unit = uCellSize / uPx;
+  vec4 form = lookUp(at);
+  vec3 n = vec3(form.zw, sqrt(max(0.0, 1.0 - dot(form.zw, form.zw))));
+  float pink = dot(n, normalize(vec3(-0.94, -0.2, 0.26)));
+  float blue = dot(n, normalize(vec3(0.96, -0.16, 0.06)));
+
+  if (blue > 0.7) {
+    return blue > 0.93 ? uGlow : blue > 0.8 ? mix(uBase, uGlow, 0.66) : mix(uBase, uGlow, 0.38);
+  }
+
+  // The slats leave stripes that bend with the body.
+  float row = floor((at.y + 0.16 * at.x * at.x) / unit + 0.5);
+  bool open = mod(row, 4.0) < 2.5;
+
+  if (open && pink > 0.55) {
+    return pink > 0.87 ? uAccent : pink > 0.72 ? mix(uBase, uAccent, 0.62) : mix(uBase, uAccent, 0.32);
+  }
+
+  // The crown gets a little of both, and so does the edge near the floor.
+  float crown = -n.y - 0.35 * abs(n.x);
+  bool edge = form.x > -1.3 * unit;
+  return crown > 0.62 ? mix(uBase, uPaper, crown > 0.8 ? 0.9 : 0.5) : edge ? mix(uBase, uPaper, 0.55) : uBase;
+}
+#elif defined(LOGBOOK)
+#define SKIN
+uniform vec3 uInk;
+uniform vec3 uPaper;
+${SPRITE_INPUTS}
+uniform vec4 uFace;
+// A cask of dark staves between two ropes. Returns how light a cell is. Only a narrow band next to
+// the lit side is neither black nor white, so few cells need a pattern of dots.
+vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
+  float unit = uCellSize / uPx;
+  float light = dot(lookUp(at).zw, normalize(vec2(0.8, -0.6)));
+  float level = light > 0.8 ? 1.0 : light > 0.69 ? 0.5 : 0.0;
+
+  // The ropes bend around the body, and their strands lean.
+  float bend = 0.07 * at.x * at.x;
+  float upper = floor((at.y - bend - uFace.x + 0.47) / unit + 0.5);
+  float lower = floor((at.y + bend - uFace.x - 0.55) / unit + 0.5);
+  float rope = abs(upper) < abs(lower) ? upper : lower;
+  float thick = max(floor(0.055 / unit + 0.5), 1.0);
+
+  if (abs(rope) < thick + 1.5) {
+    float count = thick * 2.0 + 2.0;
+    float strand = mod(floor(at.x / unit + 0.5) + rope, count);
+    return vec3(abs(rope) > thick + 0.5 || strand < 1.5 && thick > 1.5 ? 0.0 : 1.0);
+  }
+
+  // Staves follow the bulge of the body. A single wide one holds the face.
+  float bulge = sqrt(max(1.0 - pow((at.y - uCenter) / 1.5, 2.0), 0.1)) * 1.12;
+  float turn = asin(clamp(abs(at.x) / bulge, 0.0, 1.0));
+  float own = abs(rope) == abs(upper) && upper < 0.0 || abs(rope) == abs(lower) && lower > 0.0 ? 0.0 : 0.5;
+  float first = own > 0.0 ? 0.62 * uFace.y : 0.135;
+  float pitch = max(0.27, 8.0 * unit);
+  float away = turn < first ? first - turn : abs(fract((turn - first) / pitch + 0.5) - 0.5) * pitch;
+  bool line = away * cos(turn) * bulge < 0.62 * unit && turn > 0.05;
+  return vec3(line ? 1.0 - step(0.75, level) : level);
+}
+#elif defined(BOKEH)
+#define SKIN
+uniform vec3 uInk;
+uniform vec3 uPaper;
+uniform vec4 uFace;
+${SPRITE_INPUTS}
+// A hooded traveler in few large pixels. The lantern on the antenna lights the side that faces it.
+vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
+  float unit = uCellSize / uPx;
+  vec4 form = lookUp(at);
+  vec3 n = vec3(form.zw, sqrt(max(0.0, 1.0 - dot(form.zw, form.zw))));
+
+  // The cloak opens around the face and hangs in folds below it.
+  vec2 q = at - vec2(0.0, uFace.x - 0.02);
+  float face = length(q / vec2(0.62 * uFace.y, 0.36)) - 1.0;
+
+  if (face < 0.0) {
+    return face > -0.2 && q.y < 0.08 ? mix(uAccent, uInk, 0.42) : mix(uInk, uAccent, 0.2);
+  }
+
+  float fold = sin(at.x * 11.0 + 1.6 * sin(at.y * 3.0)) * smoothstep(0.1, 0.5, q.y);
+  float tone = dot(n, normalize(vec3(0.55, -0.6, 0.58))) + 0.22 * fold;
+  vec3 dark = mix(uDeep, uBase, 0.32);
+  vec3 c = tone > 0.86 ? mix(uBase, uTip, 0.5) : tone > 0.4 ? uBase : tone > 0.02 ? dark : mix(dark, uInk, 0.6);
+
+  // Its hem is brown leather with one row of stitches.
+  float hem = floor((0.96 - at.y - 0.1 * at.x * at.x) / unit);
+
+  if (hem < 4.0) {
+    c = tone > 0.4 ? uAccent : mix(uAccent, uInk, 0.45);
+    c = hem > 1.5 && hem < 2.5 && mod(floor(at.x / unit), 3.0) < 1.5 ? mix(uAccent, uGlow, 0.7) : c;
+    c = hem > 2.5 ? uInk : c;
+  }
+
+  // Warm light catches the edge that looks toward the lantern.
+  vec2 lamp = mix(vec2(0.35, uTop - 0.3), uPom.xy, uPom.w);
+  vec2 way = lamp - v;
+  float warm = dot(normalize(form.zw + 1e-4), normalize(way)) * pow(1.0 - height, 1.4) - 0.3 * length(way);
+  warm += bayer(cell) * 0.07;
+  return warm > 0.2 ? mix(uGlow, uPaper, 0.35) : warm > 0.04 ? uGlow : warm > -0.05 ? mix(uAccent, uGlow, 0.4) : c;
+}
 #endif
 `
 
@@ -346,6 +454,178 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
 
   float sky = (roof - v.y) / 0.26 + bayer(cell) * 0.7 + max(beyond - 0.4, 0.0);
   return sky < 0.5 ? vec4(SKY, 1.0) : vec4(0.0);
+}
+#elif defined(VIDEOTAPE)
+#define SCENERY
+uniform vec2 uOrigin;
+uniform float uCellSize;
+${BODY}${SPRITE_INPUTS}
+// A room from the side, with a window on the left and a tube of light on the right.
+vec4 drawScenery(ivec2 cell, vec2 v) {
+  float unit = uCellSize / uPx;
+  float floorLine = 0.955;
+  vec2 q = abs(v - vec2(0.0, -0.16)) / vec2(1.48, 1.3);
+  float far = pow(dot(q * q, q * q), 0.25) + bayer(cell) * 0.09;
+
+  if (far > 0.96) {
+    return vec4(0.0);
+  }
+
+  // The floor mirrors both lights in broken rows.
+  if (v.y > floorLine) {
+    float row = floor((v.y - floorLine) / unit);
+    float shift = 0.08 * (hash(vec2(row, 3.0)) - 0.5);
+    float wide = 0.34 - 0.05 * row;
+    vec3 c = abs(v.x + 0.98 + shift) < wide ? mix(uBase, uAccent, 0.6) : uInk;
+    c = abs(v.x - 1.1 + shift) < wide * 0.5 ? mix(uBase, uGlow, 0.6) : c;
+    return vec4(row < 0.5 ? mix(uBase, uPaper, 0.3) : c, 1.0);
+  }
+
+  // The window: slats before the glow of a sign.
+  vec2 w = v - vec2(-1.02, -0.42);
+  vec2 inside = vec2(0.33, 0.5) - abs(w);
+
+  if (min(inside.x, inside.y) > 0.0) {
+    float slat = mod(floor(w.y / unit), 4.0);
+    return vec4(slat < 2.0 ? (w.y > 0.2 ? uAccent : mix(uAccent, vec3(1.0), 0.22)) : mix(uBase, uAccent, 0.3), 1.0);
+  }
+
+  if (min(inside.x, inside.y) > -2.0 * unit) {
+    return vec4(mix(uBase, uAccent, 0.18), 1.0);
+  }
+
+  // The tube, with a dark clip at each end.
+  vec2 t = v - vec2(1.12, -0.16);
+
+  if (abs(t.x) < unit * 1.1 && abs(t.y) < 0.62) {
+    return vec4(abs(t.y) > 0.55 ? uInk : abs(t.x) < unit * 0.55 ? mix(uGlow, vec3(1.0), 0.5) : uGlow, 1.0);
+  }
+
+  // Light on the wall falls off in steps.
+  float pink = length(vec2(max(abs(w.x) - 0.3, 0.0), max(abs(w.y) - 0.46, 0.0))) + bayer(cell) * 0.1;
+  float blue = length(vec2(t.x, max(abs(t.y) - 0.55, 0.0))) + bayer(cell) * 0.1;
+  vec3 c = uBase;
+  c = pink < 0.2 ? mix(uBase, uAccent, 0.3) : pink < 0.42 ? mix(uBase, uPaper, 0.22) : c;
+  c = blue < 0.14 ? mix(uBase, uGlow, 0.42) : blue < 0.3 ? mix(uBase, uGlow, 0.2) : c;
+  return vec4(c, 1.0);
+}
+#elif defined(LOGBOOK)
+#define SCENERY
+uniform vec2 uOrigin;
+uniform float uCellSize;
+${BODY}${SPRITE_INPUTS}
+// The deck of a ship at night, as an engraving with ragged sides. Every cell is black or white.
+vec4 drawScenery(ivec2 cell, vec2 v) {
+  float unit = uCellSize / uPx;
+  float row = floor(v.y / unit);
+  float side = abs(v.x);
+
+  // The sky consists of level lines that end at different places.
+  float tall = (v.y + 0.12) / 1.2;
+  float wide = 1.47 * pow(max(1.0 - pow(abs(tall), 6.0), 0.0), 0.35);
+  wide -= 0.17 * hash(vec2(row, v.x < 0.0 ? 1.0 : 2.0)) * (mod(row, 2.0) + 0.3);
+
+  if (side > wide) {
+    return vec4(0.0);
+  }
+
+  vec4 black = vec4(uInk, 1.0);
+  vec4 white = vec4(uPaper, 1.0);
+
+  // Planks of the deck run toward the horizon.
+  float deck = 0.68;
+
+  if (v.y > deck) {
+    float board = 0.2 * (v.y + 0.5);
+    float seam = abs(fract(v.x / board) - 0.5) * board;
+    return v.y < deck + unit || seam > 0.5 * board - 0.55 * unit ? white : black;
+  }
+
+  // A post on each side. Ropes hang from it.
+  float post = side - 1.24;
+  float pole = max(0.05, 1.6 * unit);
+
+  if (abs(post) < pole && v.y > 0.2 || abs(post) < pole + unit && v.y > 0.2 && v.y < 0.2 + 2.5 * unit) {
+    return abs(post) > pole - unit || v.y < 0.2 + 2.5 * unit ? white : black;
+  }
+
+  float sag = post < 0.0 ? 0.27 - 1.1 * pow(min(-post, 0.5) - 0.5, 2.0) : 0.5 * post;
+
+  if (abs(v.y - 0.26 - sag) < 0.6 * unit) {
+    return white;
+  }
+
+  // A tower at the end of the land sends its beam around.
+  vec2 q = v - vec2(1.13, -0.74);
+  float tower = 0.055 + 0.06 * q.y;
+
+  if (abs(q.x) < tower && q.y > 0.06 && v.y < 0.12) {
+    return abs(q.x) > tower - 1.1 * unit || fract(q.y / 0.22) < 0.5 ? white : black;
+  }
+
+  float cabin = max(abs(q.x) - 0.075, abs(q.y) - 0.06);
+  float roof = max(abs(q.x) - 0.08 - (q.y + 0.06) * 0.7, max(-0.17 - q.y, q.y + 0.06));
+
+  if (min(cabin, roof) < 0.0) {
+    return cabin < -1.1 * unit && abs(q.x) > unit ? black : white;
+  }
+
+  float a = uTime * 0.4 - 0.5;
+  float reach = 3.0 * cos(a);
+  vec2 way = normalize(vec2(-sign(reach), 0.2));
+  float along = dot(q, way);
+  float across = abs(q.x * way.y - q.y * way.x);
+
+  if (along > 0.12 && along < abs(reach) && across < 0.1 * along + 0.01) {
+    return white;
+  }
+
+  // The sea: a line at the horizon and a few crests.
+  float sea = floor((v.y - 0.12) / unit + 0.5);
+  float wave = hash(vec2(floor((v.x + 0.02 * uTime) / unit / 9.0), floor(sea / 4.0)));
+  bool crest = sea > 2.0 && mod(sea, 4.0) < 0.5 && wave > 0.62;
+  return sea == 0.0 || crest ? white : black;
+}
+#elif defined(BOKEH)
+#define SCENERY
+uniform vec2 uOrigin;
+uniform float uCellSize;
+${BODY}${SPRITE_INPUTS}
+// One slab of an old bridge. The lantern lights a part of it, and the body throws a shadow.
+vec4 drawScenery(ivec2 cell, vec2 v) {
+  float unit = uCellSize / uPx;
+  float back = 0.56;
+  float front = 0.985;
+  float deep = clamp((v.y - back) / (front - back), 0.0, 1.0);
+  float wide = mix(0.98, 1.26, deep);
+  vec2 lamp = mix(vec2(0.35, uTop - 0.3), uPom.xy, uPom.w);
+
+  if (v.y < back || abs(v.x) > wide) {
+    return vec4(0.0);
+  }
+
+  if (v.y > front) {
+    // The side of the slab, with larger stones.
+    float brick = (v.x + 2.0) / 0.36;
+    bool joint = fract(brick) * 0.36 < unit || v.y - front < unit;
+    vec3 c = uAccent * (0.5 + 0.2 * hash(vec2(floor(brick), 9.0)));
+    return vec4(joint ? uInk : c, 1.0);
+  }
+
+  // Cobbles in four rows that get taller toward the front.
+  float rows = 4.0 * pow(deep, 0.75);
+  float row = floor(rows);
+  float size = 0.25 * wide / 1.26;
+  float x = v.x / size + 0.5 * mod(row, 2.0);
+  float chance = hash(vec2(floor(x) + 9.0, row + 3.0));
+  float next = floor(4.0 * pow(clamp((v.y + unit - back) / (front - back), 0.0, 1.0), 0.75));
+  bool joint = fract(x) * size < unit || next > row;
+  float far = length((v - vec2(lamp.x + 0.4, 0.8)) * vec2(1.0, 2.2)) + bayer(cell) * 0.1;
+  vec2 q = (v - vec2(-0.42 - 0.3 * lamp.x, 0.86)) / vec2(0.86, 0.2);
+  bool dark = length(q) < 1.0;
+  float shade = (dark ? 0.42 : far < 0.62 ? 1.5 : far < 0.95 ? 1.2 : 0.86) * (0.86 + 0.28 * chance);
+  vec3 c = shade > 1.0 ? mix(uAccent, uGlow, (shade - 1.0) * 1.1) : mix(uInk, uAccent, shade);
+  return vec4(joint ? mix(uInk, c, 0.45) : c, 1.0);
 }
 #endif
 `

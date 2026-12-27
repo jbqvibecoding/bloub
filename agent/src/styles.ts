@@ -135,6 +135,14 @@ type AgentArtStyle =
   | 'rubble'
   /** A dark city behind thin arcs of gold, with a glowing blade. */
   | 'filigree'
+  /** Nearly black pixels between two neon lights, on a worn videotape. */
+  | 'videotape'
+  /** Leafy blocks at night, in the light of a torch that fades block by block. */
+  | 'torchlight'
+  /** White lines on solid black in two colors, on the deck of a ship. */
+  | 'logbook'
+  /** Coarse pixels on a stone bridge, sharp between blurred flowers and lights. */
+  | 'bokeh'
 
 interface ArtStyle {
   /** English name. */
@@ -478,6 +486,26 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     label: 'Gilded night city',
     group: 'more',
     keywords: ['Transistor', 'art deco', 'cyberpunk', 'gold', 'night'],
+  },
+  videotape: {
+    label: 'Neon videotape pixels',
+    group: 'more',
+    keywords: ['Katana ZERO', 'cyberpunk', 'VHS', 'scan lines', 'pixel art'],
+  },
+  torchlight: {
+    label: 'Torchlit blocks',
+    group: 'more',
+    keywords: ['Minecraft', 'voxels', 'cave', 'night', 'pixel textures'],
+  },
+  logbook: {
+    label: '1-bit ship log',
+    group: 'more',
+    keywords: ['Return of the Obra Dinn', 'monochrome', 'dither', 'black and white', 'sailing'],
+  },
+  bokeh: {
+    label: 'Shallow-focus pixels',
+    group: 'more',
+    keywords: ['Octopath Traveler II', 'HD-2D', 'depth of field', 'pixel art', 'lantern'],
   },
 }
 

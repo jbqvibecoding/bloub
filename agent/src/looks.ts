@@ -1827,6 +1827,164 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       sheet: 'ink',
     },
   },
+  // Nearly black pixels between two neon lights, on a worn videotape.
+  videotape: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#130d21',
+      eyes: '#00e8ff',
+      pom: '#ff2a85',
+    },
+    inks: {
+      ink: '#0a0713',
+      paper: '#7b3fe4',
+      accent: '#ff2a85',
+      glow: '#00e8ff',
+    },
+    signals: {
+      coat: '#7b3fe4',
+      live: '#00e8ff',
+      notify: '#ff2a85',
+      asking: '#ff2a85',
+      failed: '#ff2a85',
+      success: '#00e8ff',
+    },
+    settings: {
+      VIDEOTAPE: 1,
+      OUTLINE: 1,
+      RING: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+    },
+    grid: 64,
+    growth: 0.3,
+    flat: {
+      line: 'accent',
+      width: 0.05,
+      sheet: 'ink',
+    },
+  },
+  // Leafy blocks at night, in the light of a torch that fades block by block.
+  torchlight: {
+    engine: 'block',
+    material: 'clay',
+    coat: {
+      color: '#5d9b3a',
+      eyes: '#ffd9a0',
+      pom: '#e07a2e',
+    },
+    inks: {
+      ink: '#1b1420',
+      paper: '#ffd9a0',
+      accent: '#8b5a2b',
+      glow: '#e07a2e',
+    },
+    signals: {
+      coat: '#b37a40',
+      live: '#8f6fd6',
+      notify: '#e07a2e',
+      asking: '#e07a2e',
+      failed: '#e07a2e',
+      success: '#5d9b3a',
+    },
+    settings: {
+      TORCHLIGHT: 1,
+      ROD_SIZE: 1.7,
+      ROD_RIM: 0.022,
+    },
+    blocks: {
+      cell: [0.24, 0.24, 0.24],
+      square: 0.06,
+    },
+    margin: 0.05,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // White lines on solid black in two colors, on the deck of a ship.
+  logbook: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#1c1e1b',
+      eyes: '#efefe2',
+      pom: '#efefe2',
+    },
+    inks: {
+      ink: '#1c1e1b',
+      paper: '#efefe2',
+      accent: '#c4c4b4',
+      glow: '#64665c',
+    },
+    signals: {
+      coat: '#efefe2',
+      live: '#efefe2',
+      notify: '#efefe2',
+      asking: '#efefe2',
+      failed: '#efefe2',
+      success: '#efefe2',
+    },
+    follow: {
+      ink: [0.22, 0.6],
+      paper: [0.95, 0.3],
+    },
+    settings: {
+      LOGBOOK: 1,
+      MONO: 1,
+      RING: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+    },
+    grid: 128,
+    flat: {
+      body: 'ink',
+      wire: 'paper',
+      line: 'paper',
+      width: 0.045,
+      sheet: 'ink',
+    },
+  },
+  // Coarse pixels on a stone bridge, sharp between blurred flowers and lights.
+  bokeh: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#4a778e',
+      eyes: '#fbe6b8',
+      pom: '#e8ae4c',
+    },
+    inks: {
+      ink: '#261e19',
+      paper: '#fbe6b8',
+      accent: '#7a4c2e',
+      glow: '#e8ae4c',
+    },
+    signals: {
+      coat: '#a8764c',
+      live: '#7fb0c6',
+      notify: '#e8ae4c',
+      asking: '#e8ae4c',
+      failed: '#a8764c',
+      success: '#7fb0c6',
+    },
+    settings: {
+      BOKEH: 1,
+      OUTLINE: 1,
+      RING: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+    },
+    grid: 50,
+    flat: {
+      line: 'ink',
+      width: 0.06,
+    },
+  },
 }
 
 export { LOOKS }

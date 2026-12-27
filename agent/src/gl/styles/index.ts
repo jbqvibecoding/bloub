@@ -4,6 +4,7 @@ import { LIGHT, POOL } from './light.js'
 import { LINE } from './line.js'
 import { PAINT } from './paint.js'
 import {
+  CAVE_FRAGMENT,
   CELLS_FRAGMENT,
   CELL_WIRE_FRAGMENT,
   COPY_FRAGMENT,
@@ -83,7 +84,10 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
         shadow: [SHADOW_VERTEX, SHADOW_FRAGMENT],
         wires: adapt(ROD_BLOCK_VERTEX, BLOCK_FRAGMENT),
         body: adapt(BLOCK_VERTEX, BLOCK_FRAGMENT),
-        show: [QUAD_VERTEX, look.blocks?.blast ? SMOKE_FRAGMENT : COPY_FRAGMENT],
+        show: [
+          QUAD_VERTEX,
+          look.settings?.TORCHLIGHT ? CAVE_FRAGMENT : look.blocks?.blast ? SMOKE_FRAGMENT : COPY_FRAGMENT,
+        ],
       }
 
     default: {

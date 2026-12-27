@@ -403,6 +403,13 @@ uniform float uTime;
 uniform vec3 uAccent;
 uniform vec3 uGlow;
 uniform vec3 uShades[4];
+#ifdef BOKEH
+uniform vec4 uFrame;
+uniform vec4 uPom;
+uniform vec3 uCoat;
+uniform vec3 uInk;
+uniform vec3 uPaper;
+#endif
 out vec4 color;
 
 // A beam of light with soft edges.
@@ -488,6 +495,84 @@ void main() {
     vec4 seam = right > 0.9 ? vec4(uAccent, 1.0) : left > 0.9 ? vec4(uGlow, 1.0) : vec4(0.0);
     paint += seam * 0.7 * (1.0 - paint.a);
   }
+#elif defined(VIDEOTAPE)
+  // A worn tape. Now and then a few rows slip to the side for a moment.
+  ivec2 last = ivec2(uCells) - 1;
+  float turn = uTime * 0.35;
+  float from = floor(hash(vec2(floor(turn), 1.0)) * uCells.y * 0.8);
+  float row = place.y - from;
+
+  if (fract(turn) < 0.07 && row > 0.0 && row < 6.0) {
+    float slip = hash(vec2(float(cell.y), floor(uTime * 20.0)));
+    place.x += floor(slip * 5.0) - 2.0;
+    cell.x = clamp(int(floor(place.x)), 0, last.x);
+    paint = texelFetch(uPicture, cell, 0);
+  }
+
+  // Red and blue do not quite meet, so bright things have a ghost on each side.
+  if (uCellSize > 1.5) {
+    vec4 left = texelFetch(uPicture, clamp(ivec2(floor(place - vec2(0.45, 0.0))), ivec2(0), last), 0);
+    vec4 right = texelFetch(uPicture, clamp(ivec2(floor(place + vec2(0.45, 0.0))), ivec2(0), last), 0);
+    float own = luma(paint.rgb);
+    float pink = smoothstep(0.12, 0.4, luma(left.rgb) - own);
+    float blue = smoothstep(0.12, 0.4, luma(right.rgb) - own);
+    paint = mix(paint, vec4(uAccent, 1.0), pink * 0.62 * step(0.5, left.a));
+    paint = mix(paint, vec4(uGlow, 1.0), blue * 0.62 * step(0.5, right.a));
+  }
+
+  paint.rgb *= 1.0 - 0.24 * step(fract(place.y), 0.5) * step(3.0, uCellSize);
+#elif defined(BOKEH)
+  // A lens that shows only the middle clearly. Far lights over the water turn into disks.
+  vec2 v = mix(uFrame.xw, uFrame.zy, gl_FragCoord.xy / uCanvas);
+  vec2 far = abs(v - vec2(0.0, -0.22)) / vec2(1.44, 1.3);
+  float fade = 1.0 - smoothstep(0.76, 1.0, pow(dot(far * far * far, far * far * far), 0.1667));
+  float shore = v.y + 0.02 + 0.05 * sin(v.x * 2.3 + 1.0);
+  float roofs = v.y + 0.5 + 0.26 * sin(v.x * 3.1 + 0.6) * cos(v.x * 5.3);
+  vec3 air = mix(uCoat, uInk, 0.32 + 0.4 * smoothstep(-0.2, -1.4, v.y));
+  air = mix(air, mix(uInk, uAccent, 0.4), 0.85 * smoothstep(-0.09, 0.09, roofs));
+  air = mix(air, mix(uInk, uCoat, 0.66), smoothstep(-0.06, 0.06, shore));
+  vec4 back = vec4(air, 1.0);
+
+  for (int i = 0; i < 18; i++) {
+    float k = float(i);
+    bool mirrored = i > 12;
+    float side = mod(k, 2.0) * 2.0 - 1.0;
+    vec2 at = vec2(side * (0.62 + 0.72 * hash(vec2(k, 1.0))), mirrored ? 0.12 + 0.09 * (k - 13.0) : -1.12 + k * 0.088);
+    float size = 0.075 + 0.1 * hash(vec2(k, 3.0));
+    vec2 q = (v - at) * (mirrored ? vec2(0.8, 3.0) : vec2(1.0));
+    q.x += mirrored ? 0.06 * sin(v.y * 34.0 + uTime) : 0.0;
+    float d = length(q) - size;
+    float disk = 1.0 - smoothstep(-0.01, 0.02, d);
+    float rim = smoothstep(-0.05, -0.005, d);
+    float shine = 0.84 + 0.16 * sin(uTime * (0.4 + hash(vec2(k, 4.0))) + k);
+    vec3 c = hash(vec2(k, 5.0)) > 0.3 ? uGlow : mix(uCoat, uPaper, 0.35);
+    back = mix(back, vec4(c, 1.0), disk * (0.46 + 0.3 * rim) * shine);
+  }
+
+  paint += back * fade * (1.0 - paint.a);
+
+  // Light hangs around the lantern.
+  vec2 lamp = v - uPom.xy;
+  float halo = exp(-dot(lamp, lamp) * 11.0) * smoothstep(0.5, 0.2, length(lamp)) * uPom.w * 0.36;
+  paint = vec4(uGlow, 1.0) * halo + paint * (1.0 - halo);
+
+  // Flowers right in front of the lens are only soft spots.
+  for (int i = 0; i < 8; i++) {
+    float k = float(i);
+    float side = mod(k, 2.0) * 2.0 - 1.0;
+    float place = floor(k / 2.0);
+    vec2 at = vec2(side * (1.3 - 0.17 * place), 0.76 + 0.075 * place - 0.05 * side);
+    at.x += 0.02 * sin(uTime * 0.7 + k);
+    vec2 q = v - at;
+    float r = length(q);
+    float petals = r - 0.1 - 0.035 * cos(atan(q.y, q.x) * 5.0 + k);
+    float stem = max(abs(q.x + 0.12 * side * q.y) - 0.02, -q.y);
+    bool flower = petals < stem;
+    float soft = (1.0 - smoothstep(-0.07, 0.065, min(petals, stem))) * smoothstep(1.1, 1.0, v.y) * 0.95;
+    vec3 c = mod(place + step(0.0, side), 2.0) < 0.5 ? uGlow : mix(uCoat, uPaper, 0.5);
+    c = flower ? mix(c, uAccent, 0.75 * smoothstep(0.06, 0.02, r)) : uCoat * 0.55;
+    paint = paint * (1.0 - soft) + vec4(c, 1.0) * soft;
+  }
 #endif
 
   color = vec4(min(paint.rgb, vec3(paint.a)), paint.a);
@@ -572,7 +657,64 @@ void main() {
 }
 `
 
+/** Shows a finished picture before a wall of blocks that a torch lights in whole steps. */
+const CAVE_FRAGMENT = `${HEADER}${NOISE}
+uniform sampler2D uPicture;
+uniform int uFine;
+uniform vec2 uCanvas;
+uniform vec4 uFrame;
+uniform vec4 uPom;
+uniform vec3 uCell;
+uniform vec3 uInk;
+uniform vec3 uAccent;
+uniform vec3 uGlow;
+uniform float uTop;
+uniform float uPx;
+out vec4 color;
+
+void main() {
+  ivec2 corner = ivec2(gl_FragCoord.xy) * uFine;
+  int count = uFine * uFine;
+  color = vec4(0.0);
+
+  for (int i = 0; i < count; i++) {
+    color += texelFetch(uPicture, corner + ivec2(i % uFine, i / uFine), 0);
+  }
+
+  color /= float(count);
+  vec2 v = mix(uFrame.xw, uFrame.zy, gl_FragCoord.xy / uCanvas);
+  vec2 block = floor(v / uCell.xy + 0.5);
+  vec2 middle = block * uCell.xy;
+  vec2 torch = mix(vec2(0.0, uTop - 0.3), uPom.xy, uPom.w);
+  float far = floor(length(middle - torch) / uCell.x + 0.3 * hash(block + 9.0));
+
+  // Only whole blocks that fit into the picture belong to the wall.
+  vec2 room = vec2(1.5 - abs(middle.x), middle.y + 1.9) - 0.5 * uCell.xy;
+
+  if (far > 3.5 || min(room.x, room.y) < 0.0) {
+    return;
+  }
+
+  // The same squares as on the body, and one color for each material.
+  float size = uCell.x * uPx;
+  float fine = 16.0;
+  fine = size / fine < 1.6 ? fine * 0.5 : fine;
+  fine = size / fine < 1.6 ? fine * 0.5 : fine;
+  vec2 cell = floor((v / uCell.xy + 0.5 - block) * fine);
+  float seed = floor(hash(block) * 80.0);
+  float grit = hash(cell + seed);
+  float lump = hash(floor(cell * 0.5) + seed + 5.0);
+  float tone = 0.7 + 0.4 * floor((grit * 0.6 + lump * 0.4) * 5.0) / 4.0;
+  vec2 edge = min(cell, fine - 1.0 - cell);
+  tone *= min(edge.x, edge.y) < 0.5 ? 0.82 : 1.0;
+  float level = 1.0 - 0.17 * far;
+  vec3 c = mix(mix(uInk, uAccent, 0.3 + 0.55 * level), uGlow, 0.32 * max(level - 0.4, 0.0)) * tone;
+  color += vec4(c, 1.0) * min(1.7 - 0.36 * far, 1.0) * (1.0 - color.a);
+}
+`
+
 export {
+  CAVE_FRAGMENT,
   CELLS_FRAGMENT,
   CELL_WIRE_FRAGMENT,
   COPY_FRAGMENT,

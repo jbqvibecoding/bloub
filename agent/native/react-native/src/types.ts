@@ -199,5 +199,13 @@ type AgentArtStyle =
   | 'rubble'
   /** A dark city behind thin arcs of gold, with a glowing blade. */
   | 'filigree'
+  /** Nearly black pixels between two neon lights, on a worn videotape. */
+  | 'videotape'
+  /** Leafy blocks at night, in the light of a torch that fades block by block. */
+  | 'torchlight'
+  /** White lines on solid black in two colors, on the deck of a ship. */
+  | 'logbook'
+  /** Coarse pixels on a stone bridge, sharp between blurred flowers and lights. */
+  | 'bokeh'
 
 export type { AgentArtStyle, AgentGesture, AgentMaterial, AgentShape, AgentState }

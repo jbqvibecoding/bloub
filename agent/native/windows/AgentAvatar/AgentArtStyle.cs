@@ -204,4 +204,16 @@ public enum AgentArtStyle
 
     /// <summary>A dark city behind thin arcs of gold, with a glowing blade.</summary>
     Filigree,
+
+    /// <summary>Nearly black pixels between two neon lights, on a worn videotape.</summary>
+    Videotape,
+
+    /// <summary>Leafy blocks at night, in the light of a torch that fades block by block.</summary>
+    Torchlight,
+
+    /// <summary>White lines on solid black in two colors, on the deck of a ship.</summary>
+    Logbook,
+
+    /// <summary>Coarse pixels on a stone bridge, sharp between blurred flowers and lights.</summary>
+    Bokeh,
 }

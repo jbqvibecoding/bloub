@@ -135,4 +135,12 @@ public enum AgentArtStyle: String, CaseIterable, Sendable {
   case rubble
   /// A dark city behind thin arcs of gold, with a glowing blade.
   case filigree
+  /// Nearly black pixels between two neon lights, on a worn videotape.
+  case videotape
+  /// Leafy blocks at night, in the light of a torch that fades block by block.
+  case torchlight
+  /// White lines on solid black in two colors, on the deck of a ship.
+  case logbook
+  /// Coarse pixels on a stone bridge, sharp between blurred flowers and lights.
+  case bokeh
 }
