@@ -1,3 +1,5 @@
+import { ROOM } from './scene.js'
+
 /** Styles that live from light, fog and glow. */
 const LIGHT = `
 #define BACK
@@ -6,12 +8,7 @@ uniform sampler2D uPicture;
 uniform vec4 uFrame;
 uniform vec4 uPom;
 
-// Room up to the borders of the picture, so no glow ends in a straight line.
-float room(vec2 v) {
-  vec2 q = abs((v * 2.0 - uFrame.xy - uFrame.zw) / (uFrame.zw - uFrame.xy));
-  return 1.0 - smoothstep(0.6, 1.0, pow(dot(q * q, q * q * abs(q)), 0.2));
-}
-
+${ROOM}
 // Light around an edge. It ends within the reach of the box around an antenna.
 float halo(float d, float power) {
   return exp(-max(d, 0.0) * power) * (1.0 - smoothstep(0.16, 0.36, d));

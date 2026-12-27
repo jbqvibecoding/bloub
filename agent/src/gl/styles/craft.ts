@@ -1,73 +1,12 @@
+import { TOOLS } from './scene.js'
+
 /** Things made by hand: paper, clay, yarn, cloth, glass, brass, ice, plastic and stone. */
 const CRAFT = `
 uniform sampler2D uPicture;
 uniform vec2 uPictureSize;
 uniform vec2 uCanvas;
 
-float cut(float x) {
-  float w = fwidth(x) * 0.7 + 1e-4;
-  return smoothstep(-w, w, x);
-}
-
-// Pieces with straight borders. Returns the distance to the closest border and a random number.
-struct Piece {
-  float edge;
-  float id;
-  vec2 from; // offset from its middle
-};
-
-Piece piece(vec2 p, float size, float loose) {
-  vec2 cell = floor(p / size);
-  vec2 best = vec2(0.0);
-  vec2 bestCell = vec2(0.0);
-  float least = 1e6;
-
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 id = cell + vec2(float(i), float(j));
-      vec2 r = (id + 0.5 + (vec2(hash(id), hash(id + 31.0)) - 0.5) * loose) * size - p;
-      float d = dot(r, r);
-
-      if (d < least) {
-        least = d;
-        best = r;
-        bestCell = id;
-      }
-    }
-  }
-
-  float edge = 1e6;
-
-  for (int j = -2; j <= 2; j++) {
-    for (int i = -2; i <= 2; i++) {
-      vec2 id = bestCell + vec2(float(i), float(j));
-      vec2 r = (id + 0.5 + (vec2(hash(id), hash(id + 31.0)) - 0.5) * loose) * size - p;
-      vec2 between = r - best;
-
-      if (dot(between, between) > 1e-6) {
-        edge = min(edge, dot(0.5 * (r + best), normalize(between)));
-      }
-    }
-  }
-
-  return Piece(edge, hash(bestCell + 7.0), -best);
-}
-
-// Let a flat pattern shrink toward the outline, as it does on a ball.
-vec2 wrapped(Body b) {
-  vec2 q = b.at - vec2(0.0, uCenter);
-  return q * (1.0 + 0.42 * pow(1.0 - b.z, 1.6));
-}
-
-float gloss(vec3 n, float power) {
-  return pow(max(dot(n, normalize(uLight + vec3(0.0, 0.0, 1.0))), 0.0), power);
-}
-
-// From 0 to 1. Fine patterns fade where a pixel would hold several of their parts.
-float detail(float size) {
-  return clamp(size * uPx * 0.5 - 0.7, 0.0, 1.0);
-}
-
+${TOOLS}
 vec3 thread(float across, float along, vec3 c) {
   float twist = 0.5 + 0.5 * sin(along * 6.2832 + across * 3.0);
   return c * (0.72 + 0.34 * sqrt(max(1.0 - across * across, 0.0))) * (0.9 + 0.16 * twist);

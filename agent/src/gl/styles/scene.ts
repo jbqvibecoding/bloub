@@ -349,6 +349,81 @@ void main() {
 }
 `
 
+/** Patterns and light that several styles use. */
+const TOOLS = `
+float cut(float x) {
+  float w = fwidth(x) * 0.7 + 1e-4;
+  return smoothstep(-w, w, x);
+}
+
+// Pieces with straight borders. Returns the distance to the closest border and a random number.
+struct Piece {
+  float edge;
+  float id;
+  vec2 from; // offset from its middle
+};
+
+Piece piece(vec2 p, float size, float loose) {
+  vec2 cell = floor(p / size);
+  vec2 best = vec2(0.0);
+  vec2 bestCell = vec2(0.0);
+  float least = 1e6;
+
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 id = cell + vec2(float(i), float(j));
+      vec2 r = (id + 0.5 + (vec2(hash(id), hash(id + 31.0)) - 0.5) * loose) * size - p;
+      float d = dot(r, r);
+
+      if (d < least) {
+        least = d;
+        best = r;
+        bestCell = id;
+      }
+    }
+  }
+
+  float edge = 1e6;
+
+  for (int j = -2; j <= 2; j++) {
+    for (int i = -2; i <= 2; i++) {
+      vec2 id = bestCell + vec2(float(i), float(j));
+      vec2 r = (id + 0.5 + (vec2(hash(id), hash(id + 31.0)) - 0.5) * loose) * size - p;
+      vec2 between = r - best;
+
+      if (dot(between, between) > 1e-6) {
+        edge = min(edge, dot(0.5 * (r + best), normalize(between)));
+      }
+    }
+  }
+
+  return Piece(edge, hash(bestCell + 7.0), -best);
+}
+
+// Let a flat pattern shrink toward the outline, as it does on a ball.
+vec2 wrapped(Body b) {
+  vec2 q = b.at - vec2(0.0, uCenter);
+  return q * (1.0 + 0.42 * pow(1.0 - b.z, 1.6));
+}
+
+float gloss(vec3 n, float power) {
+  return pow(max(dot(n, normalize(uLight + vec3(0.0, 0.0, 1.0))), 0.0), power);
+}
+
+// From 0 to 1. Fine patterns fade where a pixel would hold several of their parts.
+float detail(float size) {
+  return clamp(size * uPx * 0.5 - 0.7, 0.0, 1.0);
+}
+`
+
+const ROOM = `
+// Room up to the borders of the picture, so no glow ends in a straight line.
+float room(vec2 v) {
+  vec2 q = abs((v * 2.0 - uFrame.xy - uFrame.zw) / (uFrame.zw - uFrame.xy));
+  return 1.0 - smoothstep(0.6, 1.0, pow(dot(q * q, q * q * abs(q)), 0.2));
+}
+`
+
 const SOFT_SHADOW = `
 vec4 drawShadow(vec2 q) {
   float d = clamp(1.0 - length(q), 0.0, 1.0);
@@ -356,4 +431,4 @@ vec4 drawShadow(vec2 q) {
 }
 `
 
-export { CELL_EYES, EYES, PLACE, SCENE, SCENE_MAIN, SCENE_VERTEX, SOFT_SHADOW, WIRES }
+export { CELL_EYES, EYES, PLACE, ROOM, SCENE, SCENE_MAIN, SCENE_VERTEX, SOFT_SHADOW, TOOLS, WIRES }
