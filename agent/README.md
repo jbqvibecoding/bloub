@@ -1,6 +1,6 @@
 # Agent avatar
 
-A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
+A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color, or redraw it in one of 50 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
 
 <p>
   <img src="./icons/stills/idle.png" width="140" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
@@ -10,7 +10,7 @@ A small character that shows what your personal agent is doing. Give it one of 1
   <img src="./icons/stills/success.png" width="140" alt="It smiles under a check mark." />
 </p>
 
-[States](#states) · [Shapes and materials](#shapes-and-materials) · [Web](#web-apps) · [macOS and iOS](#macos-and-ios) · [Windows](#windows) · [Android](#android) · [Electron](#electron) · [Tauri](#tauri) · [React Native](#react-native) · [Flutter](#flutter) · [Other toolkits](#other-toolkits) · [Icons](#icons) · [Test status](#test-status)
+[States](#states) · [Shapes and materials](#shapes-and-materials) · [Art styles](#art-styles) · [Web](#web-apps) · [macOS and iOS](#macos-and-ios) · [Windows](#windows) · [Android](#android) · [Electron](#electron) · [Tauri](#tauri) · [React Native](#react-native) · [Flutter](#flutter) · [Other toolkits](#other-toolkits) · [Icons](#icons) · [Test status](#test-status)
 
 ## Build and try it
 
@@ -22,7 +22,7 @@ pnpm build
 pnpm --filter agent-avatar dev
 ```
 
-Open the URL printed by Vite. The demo shows every state, shape, material, color and size, and plays a sample conversation.
+Open the URL printed by Vite. The demo shows every state, shape, material, color, art style and size, and plays a sample conversation.
 
 The build creates `agent/dist/` and copies the avatar into each folder under `agent/native/`. Git ignores these files. Build again after cloning the repository or changing `agent/src/`.
 
@@ -80,39 +80,210 @@ The character starts as a round body with long fur. `shape` and `material` chang
 
 This is a coral ghost made of clay in each package:
 
-| Package      | Code                                                                                               |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| Web          | `avatar.update({ shape: 'ghost', material: 'clay', color: 'coral' })`                              |
-| HTML         | `<agent-avatar shape="ghost" material="clay" color="coral"></agent-avatar>`                        |
-| SwiftUI      | `AgentAvatar(state, shape: .ghost, material: .clay, color: "coral")`                               |
-| WPF          | `<agent:AgentAvatarView Shape="Ghost" Material="Clay" Coat="coral" />`                             |
-| Compose      | `AgentAvatar(state, coat = "coral", shape = AgentShape.GHOST, material = AgentMaterial.CLAY)`      |
-| React Native | `<AgentAvatar state={state} shape="ghost" material="clay" color="coral" />`                        |
-| Flutter      | `AgentAvatar(state: state, shape: AgentShape.ghost, material: AgentMaterial.clay, color: 'coral')` |
+| Package      | Code                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| Web          | `avatar.update({ shape: 'ghost', material: 'clay', color: 'coral' })`                             |
+| HTML         | `<agent-avatar shape="ghost" material="clay" color="coral"></agent-avatar>`                       |
+| SwiftUI      | `AgentAvatar(state, shape: .ghost, material: .clay, color: "coral")`                              |
+| WPF          | `<agent:AgentAvatarView Shape="Ghost" Material="Clay" Coat="coral" />`                            |
+| Compose      | `AgentAvatar(state, coat = "coral", shape = AgentShape.GHOST, material = AgentMaterial.CLAY)`     |
+| React Native | `<AgentAvatar state={state} shape="ghost" material="clay" color="coral" />`                       |
+| Flutter      | `AgentAvatar(state: state, shape: AgentShape.ghost, material: AgentMaterial.clay, coat: 'coral')` |
 
 - The floating companions take the same options when you create them. Clicks beside the body reach the window behind it with every shape.
 - Below 28 pixels the avatar shows its shape and its color, but not its material.
 - Icons do not change by themselves. [Redraw them](#icons) to match your agent.
 
+## Art styles
+
+An art style redraws the whole character, for example in large pixels, with ink or as knitted yarn. 40 styles are known from games and crafts, and 10 are general techniques. The shape, the states and the gestures stay the same.
+
+<img src="./docs/art-styles-game.webp" width="800" alt="The avatar in 40 game styles, such as country pixels, heavy ink, a rubber hose cartoon, neon synthwave, knitted yarn and stained glass." />
+
+<img src="./docs/art-styles-general.webp" width="500" alt="The avatar in 10 general styles: detailed pixels, pixel diorama, voxels, low poly, retro 3D, isometric miniature, watercolor, comic ink, paper cutout and claymation." />
+
+This is the neon style in each package:
+
+| Package      | Code                                                      |
+| ------------ | --------------------------------------------------------- |
+| Web          | `avatar.update({ artStyle: 'neon' })`                     |
+| HTML         | `<agent-avatar art-style="neon"></agent-avatar>`          |
+| SwiftUI      | `AgentAvatar(state, artStyle: .neon)`                     |
+| WPF          | `<agent:AgentAvatarView ArtStyle="Neon" />`               |
+| Compose      | `AgentAvatar(state, artStyle = AgentArtStyle.NEON)`       |
+| React Native | `<AgentAvatar state={state} artStyle="neon" />`           |
+| Flutter      | `AgentAvatar(state: state, artStyle: AgentArtStyle.neon)` |
+
+- Every style brings its own colors. Pass a color to draw it in yours.
+- Pixel styles, `lantern` and `miniature` show the chosen material. Drawn and painted styles take only its edge, such as tufts or curls. Styles that are a material themselves, such as `knit` or `glass`, replace it.
+- Below 28 pixels a style keeps its colors and its outline, but not its texture.
+- The floating companions take an art style as well. Icons have to be [redrawn](#icons).
+- The default is `original`, which shows the material itself.
+
+### Let people choose
+
+Every package includes a list of all styles for the settings of your app. The pictures show your avatar with the shape, the material and the color that you pass. The search also finds the games that inspired a style.
+
+<img src="./docs/style-picker.jpg" width="360" alt="A list with a picture of the avatar in each art style. Next to the search field, the avatar moves in the chosen style." />
+
+```js
+import { AgentAvatar, createStylePicker } from 'agent-avatar'
+
+const artStyle = localStorage.getItem('artStyle') ?? 'original'
+const avatar = new AgentAvatar({
+  target: document.getElementById('avatar'),
+  artStyle,
+})
+
+createStylePicker({
+  target: document.getElementById('art-styles'),
+  artStyle,
+  onPick(choice) {
+    avatar.update({ artStyle: choice })
+    localStorage.setItem('artStyle', choice)
+  },
+})
+```
+
+- `onPick` runs as soon as someone chooses a style. Storing the choice is up to your app.
+- Give the target a height, such as `480px`. The styles then scroll below the search field.
+- `preview: false` hides the moving avatar above the list. Use it when your own avatar is in sight.
+- The list takes the font and the text color from your page. Set the CSS variable `--agent-accent` to the color that marks the chosen style.
+
+As HTML, the list is an element that sends a `pick` event.
+
+```html
+<agent-style-picker art-style="neon" style="height: 480px"></agent-style-picker>
+<script type="module">
+  import 'agent-avatar/define'
+
+  document.querySelector('agent-style-picker').addEventListener('pick', (event) => {
+    document.querySelector('agent-avatar').setAttribute('art-style', event.detail.artStyle)
+  })
+</script>
+```
+
+In React, write `<agent-style-picker art-style={artStyle} onpick={(event) => setArtStyle(event.detail.artStyle)} />` with the types from [Custom element](#custom-element). In Vue, use `@pick`.
+
+The native packages show the same list. It follows the light or dark mode and scrolls inside its own view, so give it a height on a longer page.
+
+| Package       | Code                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| SwiftUI       | `AgentStylePicker(selection: $artStyle)`                                                    |
+| AppKit, UIKit | `AgentStylePickerView(artStyle: artStyle)` with `onPick`                                    |
+| WPF           | `<agent:AgentStylePickerView ArtStyle="{Binding ArtStyle}" />`                              |
+| Compose       | `AgentStylePicker(artStyle, onPick = { artStyle = it })`                                    |
+| Android views | `AgentStylePickerView(context)` with `onPick`                                               |
+| React Native  | `<AgentStylePicker artStyle={artStyle} onPick={setArtStyle} />`                             |
+| Flutter       | `AgentStylePicker(artStyle: artStyle, onPick: (value) => setState(() => artStyle = value))` |
+
+In SwiftUI, `@AppStorage("artStyle") private var artStyle = AgentArtStyle.original` stores the choice. Declare it next to the list and next to the avatar, and both stay in step.
+
+### Translate the list
+
+`labels` replaces the English texts. Every package takes the same names, so one JSON file serves all your apps. Swift, Kotlin and C# expect the text of the file, and the web, React Native and Flutter the decoded object.
+
+```json
+{
+  "title": "Art style",
+  "search": "Search styles",
+  "game": "Game styles",
+  "general": "General styles",
+  "found": "Styles found: {count}",
+  "empty": "No style found",
+  "names": {
+    "neon": "Neon synthwave"
+  },
+  "keywords": {
+    "neon": ["arcade", "night drive"]
+  }
+}
+```
+
+This example shows the English texts and adds two search words. Leave out what should stay as it is. `names` and `keywords` can have an entry for every style, and the English words keep finding it.
+
+### Where the styles come from
+
+Shaders draw every style from scratch. They follow the common traits of a look, such as its lines, colors and light, and contain no characters, logos or artwork of any game. All titles belong to their owners, who have nothing to do with this project. The list shows only the names in the second column.
+
+<details>
+<summary>What inspired each style</summary>
+
+| `artStyle`   | Name                   | Inspired by                             |
+| ------------ | ---------------------- | --------------------------------------- |
+| `gloom`      | Hand-drawn gloom       | Hollow Knight                           |
+| `farm`       | Country pixels         | Stardew Valley                          |
+| `inked`      | Heavy ink              | Hades                                   |
+| `aquarelle`  | Airy watercolor        | GRIS                                    |
+| `dither`     | 1-bit dither           | Return of the Obra Dinn                 |
+| `oil`        | Expressive oil         | Disco Elysium                           |
+| `hatched`    | Hatched comic          | Borderlands 3                           |
+| `gothic`     | Gothic etching         | Darkest Dungeon                         |
+| `lantern`    | Dark miniature         | Little Nightmares II                    |
+| `graffiti`   | Graffiti cel           | Hi-Fi RUSH                              |
+| `pulp`       | Sci-fi pulp cover      | No Man's Sky                            |
+| `deco`       | Art deco deep sea      | BioShock                                |
+| `frost`      | Frost and furnace      | Frostpunk                               |
+| `rubberhose` | Rubber hose cartoon    | Cuphead                                 |
+| `toon`       | Soft toon              | The Legend of Zelda: Breath of the Wild |
+| `dunes`      | Desert light           | Journey                                 |
+| `spirit`     | Glowing spirit         | Ori and the Blind Forest                |
+| `silhouette` | Silhouette             | LIMBO                                   |
+| `sumi`       | Ink wash               | Okami                                   |
+| `pop`        | Pop collage            | Persona 5 Royal                         |
+| `temple`     | Impossible temple      | Monument Valley                         |
+| `block`      | Block world            | Minecraft                               |
+| `shard`      | Red shards             | SUPERHOT                                |
+| `manuscript` | Illuminated manuscript | Pentiment                               |
+| `forest`     | Layered forest         | Firewatch                               |
+| `cartridge`  | 8-bit cartridge        | Games for the NES                       |
+| `handheld`   | Four-shade handheld    | Games for the first Game Boy            |
+| `neon`       | Neon synthwave         | Sayonara Wild Hearts                    |
+| `clearline`  | Clear line             | Sable                                   |
+| `anime`      | Anime cel              | Genshin Impact                          |
+| `knit`       | Knitted yarn           | Yoshi's Woolly World                    |
+| `patchwork`  | Patchwork              | LittleBigPlanet                         |
+| `bricks`     | Toy bricks             | Games with LEGO bricks                  |
+| `crayon`     | Crayon                 | Crayon Physics Deluxe                   |
+| `pencil`     | Pencil sketch          | Machinarium                             |
+| `woodblock`  | Woodblock print        | Japanese ukiyo-e prints                 |
+| `glass`      | Stained glass          | Church windows                          |
+| `hologram`   | Hologram               | Displays in science fiction             |
+| `glossy`     | 90s render             | Donkey Kong Country                     |
+| `pastel`     | Flat pastel            | Untitled Goose Game                     |
+| `pixel`      | Detailed pixels        | Games with 16-bit graphics              |
+| `diorama`    | Pixel diorama          | Octopath Traveler                       |
+| `voxel`      | Voxels                 | Models built from small cubes           |
+| `lowpoly`    | Low poly               | Illustrations with few polygons         |
+| `retro`      | Retro 3D               | Games for the first PlayStation         |
+| `miniature`  | Isometric miniature    | Tilt-shift photographs of models        |
+| `watercolor` | Watercolor             | Paintings on rough paper                |
+| `comic`      | Comic ink              | Printed comics                          |
+| `papercut`   | Paper cutout           | Paper Mario                             |
+| `claymation` | Claymation             | The Neverhood                           |
+
+</details>
+
 ## Options
 
 These names apply to the web package. The native packages use the same values.
 
-| Option        | Default | Purpose                                                                                                                            |
-| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `state`       | `idle`  | What the agent is doing.                                                                                                           |
-| `progress`    | None    | Completed share of the task from 0 to 1 while `working`.                                                                           |
-| `shape`       | `round` | `round`, `circle`, `squircle`, `hexagon`, `cushion`, `triangle`, `capsule`, `cloud`, `droplet`, `ghost`, `jellyfish` or `octopus`. |
-| `material`    | `fur`   | `fur`, `plush`, `curly`, `velvet`, `clay` or `jelly`.                                                                              |
-| `color`       | `blue`  | `blue`, `coral`, `green`, `violet`, `honey`, `cream`, `charcoal` or any color such as `#4f6bff`.                                   |
-| `size`        | None    | Width and height in CSS pixels. Without it, the avatar fills the width of its container.                                           |
-| `follow`      | `true`  | Look toward the pointer.                                                                                                           |
-| `interactive` | `false` | Let the pointer stroke and press the body. The native packages turn this on.                                                       |
-| `shadow`      | `true`  | Draw a contact shadow.                                                                                                             |
-| `finish`      | `auto`  | `fur` draws the material at any size and `flat` a simple drawing. `auto` switches to `flat` below 28 pixels and without WebGL 2.   |
-| `motion`      | `auto`  | `full`, `reduced` or `auto`, which follows the system setting. Reduced motion shows a still pose per state.                        |
-| `fps`         | `60`    | Highest frame rate. Calm states run at half of it.                                                                                 |
-| `ariaLabel`   | English | Accessible name.                                                                                                                   |
+| Option        | Default    | Purpose                                                                                                                                      |
+| ------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state`       | `idle`     | What the agent is doing.                                                                                                                     |
+| `progress`    | None       | Completed share of the task from 0 to 1 while `working`.                                                                                     |
+| `shape`       | `round`    | `round`, `circle`, `squircle`, `hexagon`, `cushion`, `triangle`, `capsule`, `cloud`, `droplet`, `ghost`, `jellyfish` or `octopus`.           |
+| `material`    | `fur`      | `fur`, `plush`, `curly`, `velvet`, `clay` or `jelly`.                                                                                        |
+| `artStyle`    | `original` | One of the [art styles](#art-styles), such as `neon` or `sumi`.                                                                              |
+| `color`       | `blue`     | `blue`, `coral`, `green`, `violet`, `honey`, `cream`, `charcoal` or any color such as `#4f6bff`. Art styles use their own colors by default. |
+| `size`        | None       | Width and height in CSS pixels. Without it, the avatar fills the width of its container.                                                     |
+| `follow`      | `true`     | Look toward the pointer.                                                                                                                     |
+| `interactive` | `false`    | Let the pointer stroke and press the body. The native packages turn this on.                                                                 |
+| `shadow`      | `true`     | Draw a contact shadow.                                                                                                                       |
+| `finish`      | `auto`     | `fur` draws the material at any size and `flat` a simple drawing. `auto` switches to `flat` below 28 pixels and without WebGL 2.             |
+| `motion`      | `auto`     | `full`, `reduced` or `auto`, which follows the system setting. Reduced motion shows a still pose per state.                                  |
+| `fps`         | `60`       | Highest frame rate. Calm states run at half of it.                                                                                           |
+| `ariaLabel`   | English    | Accessible name.                                                                                                                             |
 
 Omitted options keep their value in an update, and `undefined` restores the default.
 
@@ -154,11 +325,19 @@ Import `agent-avatar/define` to use the avatar as HTML. Attributes match the opt
 <agent-avatar state="thinking" size="96"></agent-avatar>
 ```
 
-React 19 passes the props on. TypeScript needs to know the element.
+React 19 passes the props on. TypeScript needs to know the elements.
 
 ```tsx
 import 'agent-avatar/define'
-import type { AgentAvatarElement, AgentMaterial, AgentShape, AgentState } from 'agent-avatar'
+import type {
+  AgentArtStyle,
+  AgentAvatarElement,
+  AgentMaterial,
+  AgentShape,
+  AgentState,
+  AgentStylePickerElement,
+  StylePickEvent,
+} from 'agent-avatar'
 import type { DetailedHTMLProps, HTMLAttributes } from 'react'
 
 declare module 'react' {
@@ -169,9 +348,20 @@ declare module 'react' {
         progress?: number | undefined
         shape?: AgentShape
         material?: AgentMaterial
+        'art-style'?: AgentArtStyle
         color?: string
         size?: number
         level?: number | null
+      }
+      'agent-style-picker': DetailedHTMLProps<
+        HTMLAttributes<AgentStylePickerElement>,
+        AgentStylePickerElement
+      > & {
+        'art-style'?: AgentArtStyle
+        shape?: AgentShape
+        material?: AgentMaterial
+        color?: string
+        onpick?: (event: StylePickEvent) => void
       }
     }
   }
@@ -189,7 +379,7 @@ function AgentHeader({ state, progress }: AgentHeaderProps) {
 export { AgentHeader }
 ```
 
-In Vue, set `compilerOptions.isCustomElement` to `(tag) => tag === 'agent-avatar'`. Then write `<agent-avatar :state="state" size="96" />`.
+In Vue, set `compilerOptions.isCustomElement` to `(tag) => tag.startsWith('agent-')`. Then write `<agent-avatar :state="state" size="96" />`.
 
 ## macOS and iOS
 
@@ -298,7 +488,7 @@ sealed class AgentPresence : IDisposable
 
 Run `dotnet run --project Demo` in `agent/native/windows` to try both.
 
-The avatar needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes. Handle `Unavailable` to show a still image without it. The companion counts as a window, so close it when the app should quit after its last window.
+The avatar needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes. Handle `Unavailable` to show a still image without it. The companion counts as a window, so close it when the app should quit after its last window. Call `Dispose` on an avatar or a list of art styles when its own window closes, which ends its web process.
 
 ## Android
 
@@ -344,7 +534,7 @@ fun AgentHeader(
 }
 ```
 
-Set `controller.level` to the loudness of the sound. Without Compose, copy the folders, leave out `AgentAvatar.kt` and use `AgentAvatarView`. Call its `destroy()` when the screen goes away.
+Set `controller.level` to the loudness of the sound. Without Compose, copy the folders, leave out `AgentAvatar.kt` and `AgentStylePicker.kt`, and use `AgentAvatarView` and `AgentStylePickerView`. Call `destroy()` on them when the screen goes away.
 
 The avatar needs Android System WebView 85 or later. The view stays empty in older ones, which some phones never update.
 
@@ -599,17 +789,27 @@ The page then offers `window.agentAvatar`. WebView2 and parent frames can also p
 
 It reports `{ type }` messages through the first channel it finds: `webkit.messageHandlers.agentAvatar`, `agentAvatarHost.postMessage` with JSON text, `ReactNativeWebView`, `chrome.webview` or the parent frame.
 
-| Message   | Meaning                                                                                                                                                                                                                                                           |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outline` | The body has the outline `points`, which are pairs of x and y from 0 at the top left to 1 at the bottom right of the square avatar. Use them to let clicks beside the body through. This message comes before `ready` and after each change of shape or material. |
-| `ready`   | The avatar is on screen and accepts calls. Repeat what changed until then.                                                                                                                                                                                        |
-| `press`   | Someone pressed the character at `x` and `y`.                                                                                                                                                                                                                     |
-| `tap`     | Someone clicked or tapped the character.                                                                                                                                                                                                                          |
-| `drag`    | The press turned into a drag. A companion can move its window now.                                                                                                                                                                                                |
-| `lift`    | The press ended.                                                                                                                                                                                                                                                  |
-| `menu`    | Someone clicked with the secondary button.                                                                                                                                                                                                                        |
+| Message   | Meaning                                                                                                                                                                                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline` | The body has the outline `points`, which are pairs of x and y from 0 at the top left to 1 at the bottom right of the square avatar. Use them to let clicks beside the body through. This message comes before `ready` and after each change of shape, material or art style. |
+| `ready`   | The avatar is on screen and accepts calls. Repeat what changed until then.                                                                                                                                                                                                   |
+| `press`   | Someone pressed the character at `x` and `y`.                                                                                                                                                                                                                                |
+| `tap`     | Someone clicked or tapped the character.                                                                                                                                                                                                                                     |
+| `drag`    | The press turned into a drag. A companion can move its window now.                                                                                                                                                                                                           |
+| `lift`    | The press ended.                                                                                                                                                                                                                                                             |
+| `menu`    | Someone clicked with the secondary button.                                                                                                                                                                                                                                   |
 
 Listen for the end of the web process, which the system may stop when memory runs out, and load the page again.
+
+The same file shows the [list of art styles](#let-people-choose) if you set `agentStylePickerOptions` instead.
+
+```html
+<script>
+  window.agentStylePickerOptions = { artStyle: 'neon', shape: 'ghost', theme: 'dark' }
+</script>
+```
+
+Change its options with `agentStylePicker.update(options)` or the message `{ type: 'update', options }`. The list reports `ready`, and `{ type: 'pick', artStyle }` after each choice.
 
 ## Icons
 
@@ -623,20 +823,22 @@ Listen for the end of the web process, which the system may stop when memory run
 | Android status bar                       | `@drawable/ic_stat_agent_<state>`                                                |
 | Widgets, notifications, lists and emails | `icons/stills/<state>.png`                                                       |
 
-To match another look, pass its color, shape and material. This redraws every icon with Chrome. Run `pnpm build` afterwards, which copies the tray icons into the Electron package.
+To match another look, pass its color, shape and material, or its art style. This redraws every icon with Chrome. Run `pnpm build` afterwards, which copies the tray icons into the Electron package.
 
 ```sh
 pnpm --filter agent-avatar icons coral --shape ghost --material clay
+pnpm --filter agent-avatar icons --shape cloud --art-style neon
 ```
 
-App icons show the face up close, so they take only the color and the material from the look. All others show the shape as well.
+App icons show the face up close, so they leave out the shape. Icons for menu bars, trays and status bars are flat drawings without a texture.
 
 ## Performance and accessibility
 
 - Every native avatar runs in its own web view, which takes a process and some memory. Show one live avatar per screen, and use the still images in lists, widgets and notifications.
-- Drawing stops while the avatar is hidden or out of view. On a slow device the fur gets thinner until the frame rate holds.
+- Drawing stops while the avatar is hidden or out of view. On a slow device the fur gets thinner and art styles get coarser until the frame rate holds.
 - With the system’s reduced motion setting, each state shows a still pose and changes dissolve.
 - No state relies on color alone. Each has its own symbol or pose.
+- The list of art styles works with the keyboard and with screen readers. It draws each picture once, when it comes into view.
 - The accessible name describes the state in English. Pass your own text to localize it: `ariaLabel` on the web, `label` in SwiftUI, Compose, React Native and Flutter, `accessibleName` in AppKit, UIKit and Android views, and `AutomationProperties.Name` in WPF. Menu bar and tray icons take a function or a table of labels.
 
 ## Test status
@@ -658,7 +860,8 @@ The avatar and the packages were developed on Linux. Check the native ones on re
 
 - `src/states.ts` describes the pose of each state, and `src/rig.ts` adds springs, loops and reactions.
 - `src/shapes.ts` holds the outlines and places the face and the antenna. `src/materials.ts` describes how fibers grow and how each material moves. `src/coats.ts` holds the colors.
+- `src/styles.ts` names the art styles and lists their search words. `src/looks.ts` holds their colors and settings, and `src/gl/styles/` the shaders. `src/picker.ts` is the list to choose from.
 - `src/gl/` draws the materials. `src/flat.ts` draws the flat version and the outlines for icons.
 - `src/bridge.ts` connects the embed page in `embed/` with its host.
 
-After adding a state, a shape or a material, `src/states.test.ts` lists the native packages and icons that still need it. Redraw the overviews on this page with `pnpm --filter agent-avatar gallery`. The animation reuses the frame loop of `packages/core/`.
+After adding a state, a shape, a material or an art style, `src/states.test.ts` lists the native packages and icons that still need it. Redraw the overviews on this page with `pnpm --filter agent-avatar gallery`. The animation reuses the frame loop of `packages/core/`.
