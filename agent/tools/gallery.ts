@@ -74,7 +74,7 @@ await draw(
 for (const [group, columns] of [
   ['game', 8],
   ['general', 5],
-  ['more', 5],
+  ['more', 6],
 ] as const) {
   const ids = (Object.keys(artStyles) as AgentArtStyle[]).filter((id) => artStyles[id].group === group)
   await draw(
