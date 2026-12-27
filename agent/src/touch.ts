@@ -19,7 +19,24 @@ const ANTENNA = { width: 0.4, height: 0.82 } as const
 /** Distance beyond the outline at which a finger still reaches the fur. */
 const REACH = 0.15
 
+/** How far blocks show their right side and their top, because the viewer sees them from there. */
+const SIDES = { x: 0.1, y: -0.18 } as const
+
+/**
+ * The land under a miniature: its corners at the sides, and the one in front. The points of an
+ * outline stand apart, so the sides start a little above their corners.
+ */
+const LAND = { width: 1.5, y: 0.82, front: 1.87 } as const
+
 const areas = new WeakMap<Figure, TouchArea>()
+
+/** Length of a ray from the center of the body to the far edge of the land, or 0 beside it. */
+function crossLand(center: number, cos: number, sin: number): number {
+  const across = Math.abs(cos)
+  const side = LAND.width / Math.max(across, 1e-6)
+
+  return center + sin * side < LAND.y ? 0 : Math.min(side, (LAND.front - center) / (sin + across / 2))
+}
 
 /** The same figure always gives the same object. */
 function touchArea(figure: Figure): TouchArea {
@@ -29,9 +46,9 @@ function touchArea(figure: Figure): TouchArea {
     return known
   }
 
-  const { pile, top, trim, y: center } = figure
+  const { look, pile, top, trim, y: center } = figure
   const frame = frameFull(figure)
-  const fringe = pile ? pile.length * trim * 0.8 : 0.02
+  const fringe = (pile ? pile.length * trim * 0.8 : 0.02) + (look?.margin ?? 0)
   const outline: number[] = []
 
   const radii = Array.from({ length: SAMPLES }, (_, i) => {
@@ -39,6 +56,14 @@ function touchArea(figure: Figure): TouchArea {
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
     let radius = radiusAtAngle(figure.radii, angle) + fringe
+
+    if (look?.blocks) {
+      radius += Math.max(0, cos * SIDES.x + sin * SIDES.y)
+    }
+
+    if (look?.zoom) {
+      radius = Math.max(radius, crossLand(center, cos, sin))
+    }
 
     if (sin < 0) {
       // A ray leaves the box around the antenna through its side or its top. Next to the head, only

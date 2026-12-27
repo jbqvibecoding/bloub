@@ -159,6 +159,23 @@ describe('touches', () => {
     expect(touches(triangle, 0.38, -1.2)).toBe(true)
   })
 
+  it('covers what an art style draws beyond the body', () => {
+    const usual = createFigure('round', 'clay')
+    const blocks = createFigure('round', 'clay', 'block')
+    const land = createFigure('round', 'fur', 'miniature')
+
+    // The viewer sees the top and the right side of blocks.
+    expect(touches(usual, 1.15, 0)).toBe(false)
+    expect(touches(blocks, 1.15, 0)).toBe(true)
+    expect(touches(blocks, -1.15, 0)).toBe(false)
+
+    // The land is wider than the body on top of it.
+    expect(touches(land, 1.35, 1)).toBe(true)
+    expect(touches(land, 0, 1.8)).toBe(true)
+    expect(touches(land, 1.35, 0.3)).toBe(false)
+    expect(touches(land, 0.9, 1.6)).toBe(false)
+  })
+
   it('makes room for what stands around the character', () => {
     const { outline } = touchArea(createFigure('round', 'fur', 'miniature'))
     const usual = touchArea(createFigure('round', 'fur', 'comic')).outline

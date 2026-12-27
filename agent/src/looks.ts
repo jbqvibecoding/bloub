@@ -50,6 +50,8 @@ interface Look {
   fps?: number
   /** Room that the antenna needs around it, such as for its glow. */
   reach?: number
+  /** How far the drawing goes beyond the body. Clicks count there as well. */
+  margin?: number
   /** Light on the floor instead of a shadow. */
   pool?: boolean
   /** Something surrounds the character, such as fog. */
@@ -131,6 +133,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     grid: 42,
     tones: 4,
+    margin: 0.05,
     flat: {
       line: 'ink',
       width: 0.07,
@@ -334,6 +337,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     reach: 0.2,
     boil: 6,
+    margin: 0.04,
     flat: {
       line: 'ink',
       width: 0.06,
@@ -564,6 +568,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     reach: 0.2,
     boil: 2.5,
+    margin: 0.15,
     flat: {
       line: 'ink',
       width: 0.06,
@@ -612,6 +617,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     blocks: {
       cell: [0.272, 0.272, 0.272],
     },
+    margin: 0.05,
   },
   // Sharp red glass with white edges.
   shard: {
@@ -662,6 +668,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       EYE_LINE: 0.024,
     },
     reach: 0.12,
+    margin: 0.04,
     flat: {
       line: 'ink',
       width: 0.04,
@@ -710,6 +717,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     grid: 34,
     tones: 3,
+    margin: 0.05,
     flat: {
       line: 'ink',
       width: 0.09,
@@ -879,6 +887,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       cell: [0.21, 0.19, 0.21],
     },
     studs: true,
+    margin: 0.04,
   },
   // Wax strokes over rough paper with a shaky outline.
   crayon: {
@@ -1108,6 +1117,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     blocks: {
       cell: [0.155, 0.155, 0.155],
     },
+    margin: 0.04,
   },
   // Flat triangles with a cornered outline.
   lowpoly: {
