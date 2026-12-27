@@ -813,6 +813,11 @@ figcaption {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
+  /* The gaps between twelve columns alone are wider than a small phone. */
+  .devices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .phone {
     grid-column: 1 / -1;
   }
