@@ -141,6 +141,7 @@ flat in vec2 vKind;
 #ifdef ALARM
 uniform float uCenter;
 uniform vec4 uPlace[2];
+uniform vec4 uMark;
 #endif
 in vec3 vEdge;
 in vec2 vAt;
@@ -229,7 +230,9 @@ void main() {
     bool on = spot < 0.5 ? turn == 1.0 : turn == 2.0 || turn == 0.0;
 
     if (max(abs(b.x), abs(b.y)) < 0.042) {
-      c = on ? uAccent * 1.15 : uAccent * 0.55;
+      // They go out while the antenna sounds the alarm, so there is only one red.
+      bool quiet = distance(uMark.rgb, uGlow) > 0.12;
+      c = quiet ? uAccent * (on ? 1.15 : 0.55) : mix(uInk, uBase, 0.5);
     }
   }
 #else
