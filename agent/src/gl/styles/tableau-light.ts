@@ -13,6 +13,12 @@ float knife(vec2 d, float order, vec2 size, out float thick) {
   return edge;
 }
 
+// Whether a slab cannot reach a point, whatever its hairs do.
+bool missed(vec2 d, vec2 size, float scale) {
+  vec2 far = abs(d) - size - vec2(0.0, 0.03);
+  return max(far.x, far.y) * scale * uPx > 0.6;
+}
+
 // The colors of the place. Houses stand on the left, masts are lost in the fog on the right.
 vec3 view(vec2 v) {
   float low = smoothstep(-1.7, 0.4, v.y);
@@ -70,6 +76,11 @@ vec4 drawBack() {
         float order = hash(id + seed);
         vec2 at = (id + 0.5 + 0.7 * (vec2(hash(id + seed + 3.0), hash(id.yx + seed + 9.0)) - 0.5)) * size;
 
+        // Most slabs are too far away to matter, and slabs are expensive.
+        if (length(vAt - at) > 1.13 * size + 1.0 / uPx) {
+          continue;
+        }
+
         // The painter never reached the corners.
         vec2 r = abs(at - vec2(0.0, -0.38)) / vec2(1.4, 1.4);
         float far = pow(dot(r * r * r, r * r * r), 0.1667) + 0.24 * (order - 0.5);
@@ -90,6 +101,11 @@ vec4 drawBack() {
         }
 
         vec2 d = turned(-lean) * (vAt - at) / size;
+
+        if (missed(d, vec2(0.98, 0.5), size)) {
+          continue;
+        }
+
         float thick;
         float edge = knife(d, order, vec2(0.98, 0.5), thick);
         float alpha = cover(-edge * size);
@@ -157,9 +173,19 @@ vec4 paintBody(Body b, float lit) {
         }
 
         vec2 at = (id + 0.5 + 0.7 * (vec2(hash(id + seed + 3.0), hash(id.yx + seed + 9.0)) - 0.5)) * size;
+
+        if (length(b.at - at) > 1.13 * size + 1.0 / uPx) {
+          continue;
+        }
+
         vec4 form = lookUp(at);
         float a = atan(form.w, form.z + 1e-4) + 1.5708 + 1.1 * (hash(id + 5.0) - 0.5);
         vec2 d = turned(-a) * (b.at - at) / size;
+
+        if (missed(d, vec2(0.95, 0.5), size)) {
+          continue;
+        }
+
         float height;
         float edge = knife(d, order, vec2(0.95, 0.5), height);
         float alpha = cover(-edge * size);
