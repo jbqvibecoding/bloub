@@ -1572,6 +1572,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       body: 'ink',
       line: 'accent',
       width: 0.05,
+      sheet: 'ink',
     },
   },
   // A figure of matte clay next to huge things from a desk.
@@ -1779,6 +1780,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     settings: {
       RUBBLE: 1,
       ROD_SIZE: 1.8,
+      ROD_RIM: 0.02,
     },
     blocks: {
       cell: [0.11, 0.11, 0.11],

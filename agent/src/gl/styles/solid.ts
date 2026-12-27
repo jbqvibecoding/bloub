@@ -250,6 +250,11 @@ const BLOCK_SIDES = `${CORNER}
 #define ROD_SIZE 1.72
 #endif
 
+// Width of a dark line around the blocks of an antenna.
+#ifndef ROD_RIM
+#define ROD_RIM 0.0
+#endif
+
 // Depth at which nothing moves when the view is tilted.
 #define LEAN_AT 0.32
 
@@ -349,7 +354,7 @@ void main() {
   float t = share * ${(WIRE_POINTS - 1).toFixed(1)};
   int i = int(min(floor(t), ${(WIRE_POINTS - 2).toFixed(1)}));
   vec2 middle = mix(uPoints[i].xy, uPoints[i + 1].xy, t - float(i));
-  float size = uWire.y * ROD_SIZE * (uCount < 1.5 ? 1.14 : 1.0);
+  float size = uWire.y * ROD_SIZE * (uCount < 1.5 ? 1.14 : 1.0) + 1.5 * ROD_RIM;
   vec3 at = cubeCorner(min(face, 2), c) * size;
   vec2 p = middle + at.xy + uLean * (at.z - LEAN_AT);
   vShade = 1.0;
@@ -357,6 +362,9 @@ void main() {
   vAt = p;
   vFace = ivec2(face, 7);
   vBlock = vec4(9.0, hash(vec2(float(gl_InstanceID), 3.0)), 6.0, 1.0);
+#ifdef RUBBLE
+  vBlock.z = size;
+#endif
   vLayer = uCorner;
   gl_Position = face > 2 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p * uView.xy + uView.zw, 0.0, 1.0);
 }
@@ -481,6 +489,13 @@ void main() {
   }
 
   c = mix(c, uGlow * (0.45 + 0.55 * luma(c)), glow * 0.55 * flicker);
+
+  if (uPart > 0.5) {
+    // Symbols also stand on pages in their own color.
+    vec2 rim = face == 0 ? vUv * vec2(1.0, 0.26) : (1.0 - vUv) * vec2(0.17, 1.0);
+    rim = face == 2 ? vec2(vUv.x, 1.0 - vUv.y) : rim;
+    c = mix(uInk, c, smoothstep(ROD_RIM * 0.5, ROD_RIM, min(rim.x, rim.y) * vBlock.z));
+  }
 #else
   vec3 local = mix(uBase, uTip, 0.62 * height * height * (1.0 - uPart));
   local = mix(local, uDeep, 0.2 * (1.0 - smoothstep(0.0, 0.5, height + uPart)));
