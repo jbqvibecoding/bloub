@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { rolldown } from 'rolldown'
+import type { AgentArtStyle } from '../src/styles.js'
 import type { StudioPage } from './studio-page.js'
 
 /** Bundle the functions of `studio-page.ts` for the browser. */
@@ -29,7 +30,9 @@ async function openStudio() {
     channel: 'chrome',
     args: ['--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage()
+  const page = await browser.newPage({
+    deviceScaleFactor: 2,
+  })
   await page.addScriptTag({
     content,
   })
@@ -43,11 +46,22 @@ async function openStudio() {
         return studio[method]!(...list)
       },
       [name, values] as [string, unknown[]],
-    ) as Promise<ReturnType<StudioPage[K]>>
+    ) as Promise<Awaited<ReturnType<StudioPage[K]>>>
+  }
+
+  /** Photograph the list of art styles as JPEG. */
+  async function photographPicker(artStyle: AgentArtStyle) {
+    await call('showPicker', 'picker', artStyle)
+
+    return page.locator('#picker').screenshot({
+      type: 'jpeg',
+      quality: 86,
+    })
   }
 
   return {
     call,
+    photographPicker,
     [Symbol.asyncDispose]: () => browser.close(),
   }
 }

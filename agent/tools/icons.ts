@@ -40,7 +40,7 @@ const LAYER: Framing = { x: -1.08, y: -1.02, size: 2.16 }
 /** The whole character inside the safe zone of an Android launcher icon. */
 const SAFE: Framing = { x: -2.35, y: -2.7, size: 4.7 }
 
-// For example `pnpm icons coral --shape ghost --material clay`
+// For example `pnpm icons coral --shape ghost --material clay --art-style comic`
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
@@ -51,6 +51,10 @@ const { positionals, values } = parseArgs({
     material: {
       type: 'string',
       default: 'fur',
+    },
+    'art-style': {
+      type: 'string',
+      default: 'original',
     },
   },
 })
@@ -103,22 +107,23 @@ function encodeIcns(images: readonly { type: string; png: Buffer }[]) {
 }
 
 await using studio = await openStudio()
-const { states, FULL } = await studio.call('getConstants')
-const { look, peek, backdrop, night, nightBackdrop } = await studio.call(
+const { states } = await studio.call('getConstants')
+const { look, full, peek, backdrop, night, tinted } = await studio.call(
   'createLook',
-  positionals[0] ?? 'blue',
+  positionals[0],
   values.shape,
   values.material,
+  values['art-style'],
 )
 
 async function draw(options: Omit<Still, keyof Look> & Partial<Look>) {
   const still: Still = { ...look, ...options }
   const data = Buffer.from(await studio.call('drawStill', still), 'base64')
 
-  // Long fur hides that an image has only 256 colors. Smoother materials would show steps.
-  return still.type
-    ? data
-    : encodePng(data, still.size, still.finish !== 'material' || still.material === 'fur')
+  // Long fur hides that an image has only 256 colors. Smoother looks would show steps.
+  const isRough = still.finish !== 'material' || (still.material === 'fur' && still.artStyle === 'original')
+
+  return still.type ? data : encodePng(data, still.size, isRough)
 }
 
 function drawVector(still: Omit<VectorStill, keyof Look>) {
@@ -259,8 +264,8 @@ write(
 
 // iOS app icon. The system rounds the corners and tints the gray version.
 write(resolve(catalog, 'ios.png'), await drawIcon(1024, {}))
-write(resolve(catalog, 'ios-dark.png'), await drawIcon(1024, { coat: night, background: nightBackdrop }))
-write(resolve(catalog, 'ios-tinted.png'), await drawIcon(1024, { gray: true }))
+write(resolve(catalog, 'ios-dark.png'), await drawIcon(1024, night))
+write(resolve(catalog, 'ios-tinted.png'), await drawIcon(1024, tinted))
 
 const appearances = ['ios.png', 'ios-dark.png', 'ios-tinted.png'].map((filename, i) => ({
   filename,
@@ -292,7 +297,7 @@ for (const state of states) {
     resolve(APP, `stills/${state}.png`),
     await draw({
       state,
-      framing: FULL,
+      framing: full,
       optics: { eyes: 1.1, wires: 1.08 },
       finish: 'material',
       size: 256,

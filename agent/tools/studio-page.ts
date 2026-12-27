@@ -1,24 +1,31 @@
-import { COATS, createPalette, resolveCoat } from '../src/coats.js'
+import { COATS, createPalette, pickPalette, resolveCoat } from '../src/coats.js'
 import { createFigure } from '../src/figure.js'
-import { FULL, UNIT, drawFlat, framePeek, paintFlat } from '../src/flat.js'
+import { UNIT, drawFlat, frameFull, framePeek, paintFlat } from '../src/flat.js'
 import { FurRenderer } from '../src/gl/renderer.js'
 import { MATERIAL_IDS, isAgentMaterial } from '../src/materials.js'
+import { createStylePicker } from '../src/picker.js'
 import { createRamp, fit, parseHex, toHex, toLch } from '../src/ramp.js'
 import { Rig } from '../src/rig.js'
 import { SHAPE_IDS, isAgentShape } from '../src/shapes.js'
 import { STATE_IDS } from '../src/states.js'
+import { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle } from '../src/styles.js'
 import type { Coat } from '../src/coats.js'
-import type { Framing } from '../src/flat.js'
+import type { FlatShape, Framing } from '../src/flat.js'
+import type { Palette } from '../src/gl/renderer.js'
 import type { AgentMaterial } from '../src/materials.js'
+import type { Pose } from '../src/pose.js'
 import type { Optics } from '../src/rig.js'
 import type { AgentShape } from '../src/shapes.js'
 import type { AgentState } from '../src/states.js'
+import type { AgentArtStyle, ArtStyle } from '../src/styles.js'
 
 /** What the character looks like. */
 interface Look {
-  coat: string | Coat
+  /** Defaults to the colors of the art style. */
+  coat?: string | Coat | undefined
   shape: AgentShape
   material: AgentMaterial
+  artStyle: AgentArtStyle
 }
 
 /** One still image of the character. */
@@ -37,13 +44,15 @@ interface Still extends Look {
   part?: 'eyes' | 'coat'
   /** Drop the colors for a tinted icon. */
   gray?: boolean
+  /** Darken everything except the eyes. */
+  dim?: boolean
   /** Cut out a rounded tile. macOS icons also need a margin and a shadow around it. */
   tile?: 'mac' | 'windows'
   /** Return a finished image, or bare pixels for the encoder in `png.ts`. */
   type?: 'image/webp' | 'image/png' | 'pixels'
 }
 
-type VectorStill = Pick<Still, 'state' | 'shape' | 'material' | 'framing' | 'optics' | 'size'>
+type VectorStill = Pick<Still, 'state' | 'shape' | 'material' | 'artStyle' | 'framing' | 'optics' | 'size'>
 
 /** One picture of a sheet with the name below it. */
 interface Sample {
@@ -54,13 +63,15 @@ interface Sample {
 /** Everything that the icons take from the look of the character. */
 interface IconLook {
   look: Look
+  /** The whole character with everything around it. */
+  full: Framing
   /** The head for menu bars and notification areas. */
   peek: Framing
   /** Color between the fibers at the top and the bottom. */
   backdrop: readonly [string, string]
-  /** The same coat for the dark icon on iOS. */
-  night: Coat
-  nightBackdrop: readonly [string, string]
+  /** What changes in the dark icon and in the tinted icon on iOS. */
+  night: Partial<Still>
+  tinted: Partial<Still>
 }
 
 /** Functions that the tools call in the browser. */
@@ -69,16 +80,18 @@ interface StudioPage {
     states: readonly AgentState[]
     shapes: readonly AgentShape[]
     materials: readonly AgentMaterial[]
-    FULL: Framing
+    artStyles: Readonly<Record<AgentArtStyle, ArtStyle>>
   }
   /** Check the names of a look and derive the colors of its icons. */
-  createLook(coat: string, shape: string, material: string): IconLook
+  createLook(coat: string | undefined, shape: string, material: string, artStyle: string): IconLook
   /** Return the image in Base64. */
   drawStill(still: Still): string
   /** Return an Android vector drawable. */
   drawVector(still: VectorStill): string
   /** Arrange stills in rows and return them as WebP in Base64. */
   drawSheet(samples: readonly Sample[], columns: number): string
+  /** Show the list of art styles in an element with this id, and wait for its pictures. */
+  showPicker(id: string, artStyle: AgentArtStyle): Promise<void>
 }
 
 /** Fur needs several samples per pixel to stay smooth. */
@@ -94,11 +107,8 @@ function shade(color: string, lightness: number, chroma: number) {
   return toHex(fit([l * lightness, c * chroma, h]))
 }
 
-function createLook(name: string, shape: string, material: string): IconLook {
-  const coat = resolveCoat(name)
-  const { color } = coat
-
-  if (name !== 'blue' && coat === COATS.blue) {
+function createLook(name: string | undefined, shape: string, material: string, artStyle: string): IconLook {
+  if (name !== undefined && name !== 'blue' && resolveCoat(name) === COATS.blue) {
     throw new Error(`${name} is neither a preset coat nor a color such as #4f6bff.`)
   }
 
@@ -110,20 +120,45 @@ function createLook(name: string, shape: string, material: string): IconLook {
     throw new Error(`${material} is not a material. Choose ${MATERIAL_IDS.join(', ')}.`)
   }
 
+  if (!isAgentArtStyle(artStyle)) {
+    throw new Error(`${artStyle} is not an art style. Choose ${ART_STYLE_IDS.join(', ')}.`)
+  }
+
+  const figure = createFigure(shape, material, artStyle)
+  const coat = name === undefined && figure.look ? figure.look.coat : resolveCoat(name)
+  const { color } = coat
+
   return {
     look: {
-      coat,
+      coat: name,
       shape,
       material,
+      artStyle,
     },
-    peek: framePeek(createFigure(shape, material)),
+    full: frameFull(figure),
+    peek: framePeek(figure),
     backdrop: [shade(color, 0.92, 1), shade(color, 0.75, 0.93)],
     night: {
-      ...coat,
-      color: shade(color, 0.79, 0.9),
-      tips: shade(coat.tips ?? toHex(createRamp(color).tip), 0.79, 1),
+      background: [shade(color, 0.58, 0.69), shade(color, 0.44, 0.53)],
+
+      // Art styles have more colors than those of the coat.
+      ...(figure.look
+        ? { dim: true }
+        : {
+            coat: {
+              ...coat,
+              color: shade(color, 0.79, 0.9),
+              tips: shade(coat.tips ?? toHex(createRamp(color).tip), 0.79, 1),
+            },
+          }),
     },
-    nightBackdrop: [shade(color, 0.58, 0.69), shade(color, 0.44, 0.53)],
+    tinted: {
+      gray: true,
+      ...(figure.look && {
+        dim: true,
+        background: [shade(color, 0.58, 0), shade(color, 0.44, 0)] as const,
+      }),
+    },
   }
 }
 
@@ -194,10 +229,10 @@ function tilePath(size: number) {
   return path
 }
 
-function createPose({ state, shape, material, optics }: VectorStill) {
+function createPose({ state, shape, material, artStyle, optics }: VectorStill) {
   return new Rig({
     state,
-    figure: createFigure(shape, material),
+    figure: createFigure(shape, material, artStyle),
     progress: state === 'working' ? 0.7 : null,
     level: null,
     look: null,
@@ -209,41 +244,10 @@ function createPose({ state, shape, material, optics }: VectorStill) {
 
 let renderer: FurRenderer | null = null
 
-function drawCharacter(still: Still, size: number) {
-  const { coat, framing, finish, part, shadow = false } = still
+/** Draw a pose with its material and its art style. */
+function drawMaterial(pose: Pose, palette: Palette, framing: Framing, size: number) {
   const { canvas, context } = createCanvas(size)
-  const palette = createPalette(resolveCoat(coat))
-  const pose = createPose(still)
-
-  if (finish !== 'material') {
-    paintFlat(context, drawFlat(pose, palette, finish === 'mono' ? { mono: '#000000' } : {}), framing, size)
-
-    return canvas
-  }
-
   const scale = size / framing.size
-  const eyes = drawFlat(pose, palette).slice(-2)
-
-  if (part === 'eyes') {
-    // Cut along the outline of the felt.
-    const factor = scale / UNIT
-    const clip = new Path2D()
-
-    for (const { d } of eyes) {
-      clip.addPath(
-        new Path2D(d),
-        new DOMMatrix([factor, 0, 0, factor, -framing.x * scale, -framing.y * scale]),
-      )
-    }
-
-    context.clip(clip)
-  } else if (part === 'coat') {
-    for (const eye of pose.eyes) {
-      eye.alpha = 0
-    }
-  }
-
-  pose.shadow.alpha = shadow ? pose.shadow.alpha : 0
   renderer ??= FurRenderer.create()
 
   if (!renderer) {
@@ -264,12 +268,88 @@ function drawCharacter(still: Still, size: number) {
   )
   context.drawImage(renderer.canvas, 0, renderer.canvas.height - size, size, size, 0, 0, size, size)
 
+  return { canvas, context }
+}
+
+/** Cut the eyes out along the outline of the felt. */
+function cutEyes(source: HTMLCanvasElement, eyes: readonly FlatShape[], framing: Framing) {
+  const { canvas, context } = createCanvas(source.width)
+  const scale = source.width / framing.size
+  const factor = scale / UNIT
+  const clip = new Path2D()
+
+  for (const { d } of eyes) {
+    clip.addPath(
+      new Path2D(d),
+      new DOMMatrix([factor, 0, 0, factor, -framing.x * scale, -framing.y * scale]),
+    )
+  }
+
+  context.clip(clip)
+  context.drawImage(source, 0, 0)
+
   return canvas
+}
+
+/** Keep what differs from the same picture without eyes. That includes their outline and their glow. */
+function subtract(picture: CanvasRenderingContext2D, bare: CanvasRenderingContext2D) {
+  const { width, height } = picture.canvas
+  const image = picture.getImageData(0, 0, width, height)
+  const { data } = image
+  const rest = bare.getImageData(0, 0, width, height).data
+
+  for (let i = 0; i < data.length; i += 4) {
+    const change = Math.max(
+      Math.abs(data[i]! - rest[i]!),
+      Math.abs(data[i + 1]! - rest[i + 1]!),
+      Math.abs(data[i + 2]! - rest[i + 2]!),
+    )
+
+    // Small changes fade out, so a glow has no edge.
+    data[i + 3] = Math.min(255, change * 8)
+  }
+
+  picture.putImageData(image, 0, 0)
+
+  return picture.canvas
+}
+
+function drawCharacter(still: Still, size: number) {
+  const { coat, framing, finish, part, shadow = false } = still
+  const pose = createPose(still)
+  const { look } = pose.figure
+  const palette = pickPalette(look, coat)
+
+  if (finish !== 'material') {
+    const { canvas, context } = createCanvas(size)
+    paintFlat(context, drawFlat(pose, palette, finish === 'mono' ? { mono: '#000000' } : {}), framing, size)
+
+    return canvas
+  }
+
+  const eyes = drawFlat(pose, palette).slice(-2)
+  pose.shadow.alpha = shadow ? pose.shadow.alpha : 0
+
+  if (part === 'eyes' && !look) {
+    return cutEyes(drawMaterial(pose, palette, framing, size).canvas, eyes, framing)
+  }
+
+  const whole = part === 'eyes' ? drawMaterial(pose, palette, framing, size) : null
+
+  if (part) {
+    for (const eye of pose.eyes) {
+      eye.alpha = 0
+    }
+  }
+
+  const { canvas, context } = drawMaterial(pose, palette, framing, size)
+
+  return whole ? subtract(whole.context, context) : canvas
 }
 
 /** Draw one image at its final size. */
 function paintStill(still: Still) {
-  const { size, finish, background, tile, gray = false } = still
+  const { size, finish, background, tile, gray = false, dim = false } = still
   const large = size * (finish === 'material' ? Math.max(OVERSAMPLING, Math.ceil(128 / size)) : 1)
   const opaque = background !== undefined && !tile
   const { canvas, context } = createCanvas(large, opaque)
@@ -301,11 +381,15 @@ function paintStill(still: Still) {
     context.fillRect(0, 0, inner, inner)
   }
 
-  if (gray) {
-    context.filter = 'grayscale(1) brightness(1.35)'
+  if (dim) {
+    context.filter = gray ? 'grayscale(1) brightness(0.72)' : 'brightness(0.72)'
+    context.drawImage(drawCharacter({ ...still, part: 'coat' }, inner), 0, 0)
+    context.filter = gray ? 'grayscale(1)' : 'none'
+    context.drawImage(drawCharacter({ ...still, part: 'eyes' }, inner), 0, 0)
+  } else {
+    context.filter = gray ? 'grayscale(1) brightness(1.35)' : 'none'
+    context.drawImage(drawCharacter(still, inner), 0, 0)
   }
-
-  context.drawImage(drawCharacter(still, inner), 0, 0)
 
   return shrink(canvas, size, opaque)
 }
@@ -398,17 +482,42 @@ ${paths.join('\n')}
 `
 }
 
+async function showPicker(id: string, artStyle: AgentArtStyle) {
+  const target = document.createElement('div')
+  target.id = id
+  target.style.cssText =
+    'width: 420px; height: 640px; padding: 20px; background: #fff; color: #171b38; font: 16px system-ui, sans-serif'
+  document.body.append(target)
+  const { element } = createStylePicker({ target, artStyle })
+  const root = element.shadowRoot!
+  const list = root.querySelector('.list')!.getBoundingClientRect()
+
+  function isWaiting(card: Element) {
+    const { top, bottom } = card.getBoundingClientRect()
+
+    return bottom > list.top && top < list.bottom && !card.classList.contains('drawn')
+  }
+
+  while ([...root.querySelectorAll('.card')].some(isWaiting)) {
+    await new Promise(requestAnimationFrame)
+  }
+
+  // Let the last picture fade in.
+  await Promise.all(root.getAnimations().map(({ finished }) => finished))
+}
+
 const page: StudioPage = {
   getConstants: () => ({
     states: STATE_IDS,
     shapes: SHAPE_IDS,
     materials: MATERIAL_IDS,
-    FULL,
+    artStyles: ART_STYLES,
   }),
   createLook,
   drawStill,
   drawVector,
   drawSheet,
+  showPicker,
 }
 Object.assign(window, page)
 
