@@ -410,6 +410,7 @@ uniform vec3 uShades[4];
 #ifdef BOKEH
 uniform vec4 uFrame;
 uniform vec4 uPom;
+uniform vec4 uMark;
 uniform vec3 uCoat;
 uniform vec3 uInk;
 uniform vec3 uPaper;
@@ -553,9 +554,9 @@ void main() {
 
   paint += back * fade * (1.0 - paint.a);
 
-  // Light hangs around the lantern.
+  // Light hangs around the lantern, unless it is a part of a symbol.
   vec2 lamp = v - uPom.xy;
-  float halo = exp(-dot(lamp, lamp) * 11.0) * smoothstep(0.5, 0.2, length(lamp)) * uPom.w * 0.36;
+  float halo = exp(-dot(lamp, lamp) * 11.0) * smoothstep(0.5, 0.2, length(lamp)) * uPom.w * uMark.w * 0.36;
   paint = vec4(uGlow, 1.0) * halo + paint * (1.0 - halo);
 
   // Flowers right in front of the lens are only soft spots.

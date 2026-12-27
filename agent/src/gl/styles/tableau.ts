@@ -1147,6 +1147,7 @@ ${PEN}${SCRAPYARD}
 #define FRONT
 ${PEN}${ALTAR}
 #elif defined(CRYPT)
+uniform vec4 uMark;
 ${PEN}${CRYPT}
 #elif defined(BACKBEAT)
 #define FRONT

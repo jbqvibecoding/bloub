@@ -515,8 +515,11 @@ vec4 paintBody(Body b, float lit) {
 vec4 paintWire(Wire w, vec3 n, float lit) {
   bool rod = uWire.x > uWire.y;
 
-  if (!rod && uWire.w < 0.5 && dot(uPom.xy - uPoints[0].xy, uPom.xy - uPoints[0].xy) < 1e-4) {
-    // The flame. Its middle is bare paper.
+  vec2 away = uPom.xy - uPoints[0].xy;
+  bool burns = uMark.w > 0.5 || uWire.y > 0.12;
+
+  if (!rod && burns && uWire.w < 0.5 && dot(away, away) < 1e-4) {
+    // The flame. Its middle is bare paper. Dots of a symbol do not burn.
     vec2 q = (vAt - uPom.xy) / uWire.y;
     float lick = 0.24 * sin(q.y * 3.0 + uTime * 9.0) * smoothstep(0.4, -1.6, q.y);
     float tall = q.y < 0.0 ? 0.56 : 1.0;

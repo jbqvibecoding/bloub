@@ -1956,7 +1956,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       glow: '#d49e3b',
     },
     signals: {
-      coat: '#4d697a',
+      coat: '#aebec7',
       live: '#d49e3b',
       notify: '#d49e3b',
       asking: '#d49e3b',
@@ -2132,12 +2132,12 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       glow: '#e07a2e',
     },
     signals: {
-      coat: '#b37a40',
+      coat: '#cf9a5c',
       live: '#8f6fd6',
       notify: '#e07a2e',
       asking: '#e07a2e',
       failed: '#e07a2e',
-      success: '#5d9b3a',
+      success: '#8ccb5e',
     },
     settings: {
       TORCHLIGHT: 1,
@@ -2252,11 +2252,11 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       glow: '#e8ae4c',
     },
     signals: {
-      coat: '#a8764c',
+      coat: '#c69263',
       live: '#7fb0c6',
       notify: '#e8ae4c',
       asking: '#e8ae4c',
-      failed: '#a8764c',
+      failed: '#c98a55',
       success: '#7fb0c6',
     },
     settings: {
