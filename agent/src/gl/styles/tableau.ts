@@ -1,7 +1,9 @@
 import { DEPTH } from '../../body.js'
 import { ROOM, TOOLS } from './scene.js'
 import { ALTAR, BACKBEAT, CRYPT, HEIST, MARGINALIA, PEN, RICEPAPER, SCRAPYARD } from './tableau-ink.js'
+import { BELFRY, GLADE, LOOKOUT, MEADOW, MIRAGE } from './tableau-land.js'
 import { ATTIC, FOGBOUND, HARBOR, STARSHIP } from './tableau-light.js'
+import { ASTROLABE, BRAZIER, MATINEE, PENROSE } from './tableau-stage.js'
 
 /** Dark marble with inlays of brass, lit by two wall lamps. */
 const MARBLE = `
@@ -1168,6 +1170,27 @@ ${PEN}${ATTIC}
 #elif defined(STARSHIP)
 #define FRONT
 ${PEN}${STARSHIP}
+#elif defined(MIRAGE)
+${PEN}${MIRAGE}
+#elif defined(GLADE)
+${GLADE}
+#elif defined(BELFRY)
+${PEN}${BELFRY}
+#elif defined(PENROSE)
+${PENROSE}
+#elif defined(LOOKOUT)
+${LOOKOUT}
+#elif defined(MEADOW)
+#define FRONT
+${MEADOW}
+#elif defined(MATINEE)
+#define FRONT
+${PEN}${MATINEE}
+#elif defined(BRAZIER)
+#define FRONT
+${PEN}${BRAZIER}
+#elif defined(ASTROLABE)
+${PEN}${ASTROLABE}
 #endif
 
 vec4 drawBody() {

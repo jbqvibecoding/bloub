@@ -17,11 +17,8 @@ void main() {
 }
 `
 
-/** Finds the place on the body that shows at a point. */
-const PLACE = `
-uniform highp sampler2D uMap;
-uniform float uCenter;
-
+/** Leads from a place in the picture to one on the body at rest. */
+const UNDEFORM = `
 // Undo the squash, the lean and the bend of the body.
 vec2 undeform(vec2 v) {
   vec2 q = v - vec2(uBody.x, 0.96 + uBody.y);
@@ -32,7 +29,14 @@ vec2 undeform(vec2 v) {
   float h = -2.0 * q.y / (uSquash.y + root);
   return vec2((q.x - uBody.w * h - uSquash.z * h * h) / uSquash.x, 0.96 - h);
 }
+`
 
+/** Finds the place on the body that shows at a point. */
+const PLACE = `
+uniform highp sampler2D uMap;
+uniform float uCenter;
+
+${UNDEFORM}
 vec4 lookUp(vec2 p) {
   return textureLod(uMap, (p - vec2(0.0, uCenter)) / ${(MAP_REACH * 2).toFixed(2)} + 0.5, 0.0);
 }
@@ -431,4 +435,16 @@ vec4 drawShadow(vec2 q) {
 }
 `
 
-export { CELL_EYES, EYES, PLACE, ROOM, SCENE, SCENE_MAIN, SCENE_VERTEX, SOFT_SHADOW, TOOLS, WIRES }
+export {
+  CELL_EYES,
+  EYES,
+  PLACE,
+  ROOM,
+  SCENE,
+  SCENE_MAIN,
+  SCENE_VERTEX,
+  SOFT_SHADOW,
+  TOOLS,
+  UNDEFORM,
+  WIRES,
+}

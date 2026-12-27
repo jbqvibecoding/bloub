@@ -75,6 +75,8 @@ interface Look {
   lens?: boolean
   /** Size of the character. Below 1 it leaves room for what stands around it. */
   zoom?: number
+  /** It stands on a square tile of land, which also counts for clicks. */
+  tile?: boolean
   /** Number and height of the tufts along the outline, relative to those of other styles. */
   fringe?: {
     count?: number
@@ -1205,6 +1207,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     lens: true,
     zoom: 0.79,
+    tile: true,
   },
   // Pigment that pools at the edges of rough paper.
   watercolor: {
@@ -2380,6 +2383,369 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       width: 0.07,
       opening: 'paper',
       sheet: 'paper',
+    },
+  },
+  // A blue tunic in hard cel shading on a windy hill, before paler and paler ridges.
+  meadow: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#3f7fb5',
+      eyes: '#f1f6e8',
+      pom: '#8db06f',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#3c563d',
+      paper: '#e4edd6',
+      accent: '#8db06f',
+      glow: '#3f7fb5',
+    },
+    signals: {
+      coat: '#3f7fb5',
+      live: '#e4edd6',
+      notify: '#3f7fb5',
+      asking: '#3f7fb5',
+      failed: '#3f7fb5',
+      success: '#8db06f',
+    },
+    settings: {
+      MEADOW: 1,
+    },
+    back: true,
+    zoom: 0.8,
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Flat red with hose arms and white gloves, on the scratched film of a circus.
+  matinee: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#c8243a',
+      eyes: '#1c1a1a',
+      pom: '#3d5ba8',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#1c1a1a',
+      paper: '#f2e6c8',
+      accent: '#3d5ba8',
+      glow: '#c8243a',
+    },
+    signals: {
+      coat: '#c8243a',
+      live: '#3d5ba8',
+      notify: '#c8243a',
+      asking: '#f2e6c8',
+      failed: '#c8243a',
+      success: '#3d5ba8',
+    },
+    settings: {
+      MATINEE: 1,
+    },
+    boil: 12,
+    back: true,
+    zoom: 0.8,
+    margin: 0.12,
+    flat: {
+      line: 'ink',
+      width: 0.08,
+    },
+  },
+  // A dark hiker before a low sun, with ridges and pines in flat bands of dusk.
+  lookout: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#6e2b42',
+      eyes: '#ffd58a',
+      pom: '#f5a83d',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#2b1822',
+      paper: '#f5a83d',
+      accent: '#df5831',
+      glow: '#6e2b42',
+    },
+    signals: {
+      coat: '#6e2b42',
+      live: '#6e2b42',
+      notify: '#df5831',
+      asking: '#6e2b42',
+      failed: '#df5831',
+      success: '#6e2b42',
+    },
+    settings: {
+      LOOKOUT: 1,
+    },
+    back: true,
+    zoom: 0.8,
+    margin: 0.04,
+    flat: {
+      line: 'paper',
+      width: 0.04,
+    },
+  },
+  // Pencil lines and a bleeding wash on bare paper, before a huge astrolabe.
+  astrolabe: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#6aa8b8',
+      eyes: '#424a56',
+      pom: '#d98c96',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#424a56',
+      paper: '#f2ece1',
+      accent: '#d98c96',
+      glow: '#6aa8b8',
+    },
+    signals: {
+      coat: '#6aa8b8',
+      live: '#6aa8b8',
+      notify: '#d98c96',
+      asking: '#d98c96',
+      failed: '#424a56',
+      success: '#6aa8b8',
+    },
+    settings: {
+      ASTROLABE: 1,
+    },
+    back: true,
+    zoom: 0.8,
+    margin: 0.04,
+    flat: {
+      body: 'paper',
+      line: 'ink',
+      width: 0.035,
+      sheet: 'paper',
+    },
+  },
+  // Red planes in heavy black ink, with a gold shield between two ghost fires.
+  brazier: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#d9342b',
+      eyes: '#f8dda6',
+      pom: '#31b889',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#181016',
+      paper: '#e8a94b',
+      accent: '#31b889',
+      glow: '#d9342b',
+    },
+    signals: {
+      coat: '#e8a94b',
+      live: '#31b889',
+      notify: '#d9342b',
+      asking: '#e8a94b',
+      failed: '#d9342b',
+      success: '#31b889',
+    },
+    settings: {
+      BRAZIER: 1,
+    },
+    back: true,
+    zoom: 0.8,
+    margin: 0.1,
+    flat: {
+      line: 'ink',
+      width: 0.09,
+      opening: 'ink',
+    },
+  },
+  // A black hood with a pale face on an iron bridge, before bell towers in the mist.
+  belfry: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#0d1018',
+      eyes: '#0d1018',
+      pom: '#cfe3f0',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#0d1018',
+      paper: '#cfe3f0',
+      accent: '#1b2a44',
+      glow: '#4a6a8f',
+    },
+    signals: {
+      coat: '#cfe3f0',
+      live: '#cfe3f0',
+      notify: '#cfe3f0',
+      asking: '#cfe3f0',
+      failed: '#cfe3f0',
+      success: '#cfe3f0',
+    },
+    settings: {
+      BELFRY: 1,
+    },
+    back: true,
+    zoom: 0.84,
+    margin: 0.04,
+    flat: {
+      line: 'glow',
+      width: 0.05,
+      opening: 'paper',
+      form: 'round',
+    },
+  },
+  // A plain red robe with a scarf, before a low sun over wide dunes.
+  mirage: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#9e2b25',
+      eyes: '#f9efdf',
+      pom: '#f9efdf',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#561a16',
+      paper: '#f9efdf',
+      accent: '#d7a36c',
+      glow: '#be6938',
+    },
+    signals: {
+      coat: '#9e2b25',
+      live: '#f9efdf',
+      notify: '#9e2b25',
+      asking: '#f9efdf',
+      failed: '#9e2b25',
+      success: '#f9efdf',
+    },
+    settings: {
+      MIRAGE: 1,
+    },
+    back: true,
+    zoom: 0.8,
+    margin: 0.04,
+    flat: {
+      line: 'accent',
+      width: 0.04,
+    },
+  },
+  // Marble on floating stairs and arches that meet where they cannot.
+  penrose: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#e2e8ee',
+      eyes: '#46437f',
+      pom: '#df6b74',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#46437f',
+      paper: '#e2e8ee',
+      accent: '#df6b74',
+      glow: '#4ba8b0',
+    },
+    signals: {
+      coat: '#e2e8ee',
+      live: '#e2e8ee',
+      notify: '#df6b74',
+      asking: '#df6b74',
+      failed: '#df6b74',
+      success: '#4ba8b0',
+    },
+    settings: {
+      PENROSE: 1,
+    },
+    back: true,
+    zoom: 0.7,
+    tile: true,
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.04,
+    },
+  },
+  // A glowing white body without details, deep in a dark green forest.
+  glade: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#b8eae2',
+      eyes: '#0b262a',
+      pom: '#b8eae2',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#0b262a',
+      paper: '#b8eae2',
+      accent: '#276e61',
+      glow: '#38a2af',
+    },
+    signals: {
+      coat: '#b8eae2',
+      live: '#b8eae2',
+      notify: '#b8eae2',
+      asking: '#b8eae2',
+      failed: '#b8eae2',
+      success: '#b8eae2',
+    },
+    settings: {
+      GLADE: 1,
+    },
+    back: true,
+    reach: 0.3,
+    zoom: 0.8,
+    margin: 0.06,
+    flat: {
+      line: 'accent',
+      width: 0.05,
+    },
+  },
+  // Few plump pixels: a farmer in a straw hat on a patch of land, seen from above.
+  homestead: {
+    engine: 'pixel',
+    material: 'clay',
+    coat: {
+      color: '#e8ad32',
+      eyes: '#5a2410',
+      pom: '#8d3a19',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#4a1f0e',
+      paper: '#f7d98a',
+      accent: '#8d3a19',
+      glow: '#4d8e34',
+    },
+    signals: {
+      coat: '#e8ad32',
+      live: '#e8ad32',
+      notify: '#f7d98a',
+      asking: '#e8ad32',
+      failed: '#8d3a19',
+      success: '#e8ad32',
+    },
+    settings: {
+      HOMESTEAD: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      FULL: 0.3,
+      EDGE_TONE: 0.62,
+      EDGE_INK: 0.4,
+    },
+    grid: 80,
+    zoom: 0.8,
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.05,
     },
   },
 }

@@ -249,4 +249,34 @@ public enum AgentArtStyle
 
     /// <summary>Black, white and red scraps with torn edges, none of them straight.</summary>
     Heist,
+
+    /// <summary>A blue figure in hard cel shading on a windy hill, before paler and paler ridges.</summary>
+    Meadow,
+
+    /// <summary>A flat red figure with hose arms and white gloves, on scratched film before circus tents.</summary>
+    Matinee,
+
+    /// <summary>A dark hiker before a low sun, with ridges and pines in flat bands of dusk.</summary>
+    Lookout,
+
+    /// <summary>Thin pencil lines and a bleeding wash on bare paper, before a huge astrolabe.</summary>
+    Astrolabe,
+
+    /// <summary>A red warrior in heavy black ink, with a gold shield between two ghost fires.</summary>
+    Brazier,
+
+    /// <summary>A black hood with a pale face on an iron bridge, before bell towers in the mist.</summary>
+    Belfry,
+
+    /// <summary>A plain red robe with a scarf, before a low sun over wide dunes.</summary>
+    Mirage,
+
+    /// <summary>A marble figure on floating stairs and arches that meet where they cannot.</summary>
+    Penrose,
+
+    /// <summary>A glowing white body without details, deep in a dark green forest.</summary>
+    Glade,
+
+    /// <summary>A plump farmer in large pixels, between wheat, a fence and a red roof.</summary>
+    Homestead,
 }

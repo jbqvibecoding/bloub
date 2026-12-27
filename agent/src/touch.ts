@@ -61,7 +61,7 @@ function touchArea(figure: Figure): TouchArea {
       radius += Math.max(0, cos * SIDES.x + sin * SIDES.y)
     }
 
-    if (look?.zoom) {
+    if (look?.tile) {
       radius = Math.max(radius, crossLand(center, cos, sin))
     }
 

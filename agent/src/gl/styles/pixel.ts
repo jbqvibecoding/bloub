@@ -398,6 +398,12 @@ void main() {
     paint += drawScenery(cell, v) * (1.0 - paint.a);
   }
 #endif
+#ifdef COVER
+  // Clothes that are wider than the body lie over its outline.
+  if (!thin) {
+    paint = drawCover(paint, (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx);
+  }
+#endif
 
   color = paint.a > 0.9 ? vec4(paint.rgb, 1.0) : paint;
 }

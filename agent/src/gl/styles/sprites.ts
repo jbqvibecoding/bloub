@@ -1,4 +1,5 @@
 import { BODY, NOISE } from '../shaders.js'
+import { UNDEFORM } from './scene.js'
 
 /** What a drawn sprite can ask for. */
 const SPRITE_INPUTS = `
@@ -17,6 +18,31 @@ mat2 turned(float a) {
   float c = cos(a);
   float s = sin(a);
   return mat2(c, s, -s, c);
+}
+`
+
+/** A straw hat. Its brim reaches beyond the head and throws a shadow on the face. */
+const STRAW = `
+const vec3 SOIL = vec3(0.702, 0.435, 0.157);
+
+float brimLine() {
+  return min(uTop + 0.42, uFace.x - 0.45);
+}
+
+float brimEdge(vec2 p, float brim) {
+  vec2 q = vec2(p.x / 1.26, (p.y - brim - 0.08 * p.x * p.x + 0.03) / 0.14);
+  return length(q) - 1.0;
+}
+
+vec3 straw(vec2 p, float brim, float unit) {
+  vec2 step1 = vec2(0.0, unit);
+  bool low = brimEdge(p + step1, brim) >= 0.0 || brimEdge(p + step1.yx, brim) >= 0.0 || brimEdge(p - step1.yx, brim) >= 0.0;
+
+  if (low || brimEdge(p - step1, brim) >= 0.0) {
+    return low ? mix(uPaper, uAccent, 0.72) : mix(uPaper, vec3(1.0), 0.4);
+  }
+
+  return mod(floor(p.x / unit), 4.0) < 1.0 ? mix(uPaper, uAccent, 0.24) : uPaper;
 }
 `
 
@@ -282,6 +308,59 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   float warm = dot(normalize(form.zw + 1e-4), normalize(way)) * pow(1.0 - height, 1.4) - 0.3 * length(way);
   warm += bayer(cell) * 0.07;
   return warm > 0.2 ? mix(uGlow, uPaper, 0.35) : warm > 0.04 ? uGlow : warm > -0.05 ? mix(uAccent, uGlow, 0.4) : c;
+}
+#elif defined(HOMESTEAD)
+#define SKIN
+uniform vec3 uInk;
+uniform vec3 uPaper;
+uniform vec4 uFace;
+${SPRITE_INPUTS}${STRAW}
+// A round farmer in overalls. Every surface has three shades and few parts.
+vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
+  float unit = uCellSize / uPx;
+  vec2 p = undeform(v);
+  float brim = brimLine();
+  float light = lit + 0.16 * bayer(cell);
+
+  // The crown of the hat has a ribbon.
+  if (p.y < brim) {
+    float ribbon = brim - 0.15 + 0.08 * p.x * p.x - p.y;
+
+    if (ribbon < 3.2 * unit) {
+      return light > 0.5 ? mix(uAccent, uPaper, 0.18) : uAccent;
+    }
+
+    vec3 c = light > 0.78 ? mix(uPaper, vec3(1.0), 0.35) : light > 0.36 ? uPaper : mix(uPaper, uAccent, 0.34);
+    return mod(float(cell.x + 2 * cell.y), 6.0) < 1.0 ? mix(c, uAccent, 0.16) : c;
+  }
+
+  // Trousers with a patch, and two braces with their buttons.
+  vec2 q = at - vec2(0.0, uFace.x);
+  float waist = 0.46 + 0.07 * q.x * q.x;
+  float brace = abs(abs(q.x) - 0.64 + 0.12 * q.y * q.y) / unit;
+  vec2 button = vec2(brace, abs(q.y - waist - 1.6 * unit) / unit);
+
+  if (max(button.x, button.y) < 1.0) {
+    return uPaper;
+  }
+
+  if (q.y > waist || brace < 1.5) {
+    vec3 c = light > 0.62 ? mix(uAccent, SOIL, 0.5) : light > 0.0 ? uAccent : mix(uAccent, uInk, 0.55);
+    vec2 patch0 = abs(q - vec2(0.3, 0.72)) / unit;
+    float far = max(patch0.x, patch0.y);
+
+    if (far < 3.4 && q.y > waist) {
+      return far > 2.5 && mod(float(cell.x + cell.y), 2.0) < 1.0 ? mix(uAccent, uInk, 0.6) : light > 0.0 ? SOIL : mix(SOIL, uInk, 0.35);
+    }
+
+    bool seam = q.y > waist && (q.y < waist + unit || abs(q.x) < 0.5 * unit);
+    return seam ? mix(c, uInk, 0.5) : c;
+  }
+
+  // The hat throws a short shadow on the face.
+  bool shade = brimEdge(p - vec2(0.0, 2.2 * unit), brim) < 0.0;
+  vec3 c = light > 0.86 ? mix(uBase, uTip, 0.55) : light > 0.2 ? uBase : mix(uDeep, uBase, 0.5);
+  return shade ? mix(uDeep, uBase, 0.45) : c;
 }
 #endif
 `
@@ -639,6 +718,218 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
   float shade = (dark ? 0.42 : far < 0.62 ? 1.5 : far < 0.95 ? 1.2 : 0.86) * (0.86 + 0.28 * chance);
   vec3 c = shade > 1.0 ? mix(uAccent, uGlow, (shade - 1.0) * 1.1) : mix(uInk, uAccent, shade);
   return vec4(joint ? mix(uInk, c, 0.45) : c, 1.0);
+}
+#elif defined(HOMESTEAD)
+#define SCENERY
+#define COVER
+uniform vec2 uOrigin;
+uniform float uCellSize;
+uniform vec4 uFace;
+${BODY}${UNDEFORM}${SPRITE_INPUTS}${STRAW}
+// Everything stands on tiles of 16 by 16 cells, seen from above. Places are counted in cells from the
+// upper left corner of a field of 80 by 80.
+const vec3 WHEAT = vec3(0.91, 0.678, 0.196);
+
+// Sunlit leaves.
+vec3 fresh() {
+  return mix(uGlow, WHEAT, 0.14) * 1.26;
+}
+
+bool inside(vec2 p, vec2 from, vec2 size) {
+  return p.x >= from.x && p.y >= from.y && p.x < from.x + size.x && p.y < from.y + size.y;
+}
+
+// The outer tiles are not all cut alike.
+bool lawn(vec2 p) {
+  vec4 k = floor(vec4(p.y, p.y, p.x, p.x) / 5.0);
+  float left = 1.0 + floor(2.9 * hash(vec2(k.x, 1.0)));
+  float right = 78.0 - floor(2.9 * hash(vec2(k.y, 2.0)));
+  float top = 1.0 + floor(2.9 * hash(vec2(k.z, 3.0)));
+  float low = 78.0 - floor(2.9 * hash(vec2(k.w, 4.0)));
+  vec2 corner = min(p, 79.0 - p);
+  return p.x >= left && p.x <= right && p.y >= top && p.y <= low && corner.x + corner.y > 7.0;
+}
+
+// A path to the door, and one along the lower edge.
+bool path(vec2 p) {
+  float a = floor(1.7 * hash(vec2(floor(p.y / 3.0), 7.0)));
+  float b = floor(1.7 * hash(vec2(floor(p.x / 3.0), 8.0)));
+  return p.y > 65.0 + b && p.y < 75.0 - floor(1.7 * hash(vec2(floor(p.x / 4.0), 9.0))) || p.x > 65.0 + a && p.x < 74.0 - a && p.y > 37.0 && p.y < 70.0;
+}
+
+bool field(vec2 p) {
+  return inside(p, vec2(4.0, 35.0), vec2(22.0, 27.0));
+}
+
+// The ground without anything on it.
+vec3 ground(vec2 p) {
+  float chance = hash(p + 40.0);
+
+  if (field(p)) {
+    float row = mod(p.y - 35.0, 9.0);
+    bool rim = !field(p + vec2(1.0, 0.0)) || !field(p - vec2(1.0, 0.0)) || !field(p + vec2(0.0, 1.0)) || !field(p - vec2(0.0, 1.0));
+    return rim ? mix(SOIL, uInk, 0.62) : row > 6.5 ? mix(SOIL, uInk, 0.42) : row < 1.0 ? mix(SOIL, uPaper, 0.22) : mix(SOIL, uInk, chance > 0.9 ? 0.3 : 0.16);
+  }
+
+  if (path(p)) {
+    bool rim = !path(p + vec2(0.0, 1.0)) || !path(p + vec2(1.0, 0.0));
+    bool lit = !path(p - vec2(0.0, 1.0)) || !path(p - vec2(1.0, 0.0));
+    vec2 stone = p - floor(p / 7.0) * 7.0 - floor(vec2(hash(floor(p / 7.0)), hash(floor(p / 7.0) + 9.0)) * 5.0);
+    bool pebble = inside(stone, vec2(0.0), vec2(2.0, 1.0)) && hash(floor(p / 7.0) + 5.0) > 0.4;
+    vec3 c = mix(SOIL, uPaper, 0.36);
+    return rim ? mix(SOIL, uInk, 0.3) : lit ? SOIL : pebble ? mix(SOIL, uPaper, 0.08) : c;
+  }
+
+  // Grass leans toward yellow. Small tufts break it up.
+  vec3 c = mix(uGlow, WHEAT, 0.1);
+  vec2 tile = floor(p / 8.0);
+  vec2 q = p - tile * 8.0 - floor(vec2(hash(tile + 3.0), hash(tile + 13.0)) * 4.0);
+  bool tuft = (q.y == 1.0 && (q.x == 0.0 || q.x == 2.0 || q.x == 4.0)) || (q.y == 2.0 && (q.x == 1.0 || q.x == 3.0)) || (q.y == 0.0 && q.x == 2.0);
+  float kind = hash(tile + 23.0);
+  return tuft && kind > 0.34 ? (kind > 0.7 ? uGlow * 0.74 : fresh()) : c;
+}
+
+// A ripe plant from its foot. It leans one cell with the wind.
+vec4 wheat(vec2 p, float id) {
+  float lean = floor(0.6 * sin(uTime * 1.3 + id * 1.9) + 0.5);
+  float x = p.x - (p.y < -4.0 ? lean : 0.0);
+  bool stalk = x == 0.0 && p.y <= 0.0 && p.y > -5.0;
+  bool leaf = p.y == -2.0 && x == 1.0 || p.y == -3.0 && x == -1.0;
+  bool ear = inside(vec2(x, p.y), vec2(-1.0, -10.0), vec2(3.0, 7.0)) && !(p.y == -10.0 && x != 0.0) && !(p.y == -4.0 && x != 0.0);
+  vec3 c = x > 0.0 || p.y == -4.0 ? mix(WHEAT, uAccent, 0.45) : mod(p.y, 2.0) < 1.0 && x == 0.0 ? mix(WHEAT, uAccent, 0.22) : x < 0.0 ? mix(WHEAT, uPaper, 0.6) : WHEAT;
+  return ear ? vec4(c, 1.0) : leaf ? vec4(fresh(), 1.0) : stalk ? vec4(WHEAT * 0.8, 1.0) : vec4(0.0);
+}
+
+// A tree with a full crown.
+vec4 tree(vec2 p) {
+  vec2 q = p - vec2(12.5, 14.0);
+  q.x -= q.y < -4.0 ? floor(0.55 * sin(uTime * 0.7) + 0.5) : 0.0;
+  vec2 a = q - vec2(-4.0, 3.0);
+  vec2 b = q - vec2(5.0, 2.0);
+  vec2 c = q - vec2(0.0, -4.0);
+  float d = min(min(length(a) - 6.6, length(b) - 6.4), length(c) - 7.0);
+
+  if (d < 0.0) {
+    if (d > -1.15) {
+      return vec4(uGlow * 0.48, 1.0);
+    }
+
+    // Each of its three lobes has its own light.
+    vec2 lobe = length(c) - 7.0 < min(length(a) - 6.6, length(b) - 6.4) ? c : length(a) - 6.6 < length(b) - 6.4 ? a : b;
+    float light = dot(lobe, vec2(-0.6, -0.8)) + (mod(p.x + p.y, 2.0) - 0.5) * 1.2;
+    return vec4(light > 2.8 ? fresh() : light > -1.6 ? uGlow : uGlow * 0.72, 1.0);
+  }
+
+  bool trunk = inside(p, vec2(10.0, 21.0), vec2(5.0, 8.0)) || p.y == 28.0 && p.x > 8.0 && p.x < 17.0;
+  return trunk ? vec4(p.x < 11.0 || p.x > 13.0 || p.y > 27.0 ? mix(uAccent, uInk, 0.6) : p.x < 12.0 ? SOIL : uAccent, 1.0) : vec4(0.0);
+}
+
+// The cottage: a red roof, walls of planks, a door and a lit window.
+vec4 cottage(vec2 p) {
+  vec3 dark = mix(uAccent, uInk, 0.62);
+
+  // Smoke in two sizes.
+  for (int i = 0; i < 2; i++) {
+    float t = fract(uTime * 0.16 + 0.5 * float(i));
+    vec2 q = p - floor(vec2(71.5 + 2.5 * sin(t * 5.0), 3.0 - t * 3.6));
+
+    if (length(q) < 0.8 + 1.7 * t && p.y < 4.0) {
+      return vec4(mix(uPaper, vec3(1.0), 0.55), 1.0);
+    }
+  }
+
+  if (inside(p, vec2(69.0, 4.0), vec2(5.0, 6.0))) {
+    return vec4(p.y < 6.0 || p.x < 70.0 || p.x > 72.0 ? mix(SOIL, uInk, 0.55) : SOIL, 1.0);
+  }
+
+  float slope = floor((p.y - 7.0) * 0.45);
+  float from = 54.0 - slope;
+  float to = 73.0 + slope;
+
+  if (p.y > 6.0 && p.y < 20.0 && p.x >= from && p.x <= to) {
+    bool rim = p.y < 8.0 || p.y > 18.0 || p.x < from + 1.0 || p.x > to - 1.0;
+    float row = floor((p.y - 8.0) / 3.0);
+    bool seam = mod(p.y - 8.0, 3.0) > 1.5 || mod(p.x + row * 2.0, 5.0) < 1.0;
+    vec3 red = mix(uAccent, WHEAT, 0.16);
+    return vec4(rim ? dark : seam ? mix(red, uInk, 0.3) : p.y < 11.0 ? mix(red, WHEAT, 0.28) : red, 1.0);
+  }
+
+  if (!inside(p, vec2(52.0, 20.0), vec2(24.0, 14.0))) {
+    return vec4(0.0);
+  }
+
+  vec2 door = p - vec2(66.0, 23.0);
+
+  if (inside(door, vec2(0.0), vec2(8.0, 11.0))) {
+    bool rim = door.x < 1.0 || door.x > 6.0 || door.y < 1.0;
+    return vec4(rim ? dark : door.x == 5.0 && door.y == 6.0 ? WHEAT : mod(door.x, 3.0) < 1.0 ? mix(uAccent, uInk, 0.25) : uAccent, 1.0);
+  }
+
+  vec2 window = p - vec2(55.0, 23.0);
+
+  if (inside(window, vec2(0.0), vec2(8.0, 7.0))) {
+    bool rim = window.x < 1.0 || window.x > 6.0 || window.y < 1.0 || window.y > 5.0;
+    return vec4(rim ? dark : window.x == 3.0 || window.y == 3.0 ? uAccent : mix(WHEAT, uPaper, 0.65), 1.0);
+  }
+
+  bool rim = p.x < 53.0 || p.x > 74.0 || p.y > 32.0;
+  vec3 plank = mix(SOIL, uPaper, 0.5);
+  return vec4(rim ? mix(SOIL, uInk, 0.62) : p.y < 22.0 ? mix(SOIL, uInk, 0.35) : mod(p.y, 4.0) < 1.0 ? SOIL : plank, 1.0);
+}
+
+// A fence of two rails, from its left post.
+vec4 fence(vec2 p, float count) {
+  float post = mod(p.x, 9.0);
+  bool pole = post < 3.0 && p.y >= 0.0 && p.y < 9.0;
+  bool rail = (p.y > 1.0 && p.y < 4.0 || p.y > 4.0 && p.y < 7.0) && p.x < count * 9.0;
+
+  if (p.x < 0.0 || p.x >= count * 9.0 + 3.0 || !(pole || rail)) {
+    return vec4(0.0);
+  }
+
+  bool rim = pole ? post > 1.0 || p.y > 7.0 : p.y == 3.0 || p.y == 6.0;
+  return vec4(rim ? mix(SOIL, uInk, 0.55) : p.y < 1.0 || !pole ? mix(SOIL, uPaper, 0.45) : SOIL, 1.0);
+}
+
+// The brim of the hat is wider than the head.
+vec4 drawCover(vec4 under, vec2 v) {
+  vec2 u = undeform(v);
+  float brim = brimLine();
+  return brimEdge(u, brim) < 0.0 ? vec4(straw(u, brim, uCellSize / uPx), 1.0) : under;
+}
+
+vec4 drawScenery(ivec2 cell, vec2 v) {
+  vec2 p = floor((v - vec2(-1.875, -1.9)) / 0.046875 + 0.01);
+
+  // The nearest things come first. They may reach beyond the lawn.
+  vec4 thing = fence(p - vec2(3.0, 58.0), 2.0);
+  thing = thing.a > 0.5 ? thing : cottage(p - vec2(0.0, 4.0));
+  thing = thing.a > 0.5 ? thing : tree(p);
+
+  for (int i = 0; i < 12 && thing.a < 0.5; i++) {
+    float row = 2.0 - floor(float(i) / 4.0);
+    thing = wheat(p - vec2(6.0 + 5.0 * mod(float(i), 4.0), 41.0 + 9.0 * row), float(i));
+  }
+
+  if (thing.a > 0.5 || !lawn(p)) {
+    return thing;
+  }
+
+  vec3 c = ground(p);
+
+  // Shadows are short and lie right below.
+  bool shade = inside(p, vec2(5.0, 28.0), vec2(15.0, 3.0)) || inside(p, vec2(52.0, 38.0), vec2(26.0, 2.0)) || inside(p, vec2(4.0, 67.0), vec2(21.0, 1.0));
+  c = shade ? c * 0.6 : c;
+
+  // Flowers in the color of the ripe field.
+  for (int i = 0; i < 4; i++) {
+    vec2 f = p - (i == 0 ? vec2(28.0, 9.0) : i == 1 ? vec2(62.0, 57.0) : i == 2 ? vec2(58.0, 62.0) : vec2(26.0, 24.0));
+    c = abs(f.x) + abs(f.y) == 1.0 ? WHEAT : f == vec2(0.0) ? uAccent : f == vec2(0.0, 2.0) ? uGlow * 0.72 : c;
+  }
+
+  // The border of the lawn is a darker green, and thicker below.
+  bool rim = !lawn(p + vec2(1.0, 0.0)) || !lawn(p - vec2(1.0, 0.0)) || !lawn(p + vec2(0.0, 1.0)) || !lawn(p - vec2(0.0, 1.0)) || !lawn(p + vec2(0.0, 2.0));
+  return vec4(rim ? uGlow * 0.5 : c, 1.0);
 }
 #endif
 `

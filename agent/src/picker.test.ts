@@ -110,7 +110,7 @@ describe('createStylePicker', () => {
     )
     expect(
       [...root.querySelectorAll('.group')].map((group) => group.querySelectorAll('.card').length),
-    ).toEqual([40, 10, 30])
+    ).toEqual([40, 10, 40])
     expect(picker.artStyle).toBe('sumi')
     expect(chosen()).toEqual(['sumi'])
     expect(entries()).toEqual(['sumi'])
@@ -154,10 +154,10 @@ describe('createStylePicker', () => {
     }
 
     find('ZELDA')
-    expect(shown()).toEqual(['toon'])
+    expect(shown()).toEqual(['toon', 'meadow'])
     expect(entries()).toEqual(['toon'])
-    expect(groups()).toEqual([true, false, false])
-    expect(status.textContent).toBe('Styles found: 1')
+    expect(groups()).toEqual([true, false, true])
+    expect(status.textContent).toBe('Styles found: 2')
 
     find('balatro')
     expect(shown()).toEqual(['vortex'])
@@ -253,8 +253,8 @@ describe('createStylePicker', () => {
     expect(press('ArrowUp')).toBe('original')
     expect(press('ArrowUp')).toBe('original')
     expect(press('ArrowLeft')).toBe('original')
-    expect(press('End')).toBe('heist')
-    expect(press('ArrowRight')).toBe('heist')
+    expect(press('End')).toBe('homestead')
+    expect(press('ArrowRight')).toBe('homestead')
     expect(press('Home')).toBe('original')
     expect(press('a')).toBe('original')
 
@@ -286,7 +286,7 @@ describe('createStylePicker', () => {
     const { card } = look(picker)
     const sight = FakeObserver.latest
     const drawn = () => draw.mock.calls.map(([{ figure }]) => `${figure.shape} ${figure.artStyle}`)
-    expect(sight.observe).toHaveBeenCalledTimes(81)
+    expect(sight.observe).toHaveBeenCalledTimes(91)
     clock.tick(5)
     expect(draw).not.toHaveBeenCalled()
 

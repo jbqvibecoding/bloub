@@ -39,6 +39,16 @@ const PALETTES: Partial<Record<AgentArtStyle, readonly string[]>> = {
   ricepaper: ['#2e9be6', '#e8dfc8', '#6d5b43', '#1a1712'],
   marginalia: ['#b53226', '#2f5382', '#c7963b', '#e8d7b4'],
   heist: ['#d71648', '#e9a1ac', '#0b0405', '#fefcf7'],
+  meadow: ['#8db06f', '#3c563d', '#3f7fb5', '#e4edd6'],
+  matinee: ['#c8243a', '#3d5ba8', '#f2e6c8', '#1c1a1a'],
+  lookout: ['#f5a83d', '#df5831', '#6e2b42', '#2b1822'],
+  astrolabe: ['#d98c96', '#6aa8b8', '#f2ece1', '#424a56'],
+  brazier: ['#d9342b', '#e8a94b', '#31b889', '#181016'],
+  belfry: ['#1b2a44', '#4a6a8f', '#cfe3f0', '#0d1018'],
+  mirage: ['#d7a36c', '#be6938', '#9e2b25', '#f9efdf'],
+  penrose: ['#df6b74', '#4ba8b0', '#7e7bc7', '#e2e8ee'],
+  glade: ['#38a2af', '#276e61', '#b8eae2', '#0b262a'],
+  homestead: ['#e8ad32', '#4d8e34', '#8d3a19', '#b36f28'],
 }
 
 /** The bodies of all loops in a shader. */
@@ -79,14 +89,14 @@ function findDerivatives(source: string): RegExp {
 }
 
 describe('ART_STYLES', () => {
-  it('lists the original look, 40 styles of games, 10 general ones and 30 further ones', () => {
+  it('lists the original look, 40 styles of games, 10 general ones and 40 further ones', () => {
     const groups = ART_STYLE_IDS.map((id) => ART_STYLES[id].group)
 
     expect(groups).toEqual([
       'original',
       ...Array(40).fill('game'),
       ...Array(10).fill('general'),
-      ...Array(30).fill('more'),
+      ...Array(40).fill('more'),
     ])
     expect(ART_STYLE_IDS[0]).toBe('original')
     expect(Object.keys(LOOKS)).toEqual(ART_STYLE_IDS.slice(1))

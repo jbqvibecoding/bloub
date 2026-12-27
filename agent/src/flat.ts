@@ -394,7 +394,7 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
   const style = look?.flat ?? {}
   const line = pick(style.line, palette)
   const sheet = pick(style.sheet, palette)
-  const shapes: FlatShape[] = look?.lens && look.zoom ? drawTile(palette) : []
+  const shapes: FlatShape[] = look?.tile ? drawTile(palette) : []
 
   // Thin lines vanish in the smallest pictures.
   const thickness = detail ? 1 : 1.3

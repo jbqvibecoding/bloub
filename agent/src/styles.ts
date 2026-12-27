@@ -165,6 +165,26 @@ type AgentArtStyle =
   | 'marginalia'
   /** Black, white and red scraps with torn edges, none of them straight. */
   | 'heist'
+  /** A blue figure in hard cel shading on a windy hill, before paler and paler ridges. */
+  | 'meadow'
+  /** A flat red figure with hose arms and white gloves, on scratched film before circus tents. */
+  | 'matinee'
+  /** A dark hiker before a low sun, with ridges and pines in flat bands of dusk. */
+  | 'lookout'
+  /** Thin pencil lines and a bleeding wash on bare paper, before a huge astrolabe. */
+  | 'astrolabe'
+  /** A red warrior in heavy black ink, with a gold shield between two ghost fires. */
+  | 'brazier'
+  /** A black hood with a pale face on an iron bridge, before bell towers in the mist. */
+  | 'belfry'
+  /** A plain red robe with a scarf, before a low sun over wide dunes. */
+  | 'mirage'
+  /** A marble figure on floating stairs and arches that meet where they cannot. */
+  | 'penrose'
+  /** A glowing white body without details, deep in a dark green forest. */
+  | 'glade'
+  /** A plump farmer in large pixels, between wheat, a fence and a red roof. */
+  | 'homestead'
 
 interface ArtStyle {
   /** English name. */
@@ -583,6 +603,56 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     label: 'Cut-out heist poster',
     group: 'more',
     keywords: ['Persona 5 Royal', 'pop art', 'manga', 'collage', 'stylish'],
+  },
+  meadow: {
+    label: 'Windy meadow',
+    group: 'more',
+    keywords: ['The Legend of Zelda: Breath of the Wild', 'cel shading', 'grass', 'windmill', 'adventure'],
+  },
+  matinee: {
+    label: 'Circus matinee',
+    group: 'more',
+    keywords: ['Cuphead', 'rubber hose', '1930s', 'circus', 'film grain'],
+  },
+  lookout: {
+    label: 'Sunset lookout',
+    group: 'more',
+    keywords: ['Firewatch', 'silhouettes', 'dusk', 'mountains', 'cable car'],
+  },
+  astrolabe: {
+    label: 'Astrolabe sketch',
+    group: 'more',
+    keywords: ['GRIS', 'watercolor', 'pencil', 'geometry', 'arches'],
+  },
+  brazier: {
+    label: 'Ghost-fire warrior',
+    group: 'more',
+    keywords: ['Hades', 'comic', 'helmet', 'shield', 'underworld'],
+  },
+  belfry: {
+    label: 'Belfry in the mist',
+    group: 'more',
+    keywords: ['Hollow Knight', 'silhouettes', 'fog', 'bells', 'melancholy'],
+  },
+  mirage: {
+    label: 'Backlit dunes',
+    group: 'more',
+    keywords: ['Journey', 'desert', 'sun', 'scarf', 'minimal'],
+  },
+  penrose: {
+    label: 'Stairs in the clouds',
+    group: 'more',
+    keywords: ['Monument Valley', 'isometric', 'Escher', 'architecture', 'pastel'],
+  },
+  glade: {
+    label: 'Glowing glade',
+    group: 'more',
+    keywords: ['Ori and the Blind Forest', 'glow', 'mushrooms', 'woods', 'light'],
+  },
+  homestead: {
+    label: 'Homestead pixels',
+    group: 'more',
+    keywords: ['Stardew Valley', 'pixel art', 'farming', 'wheat', 'straw hat'],
   },
 }
 
