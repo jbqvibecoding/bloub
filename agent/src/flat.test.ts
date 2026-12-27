@@ -192,6 +192,19 @@ it('makes eyes cover whole pixels when they are large', () => {
     expect((right - left) * sx).toBeGreaterThan(0.99)
     expect((bottom - top) * sy).toBeGreaterThan(0.99)
   }
+
+  // The far eye of a turned head is a little narrower. A pixel more or less would look like a wink.
+  const turned = eyes.slice(STATE_IDS.indexOf('thinking') * 2).slice(0, 2)
+  const real = turned.map(({ box }) => (box![2] - box![0]) / (FULL.size * UNIT))
+
+  for (let grid = 30; grid * Math.abs(real[0]! - real[1]!) < 0.75; grid++) {
+    setTransform.mockClear()
+    paintPixels(context as never, turned, FULL, 400, grid)
+    const [first, , second] = setTransform.mock.calls
+    const widths = [first, second].map((call, i) => Math.round(real[i]! * FULL.size * UNIT * call![0]))
+
+    expect(widths[0], String(grid)).toBe(widths[1])
+  }
 })
 
 it('leaves art styles out of a one-color drawing', () => {

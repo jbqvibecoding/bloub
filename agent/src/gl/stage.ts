@@ -1,13 +1,15 @@
 import { clamp } from '@meowsora/bloub-core/internal'
+import { countCells, measureEyes } from '../cells.js'
 import { EXPOSURE, FIRST_SNORE, POM, STALK } from '../pose.js'
 import { fit, mixRgb, parseHex, toLch } from '../ramp.js'
 import { RecentCache } from './cache.js'
 import { MAP_SIZE, createBodyMap, measureHull } from './map.js'
 import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
 import { draftProgram, finishProgram, isBuilt } from './program.js'
-import { BLOCK_STRIDE, FACET_STRIDE, cutFacets, stackBlocks } from './solids.js'
+import { BLOCK_STRIDE, FACET_STRIDE, cutFacets, findFloor, stackBlocks } from './solids.js'
 import { listPrograms } from './styles/index.js'
 import { Targets, filterTexture } from './targets.js'
+import type { EyeSpan } from '../cells.js'
 import type { Figure } from '../figure.js'
 import type { Look } from '../looks.js'
 import type { Pose, WirePose } from '../pose.js'
@@ -335,6 +337,7 @@ class StyleStage {
     this.#read(at, picture)
     this.#shade(at, palette.coat)
     gl.uniform1f(at('uCellSize'), cell)
+    this.#countEyes(at, look, measureEyes(pose, view.scale / cell))
     gl.uniform2f(at('uOrigin'), view.x, view.height - view.y)
     gl.uniform1i(at('uFine'), fine)
     const colors = listColors(look, palette)
@@ -490,8 +493,40 @@ class StyleStage {
     )
     gl.uniform1f(body('uPart'), PARTS.body)
     this.#shade(body, palette.coat)
+    this.#passSquares(body, shot)
     gl.bindVertexArray(array)
     gl.drawArraysInstanced(gl.TRIANGLES, 0, look.studs ? 24 : 18, count)
+  }
+
+  /** Choose the squares that draw the eyes on blocks. Where they would be tiny, eyes are smooth. */
+  #passSquares(at: Locate, { pose, look, view }: Shot) {
+    const { cell, square } = look.blocks!
+
+    if (square * view.scale < 1.6) {
+      this.#gl.uniform2f(at('uSquare'), 0, 0)
+
+      return
+    }
+
+    const [width, height] = cell
+    const least = Math.max(square, 2 / view.scale)
+    const w = width / Math.max(Math.round(width / least), 1)
+    const h = height / Math.max(Math.round(height / least), 1)
+    this.#gl.uniform2f(at('uSquare'), w, h)
+    this.#countEyes(
+      at,
+      look,
+      pose.eyes.map((eye) => ({
+        x: eye.x / w,
+        width: eye.width * Math.hypot(eye.ax / w, eye.ay / h),
+        height: eye.height * Math.hypot(eye.bx / w, eye.by / h),
+      })),
+    )
+  }
+
+  /** Pass how many cells each eye covers. */
+  #countEyes(at: Locate, { growth = 0.1 }: Look, eyes: readonly EyeSpan[]) {
+    this.#gl.uniform2fv(at('uEyeCells'), countCells(eyes, growth).flat())
   }
 
   #drawFacetWires(shot: Shot, small: View) {
@@ -624,6 +659,7 @@ class StyleStage {
 
     if (look.blocks) {
       gl.uniform3fv(at('uCell'), look.blocks.cell)
+      gl.uniform2f(at('uCorner'), -look.blocks.cell[0] / 2, findFloor(figure))
       gl.uniform2f(at('uLean'), LEAN.x, LEAN.y)
     }
 

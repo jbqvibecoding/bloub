@@ -106,6 +106,13 @@ function cutFacets(figure: Figure, { corners, rings, jitter }: FacetOptions): Fl
 interface BlockOptions {
   /** Width, height and depth of a block, in body units. */
   cell: readonly [number, number, number]
+  /** Size of the squares on a block that draw the eyes, in body units. */
+  square: number
+}
+
+/** Height of the floor below the middle of a body, where the lowest row of blocks stands. */
+function findFloor({ radii, y }: Figure): number {
+  return y + radiusAtAngle(radii, TAU / 4)
 }
 
 /**
@@ -127,7 +134,7 @@ function stackBlocks(figure: Figure, { cell: [w, h, d] }: BlockOptions): Float32
   }
 
   // Rows sit on the floor, so the lowest one is whole.
-  const lowest = middle + radiusAtAngle(radii, TAU / 4) - h / 2
+  const lowest = findFloor(figure) - h / 2
 
   function solid(i: number, j: number, k: number) {
     const x = i * w
@@ -196,5 +203,5 @@ function stackBlocks(figure: Figure, { cell: [w, h, d] }: BlockOptions): Float32
   return new Float32Array(blocks.flat())
 }
 
-export { BLOCK_STRIDE, FACET_STRIDE, cutFacets, stackBlocks }
+export { BLOCK_STRIDE, FACET_STRIDE, cutFacets, findFloor, stackBlocks }
 export type { BlockOptions, FacetOptions }

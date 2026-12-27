@@ -1,7 +1,7 @@
 import { DEPTH } from '../../body.js'
 import { WIRE_POINTS } from '../../pose.js'
 import { BODY, HEADER, NOISE } from '../shaders.js'
-import { EYES } from './scene.js'
+import { CELL_EYES, EYES } from './scene.js'
 
 const COMMON = `
 uniform vec3 uLight;
@@ -161,12 +161,14 @@ const BLOCK_SIDES = `${CORNER}
 #define LEAN_AT 0.32
 
 uniform vec3 uCell;
+uniform vec2 uCorner;
 uniform vec2 uLean;
 out vec2 vUv;
 out vec2 vAt;
 out float vShade;
 flat out ivec2 vFace;
 flat out vec4 vBlock;
+flat out vec2 vLayer;  // a corner that all fronts in the same depth share
 
 // Corner of a side of a cube: the top, the right side or the front.
 vec3 cubeCorner(int face, vec2 c) {
@@ -216,6 +218,7 @@ void main() {
   vAt = p;
   vFace = ivec2(face, open);
   vBlock = vec4(aBlock.y, aBlock.w, aInfo.zw);
+  vLayer = uCorner + lean * (aBlock.z + uCell.z * 0.5 - LEAN_AT);
   gl_Position = shown ? project(deform(p)) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 `
@@ -243,22 +246,25 @@ void main() {
   vAt = p;
   vFace = ivec2(face, 7);
   vBlock = vec4(9.0, hash(vec2(float(gl_InstanceID), 3.0)), 6.0, 1.0);
+  vLayer = uCorner;
   gl_Position = face > 2 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p * uView.xy + uView.zw, 0.0, 1.0);
 }
 `
 
-const BLOCK_FRAGMENT = `${HEADER}${NOISE}${COMMON}${EYES}
+const BLOCK_FRAGMENT = `${HEADER}${NOISE}${COMMON}${CELL_EYES}
 uniform vec3 uFelt;
 uniform vec3 uFeltShade;
 uniform float uPart;
 uniform float uPx;
 uniform vec3 uCell;
+uniform vec2 uSquare;
 uniform float uCenter;
 in vec2 vUv;
 in vec2 vAt;
 in float vShade;
 flat in ivec2 vFace;
 flat in vec4 vBlock;
+flat in vec2 vLayer;
 out vec4 color;
 
 void main() {
@@ -346,18 +352,35 @@ void main() {
 
   if (face == 2 && uPart < 0.5) {
     // The eyes are painted on the front in small squares, or smoothly where squares would be tiny.
-    bool fine = EYE_CELL * uPx < 1.6;
-    vec2 cells = max(floor(uCell.xy / max(EYE_CELL, 2.0 / uPx) + 0.5), 1.0);
-    vec2 middle = fine ? vAt : vAt - (fract(vUv * cells) - 0.5) / cells * uCell.xy;
-    Eye e = eyes(middle);
-    float inside = fine ? clamp(0.5 - e.d * uPx, 0.0, 1.0) : step(e.d, 0.004);
+    bool fine = uSquare.x <= 0.0;
+    vec2 square = max(uSquare, vec2(1e-3));
+    vec2 at = floor((vAt - vLayer) / square) + 0.5;
 
-    if (inside > 0.0 && e.alpha > 0.3) {
-      vec2 u = e.q / max(e.extent, vec2(0.02));
-      float low = step(0.75, dot(u, vec2(0.6, 0.55)));
+    for (int i = 0; i < 2; i++) {
+      if (uShape[i].y <= 0.3) {
+        continue;
+      }
+
+      vec2 u;
+      float inside;
+
+      if (fine) {
+        Eye e = eye(vAt, i);
+        u = e.q / max(e.extent, vec2(0.02));
+        inside = clamp(0.5 - e.d * uPx, 0.0, 1.0);
+      } else {
+        vec2 middle = (uPlace[i].xy - vLayer) / square;
+        CellEye e = findCellEye(i, middle, uAxes[i].xy / square, uAxes[i].zw / square);
+        u = (at - e.middle) * 2.0 / uEyeCells[i];
+        inside = step(cellEye(e, i, at - e.middle), FULL);
+      }
+
+      // An eye of one or two rows stays in one color, so its curve is clear.
+      bool plain = !fine && uEyeCells[i].y < 2.5;
+      float low = plain ? 0.0 : step(0.75, dot(u, vec2(0.6, 0.55)));
       vec3 paint = mix(uFelt, uFeltShade, low * 0.5) * mix(0.9, 1.0, vShade);
 #ifdef CRAFT
-      float open = step(0.75, e.extent.y / max(e.extent.x, 0.01));
+      float open = step(0.75, uPlace[i].w / max(uPlace[i].z, 0.02));
       paint = mix(paint, uInk, step(abs(u.x), 0.55) * step(abs(u.y - 0.1), 0.5) * open);
 #endif
       c = mix(c, paint, inside);

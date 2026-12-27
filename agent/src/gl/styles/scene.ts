@@ -80,6 +80,48 @@ Eye eyes(vec2 p) {
 }
 `
 
+/** Finds the eyes on a grid of cells. */
+const CELL_EYES = `${EYES}
+// How far a cell may stick out of an eye. Coarse eyes get square corners.
+#ifndef FULL
+#define FULL 0.1
+#endif
+
+uniform vec2 uEyeCells[2];  // width and height
+
+struct CellEye {
+  vec2 middle;
+  vec2 lean;    // how far the next row moves to the side, and the next column down
+  vec2 across;  // cells per unit
+};
+
+// Eyes cover whole cells, so both look alike wherever they are. The middle of an eye lies
+// in the middle of a cell when it is an odd number of cells wide, and between two otherwise.
+CellEye findCellEye(int i, vec2 middle, vec2 right, vec2 down) {
+  CellEye e;
+  e.lean = clamp(vec2(down.x / max(down.y, 0.01), right.y / max(right.x, 0.01)), -0.6, 0.6);
+  e.across = vec2(length(right), length(down));
+  vec2 odd = mod(uEyeCells[i], 2.0) * 0.5;
+  e.middle = floor(middle - odd + 0.5) + odd;
+  return e;
+}
+
+// Distance to an eye in cells. The offset from its middle is in cells as well.
+float cellEye(CellEye e, int i, vec2 o) {
+  // A tilt moves whole rows and columns, so the edges stay clean.
+  o.x -= floor(e.lean.x * o.y + 0.5);
+  o.y -= floor(e.lean.y * o.x + 0.5);
+
+  // So does a curve. Even a slight one shows, because it tells a smile from a closed eye.
+  float curve = uShape[i].x * e.across.y;
+  float rise = abs(curve) < 0.4 ? 0.0 : max(floor(abs(curve) + 0.5), 1.0);
+  float u = min(abs(o.x) * 2.0 / max(uEyeCells[i].x - 1.0, 1.0), 1.0);
+  o.y += sign(curve) * (floor(rise * (1.0 - u * u) + 0.5) - floor(rise * 0.45 + 0.5));
+  vec2 lid = vec2(uShape[i].z, uShape[i].w * e.across.y / max(e.across.x, 0.01));
+  return eyeDistance(o, uEyeCells[i] * 0.5, 0.0, lid);
+}
+`
+
 /** Finds the place on an antenna wire. */
 const WIRES = `
 uniform vec4 uPoints[${WIRE_POINTS}];
@@ -314,4 +356,4 @@ vec4 drawShadow(vec2 q) {
 }
 `
 
-export { EYES, PLACE, SCENE, SCENE_MAIN, SCENE_VERTEX, SOFT_SHADOW, WIRES }
+export { CELL_EYES, EYES, PLACE, SCENE, SCENE_MAIN, SCENE_VERTEX, SOFT_SHADOW, WIRES }

@@ -1,4 +1,5 @@
 import { clamp, closedPath, lerp, r2, radiusAtAngle } from '@meowsora/bloub-core/internal'
+import { countCells } from './cells.js'
 import { blendRamp, mixRgb, parseHex, toHex, toLch } from './ramp.js'
 import { EXPOSURE, WIRE_POINTS, deform } from './pose.js'
 import type { Point } from '@meowsora/bloub-core/internal'
@@ -475,9 +476,8 @@ function paintFlat(
 }
 
 /** Scale and offset that make an eye cover whole cells, so both eyes look alike anywhere. */
-function settle(from: number, to: number, start: number, scale: number): [number, number] {
+function settle(from: number, to: number, start: number, scale: number, count: number): [number, number] {
   const size = Math.max(to - from, 0.01)
-  const count = Math.max(Math.round(size * scale), 1)
   const middle = (from + to) / 2
   const odd = (count % 2) / 2
 
@@ -507,10 +507,24 @@ function paintPixels(
   canvas.height = grid
   context.imageSmoothingEnabled = false
 
+  const eyes = shapes.filter(({ box }) => box)
+  const counts = countCells(
+    eyes.map(({ box: [left, top, right, bottom] = [0, 0, 0, 0] }) => ({
+      x: ((left + right) / 2) * scale,
+      width: (right - left) * scale,
+      height: (bottom - top) * scale,
+    })),
+  )
+
   for (const shape of shapes) {
     const { box } = shape
-    const [sx, x] = box ? settle(box[0], box[2], framing.x, scale) : [scale, -framing.x * UNIT * scale]
-    const [sy, y] = box ? settle(box[1], box[3], framing.y, scale) : [scale, -framing.y * UNIT * scale]
+    const [columns, rows] = counts[eyes.indexOf(shape)] ?? [1, 1]
+    const [sx, x] = box
+      ? settle(box[0], box[2], framing.x, scale, columns)
+      : [scale, -framing.x * UNIT * scale]
+    const [sy, y] = box
+      ? settle(box[1], box[3], framing.y, scale, rows)
+      : [scale, -framing.y * UNIT * scale]
 
     // A cell belongs to a shape or it does not, so colors never mix along an edge. Eyes keep their
     // corners.

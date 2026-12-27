@@ -67,6 +67,8 @@ interface Look {
   }
   /** Pixels across the picture. */
   grid?: number
+  /** Cells that eyes gain where they consist of whole ones, so they stay clear. 0.1 when omitted. */
+  growth?: number
   /** Shades of the coat that pixels may have. Seven when omitted. */
   tones?: 3 | 4 | 5 | 7
   /** Four fixed shades from light to dark, while the app chooses no color. */
@@ -129,9 +131,9 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       LIFT: 1.1,
       SOCKET: 1,
       FULL: 0.3,
-      GROWTH: 0,
     },
     grid: 42,
+    growth: 0,
     tones: 4,
     margin: 0.05,
     flat: {
@@ -611,11 +613,11 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     settings: {
       CRAFT: 1,
-      EYE_CELL: 0.034,
       ROD_SIZE: 1.85,
     },
     blocks: {
       cell: [0.272, 0.272, 0.272],
+      square: 0.034,
     },
     margin: 0.05,
   },
@@ -713,9 +715,9 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       SHADOW_GRAIN: 0,
       LIFT: 1.2,
       FULL: 0.42,
-      GROWTH: 0.65,
     },
     grid: 34,
+    growth: 0.65,
     tones: 3,
     margin: 0.05,
     flat: {
@@ -743,10 +745,10 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       LIFT: 1.05,
       VOLUME: 0.6,
       FULL: 0.3,
-      GROWTH: 0.3,
       HALO: 0.55,
     },
     grid: 46,
+    growth: 0.3,
     shades: ['#c4d64a', '#8fae22', '#3f7434', '#15381c'],
     flat: {
       line: 'ink',
@@ -881,10 +883,10 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     settings: {
       BRICK: 1,
-      EYE_CELL: 0.02,
     },
     blocks: {
       cell: [0.21, 0.19, 0.21],
+      square: 0.02,
     },
     studs: true,
     margin: 0.04,
@@ -1089,9 +1091,9 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       LIFT: 1.1,
       SOCKET: 1,
       FULL: 0.3,
-      GROWTH: 0,
     },
     grid: 52,
+    growth: 0,
     tones: 5,
     flat: {
       line: 'ink',
@@ -1111,11 +1113,9 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     inks: {
       paper: '#ffffff',
     },
-    settings: {
-      EYE_CELL: 0.052,
-    },
     blocks: {
       cell: [0.155, 0.155, 0.155],
+      square: 0.052,
     },
     margin: 0.04,
   },

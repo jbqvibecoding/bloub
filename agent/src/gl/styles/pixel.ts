@@ -1,5 +1,5 @@
 import { BODY, HEADER, NOISE } from '../shaders.js'
-import { EYES, PLACE, WIRES } from './scene.js'
+import { CELL_EYES, PLACE, WIRES } from './scene.js'
 
 const QUAD_VERTEX = `${HEADER}
 void main() {
@@ -46,8 +46,11 @@ float luma(vec3 c) {
 }
 `
 
+// Cells of an eye have a slightly lower alpha than those of the body, so later steps know them.
+const EYE_ALPHA = '\n#define EYE_ALPHA 0.99\n'
+
 /** Averages a picture into cells and gives each one a color of the palette. */
-const CELLS_FRAGMENT = `${HEADER}${BAYER}${BODY}${PLACE}${EYES}
+const CELLS_FRAGMENT = `${HEADER}${EYE_ALPHA}${BAYER}${BODY}${PLACE}${CELL_EYES}
 uniform sampler2D uPicture;
 uniform int uFine;
 uniform float uCellSize;
@@ -64,24 +67,6 @@ out vec4 color;
 #define VOLUME 0.3
 #endif
 
-// How far a cell may stick out of an eye. Coarse eyes get square corners.
-#ifndef FULL
-#define FULL 0.1
-#endif
-
-// Cells that small eyes gain, so they stay clear.
-#ifndef GROWTH
-#define GROWTH 0.1
-#endif
-
-// Distance to an eye in cells. The offset from its middle is in cells as well.
-float cellEye(vec2 o, int i, vec2 lean, vec2 across, vec2 extent) {
-  // A tilt moves whole rows and columns, so the edges stay clean.
-  o.x -= floor(lean.x * o.y + 0.5);
-  o.y -= floor(lean.y * o.x + 0.5);
-  return eyeDistance(o / across, extent, uShape[i].x, uShape[i].zw) * across.y;
-}
-
 void main() {
   ivec2 cell = ivec2(gl_FragCoord.xy);
   vec4 sum = vec4(0.0);
@@ -96,8 +81,6 @@ void main() {
   float bulk = luma(sum.rgb);
   vec2 v = (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx;
 
-  // Eyes cover whole cells, so both look alike wherever they are. The middle of an eye lies
-  // in the middle of a cell when it is an odd number of cells wide, and between two otherwise.
   float unit = uPx / uCellSize;
 
   for (int i = 0; i < 2; i++) {
@@ -109,18 +92,16 @@ void main() {
     vec2 middle = deform(place);
     vec2 right = (deform(place + uAxes[i].xy * 0.02) - middle) * 50.0 * unit;
     vec2 down = (deform(place + uAxes[i].zw * 0.02) - middle) * 50.0 * unit;
-    vec2 lean = clamp(vec2(down.x / max(down.y, 0.01), right.y / max(right.x, 0.01)), -0.6, 0.6);
-    vec2 across = vec2(length(right), length(down));
-    vec2 count = max(floor(uPlace[i].zw * across + GROWTH + 0.5), 1.0);
-    vec2 extent = count * 0.5 / across;
-    vec2 odd = mod(count, 2.0) * 0.5;
-    middle = floor(middle * unit + uOrigin * vec2(1.0, -1.0) / uCellSize - odd + 0.5) + odd;
-    vec2 o = gl_FragCoord.xy * vec2(1.0, -1.0) - middle;
-    float d = cellEye(o, i, lean, across, extent);
+    vec2 corner = uOrigin * vec2(1.0, -1.0) / uCellSize;
+    CellEye e = findCellEye(i, middle * unit + corner, right, down);
+    vec2 o = gl_FragCoord.xy * vec2(1.0, -1.0) - e.middle;
+    float d = cellEye(e, i, o);
 
     if (d < FULL) {
-      vec2 u = o * 2.0 / count;
-      color = vec4(u.y > 0.55 && u.x > 0.1 ? mix(uFelt, uFeltShade, 0.5) : uFelt, 1.0);
+      // An eye of one or two rows stays in one color, so its curve is clear.
+      vec2 u = o * 2.0 / uEyeCells[i];
+      bool low = u.y > 0.55 && u.x > 0.1 && uEyeCells[i].y > 2.5;
+      color = vec4(low ? mix(uFelt, uFeltShade, 0.5) : uFelt, EYE_ALPHA);
       return;
     }
 
@@ -132,7 +113,7 @@ void main() {
     }
 #endif
 #ifdef SOCKET
-    if (cellEye(o - 1.0, i, lean, across, extent) < FULL) {
+    if (cellEye(e, i, o - 1.0) < FULL) {
       color = vec4(uDeep, 1.0);
       return;
     }
@@ -238,7 +219,7 @@ void main() {
 `
 
 /** Cleans the outline of the cells and draws a line around them. */
-const EDGE_FRAGMENT = `${HEADER}${BAYER}
+const EDGE_FRAGMENT = `${HEADER}${EYE_ALPHA}${BAYER}
 uniform sampler2D uPicture;
 uniform vec2 uCells;
 uniform vec3 uInk;
@@ -290,8 +271,8 @@ void main() {
   float within = min(min(up, down), min(left, right));
   bool thin = slim(here) > 0.5;
 
-  // A lone color among others is noise as well.
-  if (within > 0.5 && !thin) {
+  // A lone color among others is noise as well, except at the ends of a thin eye.
+  if (within > 0.5 && here.a > EYE_ALPHA + 0.005) {
     vec3 c = here.rgb;
     bool alone = c != above.rgb && c != below.rgb && c != before.rgb && c != after.rgb;
 
