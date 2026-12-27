@@ -226,8 +226,15 @@ void main() {
   Wire w = wire(v);
   float radius = max(uWire.y, 0.56 / unit);
 
+#ifdef LOGBOOK
+  // Dots are kept for light and shade, so a fading part is either there or not.
+  float least = 0.5;
+#else
   // Fading parts lose one cell after the other.
-  if (w.d + uWire.y > radius || uWire.z < 0.5 + bayer(ivec2(gl_FragCoord.xy)) * 0.9) {
+  float least = 0.5 + bayer(ivec2(gl_FragCoord.xy)) * 0.9;
+#endif
+
+  if (w.d + uWire.y > radius || uWire.z < least) {
     discard;
   }
 

@@ -62,7 +62,9 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
   switch (look.engine) {
     case 'pixel':
       return {
-        wires: [SCENE_VERTEX, CELL_WIRE_FRAGMENT],
+        wires: look.settings?.LOGBOOK
+          ? adapt(SCENE_VERTEX, CELL_WIRE_FRAGMENT)
+          : [SCENE_VERTEX, CELL_WIRE_FRAGMENT],
         cells: adapt(QUAD_VERTEX, CELLS_FRAGMENT),
         edges: adapt(QUAD_VERTEX, EDGE_FRAGMENT),
         show: adapt(QUAD_VERTEX, PIXEL_FRAGMENT),
