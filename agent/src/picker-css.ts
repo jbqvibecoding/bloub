@@ -130,6 +130,7 @@ input::placeholder {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -209,6 +210,12 @@ input::placeholder {
   margin-left: -33px;
 }
 
+.scene .thumb canvas {
+  width: 92px;
+  height: 92px;
+  margin-left: -46px;
+}
+
 .drawn .thumb canvas {
   opacity: 1;
 }
@@ -227,10 +234,11 @@ input::placeholder {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-/* A check mark, for everyone who does not see the ring. */
+/* A check mark, for everyone who does not see the ring. It lies on top of the picture. */
 .card[aria-selected='true']::before {
   content: '';
   position: absolute;
+  z-index: 1;
   top: 8px;
   right: 8px;
   width: 18px;
@@ -242,6 +250,7 @@ input::placeholder {
 .card[aria-selected='true']::after {
   content: '';
   position: absolute;
+  z-index: 1;
   top: 11px;
   right: 14px;
   width: 6px;

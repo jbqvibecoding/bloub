@@ -311,6 +311,23 @@ describe('createStylePicker', () => {
     expect(drawn().sort()).toEqual(['cloud knit', 'cloud sumi'])
   })
 
+  it('draws scenes a little smaller, so they fit into their cards', () => {
+    const clock = manualClock()
+    const renderer = {
+      canvas: document.createElement('canvas'),
+      prepare: () => true,
+      draw: () => true,
+      finish() {},
+    }
+    vi.spyOn(shared.pool, 'get').mockReturnValue(renderer as never)
+    const { card } = look(mount())
+    const ids = ['original', 'knit', 'marble', 'marginalia'] as const
+    FakeObserver.latest.show(ids.map(card))
+    clock.tick(5)
+    expect(ids.map((id) => card(id).querySelector('canvas')!.width)).toEqual([66, 104, 92, 92])
+    expect(ids.map((id) => card(id).classList.contains('scene'))).toEqual([false, false, true, true])
+  })
+
   it('replaces flat pictures once the browser can draw materials', () => {
     const clock = manualClock()
     const draw = vi.fn(() => true)

@@ -155,9 +155,14 @@ function writeName(element: HTMLElement, name: string) {
 
 function createCard(id: AgentArtStyle): Card {
   const wide = id === 'original'
+
+  // Most styles of this group paint a scene up to the edge of the picture, which has to fit into the card.
+  const scene = ART_STYLES[id].group === 'more'
   const canvas = create('canvas', '')
   const name = create('span', 'name')
-  const button = create('button', wide ? 'card wide' : 'card', create('span', 'thumb', canvas), name)
+  const button = create('button', 'card', create('span', 'thumb', canvas), name)
+  button.classList.toggle('wide', wide)
+  button.classList.toggle('scene', scene)
   button.type = 'button'
   button.tabIndex = -1
   button.dataset['id'] = id
@@ -169,7 +174,7 @@ function createCard(id: AgentArtStyle): Card {
     name,
     title: '',
     canvas,
-    size: wide ? 66 : 104,
+    size: wide ? 66 : scene ? 92 : 104,
     words: '',
     near: false,
     drawn: '',
