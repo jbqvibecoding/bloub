@@ -1601,6 +1601,10 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       PUPPET: 1,
     },
     back: true,
+    flat: {
+      line: 'ink',
+      width: 0.035,
+    },
   },
   // White panels in a patch of sun, some of them out of place.
   panels: {
@@ -1732,7 +1736,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     },
     settings: {
       ROD_STEPS: 6,
-      ROD_CASE: 0.024,
+      ROD_CASE: 0.032,
       CRYSTAL: 1,
       RIM: 0.95,
     },

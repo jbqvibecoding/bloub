@@ -20,8 +20,9 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
   // Fluted glass in a brass frame. It lights the wall around it.
   float glow = 0.62 * exp(-max(e.far, 0.0) * 6.0) + 0.3 * exp(-max(e.far, 0.0) * 20.0);
   under.rgb = blend(under.rgb, uGlow * under.a, glow * e.alpha, 0.2);
-  under = over(ink(uInk, cover(e.d - 0.05)) * e.alpha, under);
-  under = over(ink(brass(0.62 - 2.4 * (e.q.x + e.q.y)), cover(e.d - 0.036)) * e.alpha, under);
+  float wide = rimmed(e);
+  under = over(ink(uInk, cover(e.d - 0.05 * wide)) * e.alpha, under);
+  under = over(ink(brass(0.62 - 2.4 * (e.q.x + e.q.y)), cover(e.d - 0.036 * wide)) * e.alpha, under);
   float flute = 0.5 + 0.5 * cos(e.q.x * 95.0);
   vec3 c = mix(uGlow, uFelt, 0.35 + 0.65 * smoothstep(0.0, 0.07, -e.d));
   c = mix(c, uGlow, 0.22 * flute * smoothstep(60.0, 130.0, uPx));
@@ -116,7 +117,10 @@ vec3 snow(float light, float seed) {
 }
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
-  under = over(ink(uInk * 0.45, cover(e.d - 0.045, 0.02)) * e.alpha, under);
+  // Dark air around the eyes keeps them apart from the snow on the hoops.
+  float air = 0.9 * smoothstep(0.15, 0.03, e.far) * e.alpha;
+  under.rgb = mix(under.rgb, uInk * 0.6 * under.a, air);
+  under = over(ink(uInk * 0.45, cover(e.d - 0.045 * rimmed(e), 0.02)) * e.alpha, under);
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = mix(uFelt, uAccent, 0.45 * smoothstep(-0.1, 1.3, dot(u, vec2(0.45, 0.6))));
   return over(ink(c, cover(e.d)) * e.alpha, under);
@@ -168,7 +172,8 @@ vec4 paintBody(Body b, float lit) {
   float frost = smoothstep(0.62, 0.05, b.z + 0.45 * (grain(q * 17.0) - 0.5) + 0.2 * (rough - 0.5));
   c = mix(c, snow(lit + 0.2, rough), frost * 0.8);
   float ledge = smoothstep(0.16, 0.0, abs(hoop - 0.02)) * smoothstep(0.25, 0.7, -away.y) * step(1.5, turn);
-  c = mix(c, snow(0.5, rough), smoothstep(0.45, 0.6, ledge * (0.55 + 0.7 * pile)));
+  ledge = smoothstep(0.45, 0.6, ledge * (0.55 + 0.7 * pile)) * mix(0.25, 1.0, detail(0.07));
+  c = mix(c, snow(0.5, rough), ledge);
   float cap = b.at.y - uTop - min(0.43, uFace.x - uTop - 0.32) - 0.2 * (pile - 0.5) - 0.2 * q.x * q.x;
   cap += 0.05 * sin(q.x * 19.0) * grain(vec2(q.x * 6.0, 2.0));
   c = mix(c, uInk * 0.5, 0.6 * cover(cap - 0.035, 0.03));
@@ -177,6 +182,7 @@ vec4 paintBody(Body b, float lit) {
 
   // The snow on the head is thicker than the iron under it.
   float thick = 0.045 * smoothstep(0.1, -0.12, cap) * (0.6 + 0.8 * pile);
+  c = mix(c, mix(uAccent, uPaper, 0.3), 0.7 * smoothstep(-0.05, 0.0, b.skin - thick));
   return ink(c, cover(b.skin - thick));
 }
 
@@ -255,9 +261,8 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = mix(uFelt, uFeltShade, 0.55 * smoothstep(-0.2, 1.4, dot(u, vec2(0.4, 0.7))));
   c = mix(c, mix(uFelt, uPaper, 0.45), 0.6 * smoothstep(0.024, 0.006, -e.d) * step(u.y, 0.35));
-  float open = smoothstep(0.55, 0.9, e.extent.y / max(e.extent.x, 0.01));
   float spark = cover(length((u - vec2(-0.3, -0.52)) * vec2(1.0, 0.8)) * e.extent.x - 0.026, 0.008);
-  c = mix(c, uPaper, spark * open * cover(e.d + 0.024, 0.008));
+  c = mix(c, uPaper, spark * opened(e) * cover(e.d + 0.024, 0.008));
   return over(ink(c, cover(e.d)) * e.alpha, under);
 }
 
@@ -419,7 +424,7 @@ float bristles(vec2 p, float seed) {
 }
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
-  under = over(ink(uInk, cover(e.d - 0.036)) * e.alpha, under);
+  under = over(ink(uInk, cover(e.d - 0.036 * rimmed(e))) * e.alpha, under);
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = u.x * 0.7 + u.y * 0.5 > 0.32 ? mix(uFelt, uGlow, 0.7) : uFelt;
   return over(ink(c, cover(e.d)) * e.alpha, under);
@@ -457,7 +462,8 @@ vec4 paintBody(Body b, float lit) {
   c = mix(c, uInk, 0.75 * cover(band - 0.026));
   c = mix(c, red, cover(band) * smoothstep(0.08, 0.2, dry + 0.4 - 0.45 * smoothstep(0.2, 1.0, q.x)));
 
-  // Light from behind draws the edge.
+  // Light from behind draws the edge. The dark side gets a thin one that the floor throws back.
+  c = trace(c, mix(uInk, uBase, 0.8), smoothstep(-0.034, -0.018, b.skin));
   float facing = dot(normalize(q + 1e-4), normalize(vec2(0.8, -0.6)));
   float edge = smoothstep(-0.06, -0.034, b.skin) * smoothstep(-0.3, 0.25, facing + 0.3 * (hair - 0.5));
   c = trace(c, uPaper, edge);
@@ -472,7 +478,7 @@ vec4 paintWire(Wire w, vec3 n, float lit) {
   vec3 c = mix(uBase, mix(uBase, uInk, 0.55), step(key + 0.3 * (hair - 0.5), -0.15));
   c = mix(c, mix(uTip, uPaper, 0.55), step(0.55 + 0.2 * (hair - 0.5), key) * (dark ? 0.6 : 1.0));
   c *= 0.92 + 0.16 * hair;
-  return over(ink(c, cover(w.d)), ink(dark ? uPaper : uInk, cover(w.d - 0.02)));
+  return over(ink(c, cover(w.d)), ink(dark ? uPaper : uInk, cover(w.d - (dark ? 0.028 : 0.02))));
 }
 
 vec4 drawBack() {
@@ -714,8 +720,9 @@ vec3 metal(vec3 c, float light) {
 }
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
-  under = over(ink(uInk, cover(e.d - 0.04)) * e.alpha, under);
-  under = over(ink(uBase * 1.2, cover(abs(e.d - 0.033) - 0.006)) * e.alpha * 0.8, under);
+  // The wallpaper is pale, so even a closed eye needs a clear rim.
+  under = over(ink(uInk, cover(e.d - 0.04 * max(rimmed(e), 0.65))) * e.alpha, under);
+  under = over(ink(uBase * 1.2, cover(abs(e.d - 0.033) - 0.006)) * e.alpha * 0.8 * opened(e), under);
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = u.x * 0.8 + u.y * 0.45 > 0.28 ? mix(uFelt, uAccent, 0.72) : uFelt;
   return over(ink(c, cover(e.d)) * e.alpha, under);
@@ -797,6 +804,7 @@ vec4 paintBody(Body b, float lit) {
   }
 
   c *= mix(0.7, 1.0, smoothstep(0.0, 0.2, b.z));
+  c = trace(c, uBase * 0.85, smoothstep(-0.026, -0.014, b.skin));
   return ink(clamp(c, 0.0, 1.0), cover(b.skin));
 }
 
@@ -805,7 +813,7 @@ vec4 paintWire(Wire w, vec3 n, float lit) {
   bool rod = uWire.x > uWire.y;
   vec3 c = metal(uBase, key + 0.25);
   c = rod && abs(fract(w.along / 0.16 + 0.2) - 0.5) < 0.08 ? metal(mix(uBase, uInk, 0.35), key + 0.25) : c;
-  return over(ink(c, cover(w.d)), ink(uInk, cover(w.d - 0.018)));
+  return over(ink(max(c, uBase * 0.56), cover(w.d)), ink(uInk, cover(w.d - 0.018)));
 }
 
 vec4 drawBack() {
@@ -943,11 +951,11 @@ const vec3 GRIP = vec3(0.827, 0.38, 0.039);
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
   // Lit windows with a thin frame.
-  under = over(ink(uInk * 0.5, cover(e.d - 0.05)) * e.alpha, under);
-  under = over(ink(uAccent, cover(abs(e.d - 0.034) - 0.007)) * e.alpha, under);
+  float open = opened(e);
+  under = over(ink(uInk * 0.5, cover(e.d - 0.05 * rimmed(e))) * e.alpha, under);
+  under = over(ink(uAccent, cover(abs(e.d - 0.034) - 0.007)) * e.alpha * open, under);
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = mix(uFelt, uAccent, 0.75 * smoothstep(-0.5, 1.2, u.y));
-  float open = smoothstep(0.55, 0.9, e.extent.y / max(e.extent.x, 0.01));
   float bars = min(abs(e.q.x), abs(e.q.y + e.extent.y * 0.3)) - 0.006;
   c = mix(c, uInk, cover(bars) * open * 0.55);
   return over(ink(c, cover(e.d)) * e.alpha, under);
@@ -1014,8 +1022,8 @@ vec4 paintBody(Body b, float lit) {
   vec3 leaf = uAccent * (0.5 + 0.5 * smoothstep(-0.4, 0.9, lit + 0.3 * sin(q.x * 8.0 - q.y * 5.0)));
   c = trace(c, leaf, gold);
 
-  // A thin edge of gold where the sky is, and none at the foot.
-  float edge = cover(abs(b.skin + 0.02) - 0.0075) * smoothstep(0.55, -0.35, q.y);
+  // A thin edge of gold where the sky is, and hardly any at the foot.
+  float edge = cover(abs(b.skin + 0.02) - 0.0075) * mix(0.36, 1.0, smoothstep(0.55, -0.35, q.y));
   c = trace(c, uAccent, edge);
   float near = smoothstep(0.55, 0.0, length(q - vec2(0.02, uTop - uCenter)));
   c = mix(c, uGlow, 0.28 * near * smoothstep(0.3, 0.9, 1.0 - b.z));
@@ -1092,6 +1100,16 @@ vec3 blend(vec3 a, vec3 b, float t, float soft) {
 vec3 trace(vec3 c, vec3 thread, float t) {
   float l = mix(luma(c), luma(thread), t);
   return t < 0.22 ? c : thread * l / max(luma(thread), 0.02);
+}
+
+// How far an eye is open, from 0 to 1.
+float opened(Eye e) {
+  return smoothstep(0.4, 1.0, e.extent.y / max(e.extent.x, 0.01));
+}
+
+// Share of the width of a rim. A full one around a closed eye would look like a frown.
+float rimmed(Eye e) {
+  return mix(0.32, 1.0, opened(e));
 }
 
 // A line around a distance of 0. It gets paler instead of thinner than a pixel.
