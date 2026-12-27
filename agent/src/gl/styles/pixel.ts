@@ -1,0 +1,441 @@
+import { BODY, HEADER, NOISE } from '../shaders.js'
+import { EYES, PLACE, WIRES } from './scene.js'
+
+const QUAD_VERTEX = `${HEADER}
+void main() {
+  gl_Position = vec4(vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0, 0.0, 1.0);
+}
+`
+
+/** Shows a finished picture as it is. */
+const COPY_FRAGMENT = `${HEADER}
+uniform sampler2D uPicture;
+out vec4 color;
+
+void main() {
+  color = texelFetch(uPicture, ivec2(gl_FragCoord.xy), 0);
+}
+`
+
+const BAYER = `
+float bayer(ivec2 p) {
+  int x = p.x & 7;
+  int y = p.y & 7;
+  int v = 0;
+
+  for (int i = 0; i < 3; i++) {
+    int a = x >> i & 1;
+    int b = y >> i & 1;
+    v |= (a ^ b) << (5 - i * 2) | b << (4 - i * 2);
+  }
+
+  return (float(v) + 0.5) / 64.0 - 0.5;
+}
+
+float luma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+`
+
+/** Averages a picture into cells and gives each one a color of the palette. */
+const CELLS_FRAGMENT = `${HEADER}${BAYER}${BODY}${PLACE}${EYES}
+uniform sampler2D uPicture;
+uniform int uFine;
+uniform float uCellSize;
+uniform vec2 uOrigin;
+uniform vec3 uLight;
+uniform vec3 uFelt;
+uniform vec3 uFeltShade;
+uniform vec3 uDeep;
+uniform vec3 uColors[9];
+uniform int uCount;
+out vec4 color;
+
+#ifndef VOLUME
+#define VOLUME 0.3
+#endif
+
+// How far a cell may stick out of an eye. Coarse eyes get square corners.
+#ifndef FULL
+#define FULL 0.12
+#endif
+
+void main() {
+  ivec2 cell = ivec2(gl_FragCoord.xy);
+  vec4 sum = vec4(0.0);
+
+  for (int y = 0; y < uFine; y++) {
+    for (int x = 0; x < uFine; x++) {
+      sum += texelFetch(uPicture, cell * uFine + ivec2(x, y), 0);
+    }
+  }
+
+  sum /= float(uFine * uFine);
+  float bulk = luma(sum.rgb);
+  vec2 v = (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx;
+
+  // Eyes sit on whole cells, so both look the same wherever they are.
+  float unit = uPx / uCellSize;
+
+  for (int i = 0; i < 2; i++) {
+    vec2 middle = deform(uPlace[i].xy) * unit + uOrigin * vec2(1.0, -1.0) / uCellSize;
+    vec2 shift = (floor(middle) + 0.5 - middle) / unit;
+    Eye e = eye(undeform(v - shift), i);
+
+    if (e.alpha > 0.4) {
+      if (e.d < FULL / unit) {
+        color = vec4(uFelt, 1.0);
+        vec2 u = e.q / max(e.extent, vec2(0.02));
+        color.rgb = u.y > 0.55 && u.x > 0.1 ? mix(uFelt, uFeltShade, 0.5) : uFelt;
+        return;
+      }
+
+#ifdef HALO
+      // Dark eyes keep a lighter edge, so they show on a dark side too.
+      if (e.d < 1.3 / unit) {
+        color = vec4(vec3(HALO), 1.0);
+        return;
+      }
+#endif
+#ifdef SOCKET
+      Eye f = eye(undeform(v - shift - vec2(1.0, 1.0) / unit), i);
+
+      if (f.d < FULL / unit) {
+        color = vec4(uDeep, 1.0);
+        return;
+      }
+#endif
+    }
+  }
+
+  // The contact shadow is black and see-through. Everything else is solid.
+  bool shadow = sum.a < 0.62 && bulk < 0.06 * sum.a + 0.004;
+
+  if (shadow) {
+    float dark = sum.a + bayer(cell) * SHADOW_GRAIN;
+
+    if (dark <= 0.13) {
+      discard;
+    }
+
+    color = vec4(0.0, 0.0, 0.0, 0.3);
+    return;
+  }
+
+  if (sum.a < 0.5) {
+    discard;
+  }
+
+  vec3 c = sum.rgb / sum.a;
+#ifdef LIFT
+  c = clamp((c - 0.5) * LIFT + 0.5, 0.0, 1.0);
+#endif
+
+  // Light the body as a ball. The material alone would look flat with so few colors.
+  vec2 p = undeform(v);
+  vec4 form = lookUp(p);
+
+  if (form.x < 0.0) {
+    float lit = dot(vec3(form.zw, sqrt(max(0.0, 1.0 - dot(form.zw, form.zw)))), uLight);
+    c *= 1.0 + VOLUME * (smoothstep(-0.35, 0.85, lit) * 1.7 - 1.0);
+  }
+
+  c += bayer(cell) * GRAIN;
+  vec3 best = c;
+  float least = 1e6;
+
+  for (int i = 0; i < 9; i++) {
+    if (i >= uCount) {
+      break;
+    }
+
+    vec3 d = c - uColors[i];
+    float l = luma(d);
+    float size = dot(d * d, vec3(0.3, 0.45, 0.25)) + l * l * 1.4;
+
+    if (size < least) {
+      least = size;
+      best = uColors[i];
+    }
+  }
+
+  color = vec4(best, 1.0);
+}
+`
+
+/** Draws an antenna wire in whole cells. Its alpha marks the cells for the outline. */
+const CELL_WIRE_FRAGMENT = `${HEADER}${BAYER}${WIRES}
+uniform float uPx;
+uniform float uCellSize;
+uniform vec2 uOrigin;
+uniform vec2 uShift;
+uniform vec3 uLetter; // middle cell of a letter that is drawn as a pattern, and 1 while there is one
+uniform vec3 uLight;
+uniform vec3 uDeep;
+uniform vec3 uBase;
+uniform vec3 uTip;
+out vec4 color;
+
+void main() {
+  if (uLetter.z > 0.5) {
+    ivec2 p = ivec2(floor(gl_FragCoord.xy) - uLetter.xy);
+
+    // A Z of five by five cells.
+    if (max(abs(p.x), abs(p.y)) > 2 || (abs(p.y) < 2 && p.x != p.y) || uWire.z < 0.25) {
+      discard;
+    }
+
+    color = vec4(uBase, 0.95);
+    return;
+  }
+
+  float unit = uPx / uCellSize;
+  vec2 v = (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx - uShift;
+  Wire w = wire(v);
+  float radius = max(uWire.y, 0.56 / unit);
+
+  // Fading parts lose one cell after the other.
+  if (w.d + uWire.y > radius || uWire.z < 0.5 + bayer(ivec2(gl_FragCoord.xy)) * 0.9) {
+    discard;
+  }
+
+  w.n *= uWire.y / radius;
+  float lit = radius * unit < 1.1 ? 0.2 : dot(wireNormal(w), uLight);
+  vec3 c = lit > 0.62 ? uTip : lit > 0.0 ? uBase : mix(uDeep, uBase, 0.45);
+  color = vec4(c, 0.95);
+}
+`
+
+/** Cleans the outline of the cells and draws a line around them. */
+const EDGE_FRAGMENT = `${HEADER}${BAYER}
+uniform sampler2D uPicture;
+uniform vec2 uCells;
+uniform vec3 uInk;
+uniform vec3 uPaper;
+uniform vec3 uShades[4];
+out vec4 color;
+
+vec4 raw(ivec2 p) {
+  if (p.x < 0 || p.y < 0 || p.x >= int(uCells.x) || p.y >= int(uCells.y)) {
+    return vec4(0.0);
+  }
+
+  return texelFetch(uPicture, p, 0);
+}
+
+// 1 for a cell of the antenna. Its alpha is a little lower than that of the body.
+float slim(vec4 c) {
+  return step(0.9, c.a) * step(c.a, 0.98);
+}
+
+// A single cell that sticks out of the body is noise.
+vec4 at(ivec2 p) {
+  vec4 here = raw(p);
+  float up = step(0.9, raw(p + ivec2(0, 1)).a);
+  float down = step(0.9, raw(p - ivec2(0, 1)).a);
+  float left = step(0.9, raw(p - ivec2(1, 0)).a);
+  float right = step(0.9, raw(p + ivec2(1, 0)).a);
+
+  if (here.a > 0.98 && up + down + left + right < 1.5) {
+    return vec4(0.0);
+  }
+
+  return here;
+}
+
+void main() {
+  ivec2 cell = ivec2(gl_FragCoord.xy);
+  vec4 here = at(cell);
+  vec4 above = at(cell + ivec2(0, 1));
+  vec4 below = at(cell - ivec2(0, 1));
+  vec4 before = at(cell - ivec2(1, 0));
+  vec4 after = at(cell + ivec2(1, 0));
+  float full = step(0.9, here.a);
+  float up = step(0.9, above.a);
+  float down = step(0.9, below.a);
+  float left = step(0.9, before.a);
+  float right = step(0.9, after.a);
+  float beside = max(max(up, down), max(left, right));
+  float within = min(min(up, down), min(left, right));
+  bool thin = slim(here) > 0.5;
+
+  // A lone color among others is noise as well.
+  if (within > 0.5 && !thin) {
+    vec3 c = here.rgb;
+    bool alone = c != above.rgb && c != below.rgb && c != before.rgb && c != after.rgb;
+
+    if (alone && above.rgb == below.rgb) {
+      here.rgb = above.rgb;
+    } else if (alone && before.rgb == after.rgb) {
+      here.rgb = before.rgb;
+    }
+  }
+
+  vec4 paint = here;
+
+#if defined(MONO)
+  // Two colors only. The pattern of the dots makes the tones.
+  if (thin) {
+    paint = vec4(uPaper, 1.0);
+  } else if (full > 0.5) {
+    float l = clamp((luma(here.rgb) - 0.46) * 1.9 + 0.5, 0.0, 1.0);
+    l = luma(here.rgb) < 0.12 ? 0.0 : l;
+    paint = vec4(l + bayer(cell) * 0.96 > 0.5 ? uPaper : uInk, 1.0);
+    paint.rgb = within < 0.5 ? uPaper : paint.rgb;
+  } else if (beside > 0.5) {
+    paint = vec4(uInk, 1.0);
+  } else {
+    paint = vec4(uInk, 1.0) * step(0.05, here.a) * step(0.0, bayer(cell));
+  }
+#elif defined(LCD)
+  float l = luma(here.rgb);
+  int shade = l > 0.62 ? 0 : l > 0.4 ? 1 : l > 0.26 ? 2 : 3;
+
+  if (thin) {
+    paint = vec4(uShades[l > 0.6 ? 0 : 1], 1.0);
+  } else if (full > 0.5) {
+    paint = vec4(uShades[within < 0.5 ? 3 : shade], 1.0);
+  } else if (max(max(slim(above), slim(below)), max(slim(before), slim(after))) > 0.5) {
+    paint = vec4(uShades[3], 1.0);
+  } else {
+    paint = vec4(uShades[3], 1.0) * 0.45 * step(0.05, here.a);
+  }
+#elif defined(OUTLINE)
+  if (full < 0.5 && beside > 0.5) {
+    paint = vec4(uInk, 1.0);
+  }
+#else
+  // The outline takes on a darker shade of the color that it surrounds.
+  if (full > 0.5 && !thin && within < 0.5) {
+    float lower = max(1.0 - down, 1.0 - right);
+    paint.rgb = mix(here.rgb * EDGE_TONE, uInk, 0.35 + 0.3 * lower);
+  } else if (full < 0.5) {
+    vec4 near = slim(above) > 0.5 ? above : slim(below) > 0.5 ? below : slim(before) > 0.5 ? before : after;
+
+    if (slim(near) > 0.5) {
+      paint = vec4(mix(near.rgb * 0.42, uInk, 0.4), 1.0);
+    }
+  }
+#endif
+
+  color = paint.a > 0.9 ? vec4(paint.rgb, 1.0) : paint;
+}
+`
+
+/** Shows cells as squares, with the lines of a display or a glow. */
+const PIXEL_FRAGMENT = `${HEADER}${BAYER}${NOISE}
+uniform sampler2D uPicture;
+uniform vec2 uPictureSize;
+uniform vec2 uCanvas;
+uniform vec2 uCells;
+uniform float uCellSize;
+uniform float uTime;
+uniform vec3 uGlow;
+uniform vec3 uShades[4];
+out vec4 color;
+
+// A beam of light with soft edges.
+float shaft(float across, float width) {
+  across /= width;
+  return exp(-across * across);
+}
+
+void main() {
+  vec2 place = gl_FragCoord.xy / uCellSize;
+  ivec2 cell = ivec2(floor(place));
+  vec4 paint = texelFetch(uPicture, cell, 0);
+
+#if defined(LCD)
+  // Dots of the display with the light between them.
+  vec2 f = fract(place);
+  float gap = min(1.0, 1.1 / uCellSize) * step(3.0, uCellSize);
+  float line = max(step(f.x, gap), step(f.y, gap));
+  paint.rgb = mix(paint.rgb, uShades[0], 0.34 * line * step(0.9, paint.a));
+#elif defined(BLOOM)
+  // Light spreads from the bright parts, as through a lens.
+  float up = step(0.9, texelFetch(uPicture, min(cell + ivec2(0, 1), ivec2(uCells) - 1), 0).a);
+  float left = step(0.9, texelFetch(uPicture, max(cell - ivec2(1, 0), ivec2(0)), 0).a);
+  vec4 glow = vec4(0.0);
+  float total = 0.0;
+
+  for (int i = 0; i < 20; i++) {
+    float a = float(i) * 2.39996;
+    float r = sqrt((float(i) + 0.5) / 20.0) * 5.5;
+    vec2 from = min(place + vec2(cos(a), sin(a)) * r, uCells - 0.5);
+    vec4 s = textureLod(uPicture, from / uPictureSize, 0.0);
+    s *= step(0.9, s.a);
+    float w = 1.0 - r / 7.0;
+    glow += vec4(s.rgb * smoothstep(0.45, 0.95, luma(s.rgb)), s.a) * w;
+    total += w;
+  }
+
+  glow /= total;
+  vec2 view = gl_FragCoord.xy / uCanvas;
+
+  if (paint.a > 0.9) {
+    // Sunlight from the upper left, cold shade at the lower right.
+    float sun = clamp(0.5 + (view.y - 0.42) * 1.3 - (view.x - 0.5) * 0.9, 0.0, 1.0);
+    paint.rgb *= mix(vec3(0.6, 0.62, 0.86), vec3(1.16, 1.08, 0.92), sun);
+    float rim = (1.0 - min(up, left)) * sun;
+    paint.rgb = mix(paint.rgb, uGlow, rim * 0.72);
+  }
+
+  paint.rgb += glow.rgb * uGlow * 0.42;
+  float halo = clamp(glow.a * 0.5 + luma(glow.rgb) * 0.8, 0.0, 1.0) * (1.0 - paint.a);
+  paint += vec4(uGlow, 1.0) * halo * 0.42;
+
+  // Shafts of light with dust in them.
+  float across = dot(view - vec2(0.36, 0.5), vec2(0.8, 0.6));
+  float below = dot(view - vec2(0.0, 1.0), vec2(0.6, -0.8));
+  float beam = shaft(across + 0.09, 0.045) + 0.8 * shaft(across - 0.05, 0.028);
+  beam += 0.5 * shaft(across - 0.14, 0.02);
+  beam *= smoothstep(0.02, 0.3, below) * (1.0 - smoothstep(0.55, 0.98, below));
+  float ray = beam * 0.24;
+  paint = paint * (1.0 - ray * 0.5) + vec4(uGlow, 1.0) * ray;
+
+  for (int i = 0; i < 12; i++) {
+    float k = float(i);
+    float t = fract(uTime * (0.03 + 0.03 * hash(vec2(k, 1.0))) + hash(vec2(k, 2.0)));
+    vec2 c = vec2(hash(vec2(k, 3.0)) * 0.86 + 0.07 + 0.03 * sin(uTime * 0.7 + k), 0.12 + t * 0.8);
+    float size = (0.004 + 0.007 * hash(vec2(k, 4.0))) * uCanvas.x;
+    float mote = shaft(length(gl_FragCoord.xy - c * uCanvas), size);
+    mote *= smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t));
+    paint = paint * (1.0 - mote * 0.7) + vec4(uGlow, 1.0) * mote * 0.85;
+  }
+
+  paint = min(paint, vec4(1.0));
+#endif
+
+  color = vec4(min(paint.rgb, vec3(paint.a)), paint.a);
+}
+`
+
+/** Dithers a picture down to the colors of an early 3D console. */
+const DITHER_FRAGMENT = `${HEADER}${BAYER}
+uniform sampler2D uPicture;
+uniform float uCellSize;
+out vec4 color;
+
+void main() {
+  ivec2 cell = ivec2(floor(gl_FragCoord.xy / uCellSize));
+  vec4 here = texelFetch(uPicture, cell, 0);
+
+  if (here.a < 0.5) {
+    color = vec4(0.0, 0.0, 0.0, here.a > 0.08 + bayer(cell) * 0.16 ? 0.34 : 0.0);
+    return;
+  }
+
+  vec3 c = here.rgb / here.a;
+  color = vec4(floor(c * 15.0 + 0.5 + bayer(cell) * 1.1) / 15.0, 1.0);
+}
+`
+
+export {
+  CELLS_FRAGMENT,
+  CELL_WIRE_FRAGMENT,
+  COPY_FRAGMENT,
+  DITHER_FRAGMENT,
+  EDGE_FRAGMENT,
+  PIXEL_FRAGMENT,
+  QUAD_VERTEX,
+}

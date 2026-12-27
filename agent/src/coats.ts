@@ -1,8 +1,9 @@
-import { createRamp, parseHex, toLch } from './ramp.js'
+import { createRamp, fit, parseHex, toLch } from './ramp.js'
 import { TONES } from './states.js'
-import type { Ramp } from './ramp.js'
+import type { Ramp, Rgb } from './ramp.js'
 import type { FlatPalette } from './flat.js'
 import type { Palette } from './gl/renderer.js'
+import type { InkName, Look } from './looks.js'
 import type { Tone } from './states.js'
 
 /** A color theme for the character. Every color is a six-digit hex value. */
@@ -95,17 +96,17 @@ function normal(x: number, y: number, z: number): [number, number, number] {
 /** Light from the upper left, a little in front of the character. */
 const LIGHT = normal(-0.45, -0.75, 0.62)
 
-function isCoat(value: Partial<Coat> | null): value is Coat {
+function isCoat(value: Partial<Coat> | null | undefined): value is Coat {
   const colors = [value?.color, value?.eyes, value?.pom, value?.tips ?? '#000000']
 
   return colors.every((color) => typeof color === 'string' && HEX.test(color))
 }
 
-/** Resolve a preset, a hex color or a complete coat. Unknown values fall back to the default. */
-function resolveCoat(color: string | Coat = 'blue'): Coat {
+/** Read a preset, a hex color or a complete coat. Anything else gives `null`. */
+function readCoat(color: string | Coat | undefined): Coat | null {
   if (typeof color !== 'string') {
     // Coats can arrive from a native app as JSON.
-    return isCoat(color) ? color : COATS.blue
+    return isCoat(color) ? color : null
   }
 
   if (isCoatId(color)) {
@@ -113,7 +114,7 @@ function resolveCoat(color: string | Coat = 'blue'): Coat {
   }
 
   if (!HEX.test(color)) {
-    return COATS.blue
+    return null
   }
 
   // Pale coats need dark eyes.
@@ -126,8 +127,26 @@ function resolveCoat(color: string | Coat = 'blue'): Coat {
   }
 }
 
-/** Prepare the colors that both renderers draw with. */
-function createPalette(coat: Coat): Palette & FlatPalette {
+/** Resolve a coat like `readCoat`. Unknown values fall back to the default. */
+function resolveCoat(color?: string | Coat): Coat {
+  return readCoat(color) ?? COATS.blue
+}
+
+/** Mix the further colors of an art style. Some of them follow a color that the app chose. */
+function mixInks({ inks = {}, follow = {} }: Look, coat: Ramp, chosen: boolean) {
+  const [, chroma, hue] = toLch(coat.base)
+  const colors: Partial<Record<InkName, Rgb>> = {}
+
+  for (const [name, hex] of Object.entries(inks) as [InkName, string][]) {
+    const path = chosen ? follow[name] : undefined
+    colors[name] = path ? fit([path[0], chroma * path[1], hue]) : parseHex(hex)
+  }
+
+  return colors
+}
+
+/** Prepare the colors that both renderers draw with. `chosen` tells that the app picked the coat. */
+function createPalette(coat: Coat, look: Look | null = null, chosen = false): Palette & FlatPalette {
   const ramp = createRamp(coat.color, coat.tips)
   const shades: Record<Tone, () => Ramp> = {
     coat: () => ramp,
@@ -147,8 +166,17 @@ function createPalette(coat: Coat): Palette & FlatPalette {
     felt: felt.base,
     feltShade: dark ? felt.deep : [felt.base[0] * 0.6, felt.base[1] * 0.42, felt.base[2] * 0.28],
     light: LIGHT,
+    inks: look ? mixInks(look, ramp, chosen) : {},
+    chosen,
   }
 }
 
-export { ACCENTS, COATS, COAT_IDS, createPalette, isCoatId, resolveCoat }
+/** Prepare the colors of a figure. Its art style brings a coat while the app names none. */
+function pickPalette(look: Look | null, color: string | Coat | undefined): Palette & FlatPalette {
+  const coat = readCoat(color)
+
+  return createPalette(coat ?? look?.coat ?? COATS.blue, look, coat !== null)
+}
+
+export { ACCENTS, COATS, COAT_IDS, createPalette, isCoatId, pickPalette, resolveCoat }
 export type { Coat, CoatId }

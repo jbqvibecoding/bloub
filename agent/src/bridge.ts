@@ -24,9 +24,9 @@ type AvatarMessage =
   /** The avatar is on screen and accepts messages. */
   | { type: 'ready'; states: readonly string[] }
   /**
-   * Edge of the area that reacts to clicks. It arrives before `ready` and after each change of shape
-   * or material. The pairs of x and y run clockwise, from 0 at the top left of the avatar to 1 at the
-   * bottom right.
+   * Edge of the area that reacts to clicks. It arrives before `ready` and after each change of shape,
+   * material or art style. The pairs of x and y run clockwise, from 0 at the top left of the avatar to
+   * 1 at the bottom right.
    */
   | { type: 'outline'; points: readonly number[] }
   /** The character was pressed at this point, measured from the top left corner of the page. */

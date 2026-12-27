@@ -1,0 +1,384 @@
+/**
+ * How the character is drawn. Every style keeps the shape, the states and the gestures. Some of them
+ * replace the material, because they are a material themselves.
+ */
+type AgentArtStyle =
+  /** The material itself, such as long fur. */
+  | 'original'
+  /** Pen strokes and mist around a slate body with glowing eyes. */
+  | 'gloom'
+  /** Large warm pixels with a brown outline. */
+  | 'farm'
+  /** Heavy black shadows and light from behind. */
+  | 'inked'
+  /** Pale washes under thin lines from a compass. */
+  | 'aquarelle'
+  /** Two colors, with dots that make the shades. */
+  | 'dither'
+  /** Thick strokes in warm and cold colors. */
+  | 'oil'
+  /** A bold outline with hatching in the shade. */
+  | 'hatched'
+  /** Deep black shadows with carved lines. */
+  | 'gothic'
+  /** A dark room with light from above and a lamp for a pom-pom. */
+  | 'lantern'
+  /** Misprinted colors, dots and a spray of marks. */
+  | 'graffiti'
+  /** Airbrushed bands of sky with stars in the shade. */
+  | 'pulp'
+  /** Brass rays and rivets around enamel, with portholes for eyes. */
+  | 'deco'
+  /** Ice with snow on the head and fire inside. */
+  | 'frost'
+  /** The trembling ink of the first cartoons, with film grain. */
+  | 'rubberhose'
+  /** Soft light in two steps with a bright rim and no outline. */
+  | 'toon'
+  /** Sand with long crests, a woven band and sparkling grains. */
+  | 'dunes'
+  /** A body of light with drifting specks. */
+  | 'spirit'
+  /** Black in gray fog, with white eyes and grass. */
+  | 'silhouette'
+  /** One stroke of a dry brush around a pale wash. */
+  | 'sumi'
+  /** Black, white and one color, cut out in a hurry. */
+  | 'pop'
+  /** Three flat colors for the three sides of a building. */
+  | 'temple'
+  /** Large blocks with a small picture on every side. */
+  | 'block'
+  /** Sharp red glass with white edges. */
+  | 'shard'
+  /** Quill strokes and gold leaf on vellum. */
+  | 'manuscript'
+  /** Layers of hills with pines and a low sun inside the body. */
+  | 'forest'
+  /** Coarse pixels with few colors. */
+  | 'cartridge'
+  /** Four shades of green on a display with visible dots. */
+  | 'handheld'
+  /** Tubes of light around a sunset over a grid. */
+  | 'neon'
+  /** Thin even lines with flat colors and small ticks for shade. */
+  | 'clearline'
+  /** Hard shade, a ring of light on the head and glossy eyes. */
+  | 'anime'
+  /** Rows of stitches with a pattern, and buttons for eyes. */
+  | 'knit'
+  /** Printed cloth held together by visible stitches. */
+  | 'patchwork'
+  /** Shiny plastic bricks with studs. */
+  | 'bricks'
+  /** Wax strokes over rough paper with a shaky outline. */
+  | 'crayon'
+  /** Graphite hatching with the first guide lines left in. */
+  | 'pencil'
+  /** Blue lines and graded colors with waves at the hem. */
+  | 'woodblock'
+  /** Bright pieces held by lead. */
+  | 'glass'
+  /** See-through light with scan lines and short glitches. */
+  | 'hologram'
+  /** The shiny plastic of early computer graphics. */
+  | 'glossy'
+  /** Two or three calm flat colors without an outline. */
+  | 'pastel'
+  /** Fine pixels with a colored outline. */
+  | 'pixel'
+  /** Pixels under soft light with dust in the air. */
+  | 'diorama'
+  /** Small cubes seen from above. */
+  | 'voxel'
+  /** Flat triangles with a cornered outline. */
+  | 'lowpoly'
+  /** Few triangles that shiver, drawn in coarse dithered pixels. */
+  | 'retro'
+  /** A small model on a tile, seen through a lens with little depth. */
+  | 'miniature'
+  /** Pigment that pools at the edges of rough paper. */
+  | 'watercolor'
+  /** Ink lines, dots and a hard highlight. */
+  | 'comic'
+  /** Sheets of colored paper with shadows between them. */
+  | 'papercut'
+  /** Clay with fingerprints, shot in twelve pictures per second. */
+  | 'claymation'
+
+interface ArtStyle {
+  /** English name. */
+  label: string
+  /** `game` for a look known from a certain game or craft, and `general` for a common technique. */
+  group: 'original' | 'game' | 'general'
+  /** Further words that find the style, such as the game that inspired it. */
+  keywords: readonly string[]
+}
+
+const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
+  original: {
+    label: 'Original',
+    group: 'original',
+    keywords: ['default', 'fur', 'plush', 'material'],
+  },
+  gloom: {
+    label: 'Hand-drawn gloom',
+    group: 'game',
+    keywords: ['Hollow Knight', 'dark', 'melancholy', 'insects'],
+  },
+  farm: {
+    label: 'Country pixels',
+    group: 'game',
+    keywords: ['Stardew Valley', 'pixel art', 'cozy', 'farming'],
+  },
+  inked: {
+    label: 'Heavy ink',
+    group: 'game',
+    keywords: ['Hades', 'comic', 'noir', 'shadows'],
+  },
+  aquarelle: {
+    label: 'Airy watercolor',
+    group: 'game',
+    keywords: ['GRIS', 'watercolor', 'geometry', 'pale'],
+  },
+  dither: {
+    label: '1-bit dither',
+    group: 'game',
+    keywords: ['Return of the Obra Dinn', 'monochrome', 'black and white', 'dots'],
+  },
+  oil: {
+    label: 'Expressive oil',
+    group: 'game',
+    keywords: ['Disco Elysium', 'painting', 'expressionism', 'brush'],
+  },
+  hatched: {
+    label: 'Hatched comic',
+    group: 'game',
+    keywords: ['Borderlands 3', 'cel shading', 'outline'],
+  },
+  gothic: {
+    label: 'Gothic etching',
+    group: 'game',
+    keywords: ['Darkest Dungeon', 'engraving', 'horror', 'pen'],
+  },
+  lantern: {
+    label: 'Dark miniature',
+    group: 'game',
+    keywords: ['Little Nightmares II', 'horror', 'night', 'lamp'],
+  },
+  graffiti: {
+    label: 'Graffiti cel',
+    group: 'game',
+    keywords: ['Hi-Fi RUSH', 'street art', 'halftone', 'music'],
+  },
+  pulp: {
+    label: 'Sci-fi pulp cover',
+    group: 'game',
+    keywords: ["No Man's Sky", 'science fiction', 'space', 'airbrush', '1970s'],
+  },
+  deco: {
+    label: 'Art deco deep sea',
+    group: 'game',
+    keywords: ['BioShock', 'brass', 'diving', 'submarine'],
+  },
+  frost: {
+    label: 'Frost and furnace',
+    group: 'game',
+    keywords: ['Frostpunk', 'snow', 'winter', 'steampunk'],
+  },
+  rubberhose: {
+    label: 'Rubber hose cartoon',
+    group: 'game',
+    keywords: ['Cuphead', '1930s', 'animation', 'vintage'],
+  },
+  toon: {
+    label: 'Soft toon',
+    group: 'game',
+    keywords: ['The Legend of Zelda: Breath of the Wild', 'cel shading', 'adventure'],
+  },
+  dunes: {
+    label: 'Desert light',
+    group: 'game',
+    keywords: ['Journey', 'sand', 'minimal', 'gold'],
+  },
+  spirit: {
+    label: 'Glowing spirit',
+    group: 'game',
+    keywords: ['Ori and the Blind Forest', 'glow', 'magic', 'light'],
+  },
+  silhouette: {
+    label: 'Silhouette',
+    group: 'game',
+    keywords: ['LIMBO', 'black and white', 'shadow', 'fog'],
+  },
+  sumi: {
+    label: 'Ink wash',
+    group: 'game',
+    keywords: ['Okami', 'calligraphy', 'brush', 'Japanese'],
+  },
+  pop: {
+    label: 'Pop collage',
+    group: 'game',
+    keywords: ['Persona 5 Royal', 'punk', 'red', 'halftone'],
+  },
+  temple: {
+    label: 'Impossible temple',
+    group: 'game',
+    keywords: ['Monument Valley', 'isometric', 'geometry', 'Escher'],
+  },
+  block: {
+    label: 'Block world',
+    group: 'game',
+    keywords: ['Minecraft', 'voxel', 'cubes', 'sandbox'],
+  },
+  shard: {
+    label: 'Red shards',
+    group: 'game',
+    keywords: ['SUPERHOT', 'low poly', 'crystal', 'red'],
+  },
+  manuscript: {
+    label: 'Illuminated manuscript',
+    group: 'game',
+    keywords: ['Pentiment', 'medieval', 'parchment', 'gold'],
+  },
+  forest: {
+    label: 'Layered forest',
+    group: 'game',
+    keywords: ['Firewatch', 'sunset', 'mountains', 'layers'],
+  },
+  cartridge: {
+    label: '8-bit cartridge',
+    group: 'game',
+    keywords: ['NES', 'Famicom', 'pixel art', 'console'],
+  },
+  handheld: {
+    label: 'Four-shade handheld',
+    group: 'game',
+    keywords: ['Game Boy', 'LCD', 'pixel art', 'green'],
+  },
+  neon: {
+    label: 'Neon synthwave',
+    group: 'game',
+    keywords: ['Sayonara Wild Hearts', 'vaporwave', '1980s', 'glow'],
+  },
+  clearline: {
+    label: 'Clear line',
+    group: 'game',
+    keywords: ['Sable', 'Moebius', 'science fiction', 'comic'],
+  },
+  anime: {
+    label: 'Anime cel',
+    group: 'game',
+    keywords: ['Genshin Impact', 'cel shading', 'manga'],
+  },
+  knit: {
+    label: 'Knitted yarn',
+    group: 'game',
+    keywords: ["Yoshi's Woolly World", 'wool', 'craft'],
+  },
+  patchwork: {
+    label: 'Patchwork',
+    group: 'game',
+    keywords: ['LittleBigPlanet', 'fabric', 'quilt', 'sewing'],
+  },
+  bricks: {
+    label: 'Toy bricks',
+    group: 'game',
+    keywords: ['LEGO', 'plastic', 'construction'],
+  },
+  crayon: {
+    label: 'Crayon',
+    group: 'game',
+    keywords: ['Crayon Physics Deluxe', 'child', 'drawing', 'wax'],
+  },
+  pencil: {
+    label: 'Pencil sketch',
+    group: 'game',
+    keywords: ['Machinarium', 'graphite', 'drawing'],
+  },
+  woodblock: {
+    label: 'Woodblock print',
+    group: 'game',
+    keywords: ['ukiyo-e', 'Hokusai', 'Japanese', 'wave'],
+  },
+  glass: {
+    label: 'Stained glass',
+    group: 'game',
+    keywords: ['church window', 'cathedral', 'mosaic'],
+  },
+  hologram: {
+    label: 'Hologram',
+    group: 'game',
+    keywords: ['science fiction', 'projection', 'interface', 'cyber'],
+  },
+  glossy: {
+    label: '90s render',
+    group: 'game',
+    keywords: ['Donkey Kong Country', 'prerendered', '1990s', 'CGI'],
+  },
+  pastel: {
+    label: 'Flat pastel',
+    group: 'game',
+    keywords: ['Untitled Goose Game', 'minimal', 'vector'],
+  },
+  pixel: {
+    label: 'Detailed pixels',
+    group: 'general',
+    keywords: ['pixel art', 'sprite', '16-bit'],
+  },
+  diorama: {
+    label: 'Pixel diorama',
+    group: 'general',
+    keywords: ['HD-2D', 'Octopath Traveler', 'bokeh', 'light'],
+  },
+  voxel: {
+    label: 'Voxels',
+    group: 'general',
+    keywords: ['cubes', 'blocks', '3D pixels'],
+  },
+  lowpoly: {
+    label: 'Low poly',
+    group: 'general',
+    keywords: ['polygons', 'facets', 'geometry'],
+  },
+  retro: {
+    label: 'Retro 3D',
+    group: 'general',
+    keywords: ['PlayStation', 'Nintendo 64', 'polygons', '1990s'],
+  },
+  miniature: {
+    label: 'Isometric miniature',
+    group: 'general',
+    keywords: ['tilt-shift', 'tabletop', 'model'],
+  },
+  watercolor: {
+    label: 'Watercolor',
+    group: 'general',
+    keywords: ['painting', 'paper', 'brush'],
+  },
+  comic: {
+    label: 'Comic ink',
+    group: 'general',
+    keywords: ['cel shading', 'halftone', 'manga', 'graphic novel'],
+  },
+  papercut: {
+    label: 'Paper cutout',
+    group: 'general',
+    keywords: ['Paper Mario', 'collage', 'layers', 'craft'],
+  },
+  claymation: {
+    label: 'Claymation',
+    group: 'general',
+    keywords: ['The Neverhood', 'stop motion', 'plasticine'],
+  },
+}
+
+/** Every art style in display order. The first one is the default. */
+const ART_STYLE_IDS = Object.keys(ART_STYLES) as readonly AgentArtStyle[]
+
+function isAgentArtStyle(value: unknown): value is AgentArtStyle {
+  return typeof value === 'string' && Object.hasOwn(ART_STYLES, value)
+}
+
+export { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle }
+export type { AgentArtStyle, ArtStyle }

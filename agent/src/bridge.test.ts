@@ -131,6 +131,8 @@ it('tells the host which area reacts to clicks', () => {
   expect(others).toEqual([])
   bridge.update({ material: 'clay' })
   expect(sent()).toHaveLength(1)
+  bridge.update({ artStyle: 'miniature' })
+  expect(sent()).toHaveLength(1)
 })
 
 it('tells a tap from a drag', () => {

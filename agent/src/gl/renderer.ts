@@ -1,8 +1,10 @@
 import { TAU, clamp, createRng, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { FIBER_STRIDE, SKIN_STRIDE, createSkin, growFur } from '../body.js'
-import { MAX_STROKES, WIRE_POINTS } from '../pose.js'
+import { WIRE_POINTS } from '../pose.js'
 import { RecentCache } from './cache.js'
 import { fiberVertex, skinVertex } from './fibers.js'
+import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
+import { link } from './program.js'
 import {
   EYE_FRAGMENT,
   EYE_SHADOW_FRAGMENT,
@@ -16,11 +18,15 @@ import {
   WIRE_SEGMENTS,
   WIRE_VERTEX,
 } from './shaders.js'
+import { StyleStage } from './stage.js'
 import { ROD_VERTEX, SPOTS, SURFACES, SURFACE_VERTEX } from './surface.js'
 import type { Figure } from '../figure.js'
+import type { InkName } from '../looks.js'
 import type { AgentMaterial, Pile } from '../materials.js'
 import type { Pose, WirePose } from '../pose.js'
 import type { Ramp, Rgb } from '../ramp.js'
+import type { Locate } from './pass.js'
+import type { Program } from './program.js'
 
 /** Mapping from body units to device pixels. */
 interface View {
@@ -43,15 +49,11 @@ interface Palette {
   feltShade: Rgb
   /** Direction toward the light. */
   light: readonly [number, number, number]
+  /** Further colors of the art style. */
+  inks: Readonly<Partial<Record<InkName, Rgb>>>
+  /** Whether the app chose the coat. The art style brings its own colors otherwise. */
+  chosen: boolean
 }
-
-interface Program {
-  handle: WebGLProgram
-  uniforms: Map<string, WebGLUniformLocation>
-}
-
-/** Looks up a uniform of the current program. Unused ones have no location. */
-type Locate = (uniform: string) => WebGLUniformLocation | null
 
 /** Programs that differ between materials. */
 interface Kit {
@@ -79,69 +81,6 @@ interface SkinMesh extends Mesh {
 const FUR_LEVELS = [900, 1800, 3600, 6500, 11000, 17000] as const
 
 const WIRE_LEVELS = [220, 500, 1100, 2200] as const
-
-function compile(gl: WebGL2RenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type)!
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-
-  return shader
-}
-
-function link(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
-  const handle = gl.createProgram()!
-  const shaders = [compile(gl, gl.VERTEX_SHADER, vertex), compile(gl, gl.FRAGMENT_SHADER, fragment)]
-
-  for (const shader of shaders) {
-    gl.attachShader(handle, shader)
-  }
-
-  gl.linkProgram(handle)
-
-  if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) {
-    const log = shaders.map((shader) => gl.getShaderInfoLog(shader)).join('\n')
-    throw new Error(`Avatar shader failed: ${gl.getProgramInfoLog(handle)}\n${log}`)
-  }
-
-  for (const shader of shaders) {
-    gl.deleteShader(shader)
-  }
-
-  const uniforms = new Map<string, WebGLUniformLocation>()
-  const count = gl.getProgramParameter(handle, gl.ACTIVE_UNIFORMS) as number
-
-  for (let i = 0; i < count; i++) {
-    const info = gl.getActiveUniform(handle, i)
-
-    if (info) {
-      uniforms.set(info.name.replace('[0]', ''), gl.getUniformLocation(handle, info.name)!)
-    }
-  }
-
-  return { handle, uniforms }
-}
-
-/** Mix the shades of a wire from its shares of every tone. */
-function blendTones(wire: WirePose, palette: Palette): Ramp {
-  const ramp = {
-    deep: [0, 0, 0] as [number, number, number],
-    base: [0, 0, 0] as [number, number, number],
-    tip: [0, 0, 0] as [number, number, number],
-    rim: [0, 0, 0] as [number, number, number],
-  }
-
-  for (const [i, tone] of palette.tones.entries()) {
-    const share = wire.tones[i] ?? 0
-
-    for (const shade of ['deep', 'base', 'tip', 'rim'] as const) {
-      for (let channel = 0; channel < 3; channel++) {
-        ramp[shade][channel]! += tone[shade][channel]! * share
-      }
-    }
-  }
-
-  return ramp
-}
 
 /** Leave fingerprints on the brow, the cheek and the foot: place, size and angle. */
 function placeMarks({ radii, y }: Figure) {
@@ -215,6 +154,7 @@ class FurRenderer {
   #eye: Program
   #core: Program
   #wire: Program
+  #stage: StyleStage
 
   /** Programs by material, or `null` for a material that the graphics driver rejects. */
   #kits = new Map<AgentMaterial, Kit | null>()
@@ -232,6 +172,7 @@ class FurRenderer {
     this.#eye = link(gl, EYE_VERTEX, EYE_FRAGMENT)
     this.#core = link(gl, WIRE_CORE_VERTEX, WIRE_CORE_FRAGMENT)
     this.#wire = link(gl, WIRE_VERTEX, RIBBON_FRAGMENT)
+    this.#stage = new StyleStage(gl, (...frame) => this.#paint(...frame))
     this.#empty = gl.createVertexArray()!
   }
 
@@ -271,24 +212,52 @@ class FurRenderer {
   }
 
   /**
+   * Start to build what a figure needs for its art style, and tell whether it is ready. Browsers do
+   * this in the background, so ask again later instead of holding up a frame.
+   */
+  prepare({ look }: Figure): boolean {
+    return !look || this.#stage.prepare(look)
+  }
+
+  /**
    * Draw one frame. The first one of a figure takes longer, because its coat has to grow and its
    * shaders have to compile. `detail` from 0 to 1 thins the coat on slow devices.
    *
-   * @returns `false` when the graphics driver cannot draw this material.
+   * @returns `false` when the graphics driver cannot draw this material or this art style.
    */
   draw(pose: Pose, palette: Palette, view: View, detail = 1): boolean {
-    const gl = this.#gl
     const { canvas } = this
+    const { look } = pose.figure
+
+    if (canvas.width < view.width || canvas.height < view.height) {
+      canvas.width = Math.max(canvas.width, view.width)
+      canvas.height = Math.max(canvas.height, view.height)
+    }
+
+    return look
+      ? this.#stage.draw(pose, look, palette, view, detail)
+      : this.#paint(pose, palette, view, detail)
+  }
+
+  /** Wait until the last frame is ready. Browsers draw in the background otherwise. */
+  finish() {
+    const gl = this.#gl
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+  }
+
+  /** Release the graphics context. */
+  dispose() {
+    this.#gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+
+  /** Draw the character in its material into the current framebuffer. */
+  #paint(pose: Pose, palette: Palette, view: View, detail: number): boolean {
+    const gl = this.#gl
     const { figure } = pose
     const kit = this.#kit(figure)
 
     if (!kit) {
       return false
-    }
-
-    if (canvas.width < view.width || canvas.height < view.height) {
-      canvas.width = Math.max(canvas.width, view.width)
-      canvas.height = Math.max(canvas.height, view.height)
     }
 
     gl.viewport(0, 0, view.width, view.height)
@@ -304,7 +273,7 @@ class FurRenderer {
     }
 
     for (const wire of pose.wires) {
-      if (wire.alpha > 0.01 && wire.radius > 0.002) {
+      if (isShown(wire)) {
         if (figure.pile) {
           this.#drawWire(wire, figure.pile, palette, view, detail)
         } else {
@@ -323,17 +292,6 @@ class FurRenderer {
     gl.bindVertexArray(null)
 
     return true
-  }
-
-  /** Wait until the last frame is ready. Browsers draw in the background otherwise. */
-  finish() {
-    const gl = this.#gl
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
-  }
-
-  /** Release the graphics context. */
-  dispose() {
-    this.#gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 
   #kit({ material, pile, surface }: Figure): Kit | null {
@@ -439,38 +397,6 @@ class FurRenderer {
     )
   }
 
-  #use(program: Program, view: View): Locate {
-    const gl = this.#gl
-    const at = (uniform: string) => program.uniforms.get(uniform) ?? null
-    gl.useProgram(program.handle)
-    gl.uniform4f(
-      at('uView'),
-      (2 * view.scale) / view.width,
-      (-2 * view.scale) / view.height,
-      (2 * view.x) / view.width - 1,
-      1 - (2 * view.y) / view.height,
-    )
-    gl.uniform1f(at('uPx'), view.scale)
-
-    return at
-  }
-
-  #place(at: Locate, { body }: Pose) {
-    const gl = this.#gl
-    gl.uniform4f(at('uBody'), body.x, body.y, body.roll, body.lean)
-    gl.uniform4f(at('uSquash'), body.sx, body.sy, body.bend, body.dip)
-    gl.uniform2f(at('uTurn'), body.turnX, body.turnY)
-  }
-
-  /** Pass everything that parts the fur or dents a smooth body. */
-  #push(at: Locate, { fur, figure }: Pose) {
-    const gl = this.#gl
-    gl.uniform4f(at('uRipple'), fur.ripple, 9.5, fur.ripplePhase, figure.y)
-    gl.uniform4f(at('uSwirl'), fur.swirl, fur.swirlAngle, 2.4, 0)
-    gl.uniform4f(at('uPress'), fur.pressX, fur.pressY, fur.press, 16)
-    gl.uniform4fv(at('uStrokes'), fur.strokes, 0, MAX_STROKES * 4)
-  }
-
   #shade(at: Locate, ramp: Ramp, { light }: Palette, exposure: number) {
     const gl = this.#gl
     gl.uniform3fv(at('uLight'), light)
@@ -483,7 +409,7 @@ class FurRenderer {
 
   #drawShadow({ shadow, figure }: Pose, { coat }: Palette, view: View) {
     const gl = this.#gl
-    const at = this.#use(this.#shadow, view)
+    const at = useProgram(gl, this.#shadow, view)
     const [r, g, b] = coat.base
 
     // Light that passes a pale body would hide its shadow on a white page.
@@ -499,12 +425,12 @@ class FurRenderer {
   #drawBody(pose: Pose, kit: Kit, palette: Palette, view: View) {
     const gl = this.#gl
     const { array, count, spots } = this.#skin(pose.figure)
-    const at = this.#use(kit.body, view)
-    this.#place(at, pose)
+    const at = useProgram(gl, kit.body, view)
+    passBody(gl, at, pose)
     this.#shade(at, palette.coat, palette, pose.fur.exposure)
 
     if (pose.figure.surface) {
-      this.#push(at, pose)
+      passForces(gl, at, pose)
       gl.uniform4fv(at('uSpots'), spots)
     }
 
@@ -516,9 +442,9 @@ class FurRenderer {
     const gl = this.#gl
     const { fur, figure } = pose
     const { array, count } = this.#coat(figure, pile, view.scale, detail)
-    const at = this.#use(kit.fiber!, view)
-    this.#place(at, pose)
-    this.#push(at, pose)
+    const at = useProgram(gl, kit.fiber!, view)
+    passBody(gl, at, pose)
+    passForces(gl, at, pose)
     this.#shade(at, palette.coat, palette, fur.exposure)
 
     // Fewer fibers must each cover more of the skin.
@@ -534,24 +460,12 @@ class FurRenderer {
 
   #drawEyes(pose: Pose, kit: Kit, palette: Palette, view: View) {
     const gl = this.#gl
-    const axes = new Float32Array(8)
-    const place = new Float32Array(8)
-    const shape = new Float32Array(8)
-
-    for (const [i, eye] of pose.eyes.entries()) {
-      axes.set([eye.ax, eye.ay, eye.bx, eye.by], i * 4)
-      place.set([eye.x, eye.y, eye.width, eye.height], i * 4)
-      shape.set([eye.bend, eye.alpha, eye.lid, eye.slant], i * 4)
-    }
-
     gl.bindVertexArray(this.#empty)
 
     for (const program of [this.#eyeShadow, kit.eye]) {
-      const at = this.#use(program, view)
-      this.#place(at, pose)
-      gl.uniform4fv(at('uAxes'), axes)
-      gl.uniform4fv(at('uPlace'), place)
-      gl.uniform4fv(at('uShape'), shape)
+      const at = useProgram(gl, program, view)
+      passBody(gl, at, pose)
+      passEyes(gl, at, pose)
       gl.uniform3fv(at('uLight'), palette.light)
       gl.uniform1f(at('uMargin'), program === this.#eyeShadow ? 0.18 : 0.04)
       gl.uniform3fv(at('uDeep'), palette.coat.deep)
@@ -571,7 +485,7 @@ class FurRenderer {
     const stretch = clamp(wire.length / (wire.radius * 3))
 
     for (const program of [this.#core, this.#wire]) {
-      const at = this.#use(program, view)
+      const at = useProgram(gl, program, view)
       this.#shade(at, ramp, palette, 1)
       gl.uniform4fv(at('uPoints'), wire.points)
       gl.uniform4f(at('uWire'), wire.length, wire.radius, wire.alpha, stretch)
@@ -597,22 +511,9 @@ class FurRenderer {
   /** Draw a wire as a smooth rod. */
   #drawRod(wire: WirePose, kit: Kit, palette: Palette, view: View) {
     const gl = this.#gl
-    const at = this.#use(kit.rod!, view)
+    const at = useProgram(gl, kit.rod!, view)
     const margin = wire.radius * 1.1 + 1.5 / view.scale
-    let left = Infinity
-    let top = Infinity
-    let right = -Infinity
-    let bottom = -Infinity
-
-    for (let i = 0; i < WIRE_POINTS; i++) {
-      const x = wire.points[i * 4]!
-      const y = wire.points[i * 4 + 1]!
-      left = Math.min(left, x)
-      right = Math.max(right, x)
-      top = Math.min(top, y)
-      bottom = Math.max(bottom, y)
-    }
-
+    const [left, top, right, bottom] = measureWire(wire)
     gl.uniform4f(at('uBox'), left - margin, top - margin, right + margin, bottom + margin)
     gl.uniform4fv(at('uPoints'), wire.points)
     gl.uniform4f(at('uWire'), wire.length, wire.radius, wire.alpha, wire.rooted)

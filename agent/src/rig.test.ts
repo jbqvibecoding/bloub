@@ -3,11 +3,12 @@ import { TAU, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { createFigure } from './figure.js'
 import { FULL } from './flat.js'
 import { MATERIAL_IDS } from './materials.js'
-import { deform } from './pose.js'
+import { FIRST_SNORE, POM, STALK, deform } from './pose.js'
 import { Rig } from './rig.js'
 import { SHAPE_IDS } from './shapes.js'
 import { STEP } from './springs.js'
 import { STATE_IDS } from './states.js'
+import { ART_STYLE_IDS } from './styles.js'
 import type { EyePose, Pose } from './pose.js'
 import type { RigInput } from './rig.js'
 import type { AgentState } from './states.js'
@@ -45,8 +46,8 @@ function run(
 
 /** Ends of the antenna, the pom-pom and both eyes: the parts whose jumps would be visible. */
 function landmarks({ wires, eyes, body }: Pose) {
-  const main = wires[1]!
-  const pom = wires[4]!
+  const main = wires[STALK]!
+  const pom = wires[POM]!
 
   return [
     main.points[0]!,
@@ -201,9 +202,23 @@ describe('Rig', () => {
     }
   })
 
-  it('changes shape and material while the body is flat', () => {
+  it('keeps the wires in the order that art styles rely on', () => {
+    const rig = new Rig(input('idle'))
+    run(rig, 0.5, input('success'))
+    const { wires } = rig.pose
+
+    expect(wires[STALK]!.length).toBeGreaterThan(0.3)
+    expect(wires.slice(POM + 1, FIRST_SNORE).some(({ alpha, radius }) => alpha * radius > 0)).toBe(true)
+
+    // Only snores are left once the agent sleeps.
+    run(rig, 6, input('asleep'))
+    expect(wires.slice(POM + 1, FIRST_SNORE).every(({ alpha, radius }) => alpha * radius === 0)).toBe(true)
+    expect(wires.slice(FIRST_SNORE).some(({ alpha, length }) => alpha * length > 0.1)).toBe(true)
+  })
+
+  it('changes shape, material and art style while the body is flat', () => {
     const before = input('idle', { figure: createFigure('round', 'fur') })
-    const after = input('idle', { figure: createFigure('octopus', 'clay') })
+    const after = input('idle', { figure: createFigure('octopus', 'clay', 'comic') })
     const rig = new Rig(before)
     let height = 1
     let changes = 0
@@ -237,7 +252,7 @@ describe('Rig', () => {
     expect(rig.pose.body.sy).toBeGreaterThan(0.95)
   })
 
-  it('never jumps when states, shapes and materials change at any moment', () => {
+  it('never jumps when states and looks change at any moment', () => {
     const rig = new Rig(input('idle'))
     let last = landmarks(rig.pose)
     let figure = createFigure()
@@ -251,6 +266,7 @@ describe('Rig', () => {
         figure = createFigure(
           SHAPE_IDS[seed % SHAPE_IDS.length],
           MATERIAL_IDS[(seed >> 5) % MATERIAL_IDS.length],
+          ART_STYLE_IDS[(seed >> 9) % ART_STYLE_IDS.length],
         )
       }
 

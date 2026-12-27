@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { COATS, COAT_IDS, createPalette, resolveCoat } from './coats.js'
+import { COATS, COAT_IDS, createPalette, pickPalette, resolveCoat } from './coats.js'
+import { LOOKS } from './looks.js'
 import { createRamp, parseHex, toHex, toLch } from './ramp.js'
 import { TONES } from './states.js'
 
@@ -51,6 +52,41 @@ describe('resolveCoat', () => {
   it('gives pale fur dark eyes', () => {
     expect(toLch(parseHex(resolveCoat('#fff2cc').eyes))[0]).toBeLessThan(0.4)
     expect(toLch(parseHex(resolveCoat('#224488').eyes))[0]).toBeGreaterThan(0.9)
+  })
+})
+
+describe('pickPalette', () => {
+  it('uses the colors of an art style until the app chooses some', () => {
+    const { comic } = LOOKS
+    const own = pickPalette(comic, undefined)
+    const chosen = pickPalette(comic, 'coral')
+
+    expect(toHex(own.coat.base)).toBe(comic.coat.color)
+    expect(own.chosen).toBe(false)
+    expect(toHex(chosen.coat.base)).toBe(COATS.coral.color)
+    expect(chosen.chosen).toBe(true)
+
+    // An unknown color is no choice, but the default color by name is one.
+    expect(toHex(pickPalette(comic, 'plaid').coat.base)).toBe(comic.coat.color)
+    expect(toHex(pickPalette(comic, 'blue').coat.base)).toBe(COATS.blue.color)
+    expect(pickPalette(null, undefined)).toEqual(createPalette(COATS.blue))
+  })
+
+  it('carries a chosen hue into the inks that follow it', () => {
+    const followers = Object.values(LOOKS).filter(({ follow }) => follow)
+    expect(followers.length).toBeGreaterThan(0)
+
+    for (const look of followers) {
+      const own = pickPalette(look, undefined).inks
+      const chosen = pickPalette(look, '#12a594').inks
+
+      for (const [name, [lightness]] of Object.entries(look.follow!)) {
+        const ink = name as keyof typeof own
+        expect(toHex(own[ink]!)).toBe(look.inks![ink])
+        expect(chosen[ink]).not.toEqual(own[ink])
+        expect(toLch(chosen[ink]!)[0]).toBeCloseTo(lightness, 1)
+      }
+    }
   })
 })
 

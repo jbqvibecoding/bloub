@@ -1,12 +1,15 @@
 import { expect, it } from 'vitest'
-import { COATS, createPalette } from './coats.js'
+import { COATS, createPalette, pickPalette } from './coats.js'
 import { createFigure } from './figure.js'
-import { FULL, UNIT, drawFlat, flatSvg, framePeek } from './flat.js'
+import { FULL, UNIT, drawFlat, flatSvg, frameFull, framePeek } from './flat.js'
 import { MATERIAL_IDS } from './materials.js'
+import { parseHex, toLch } from './ramp.js'
 import { Rig } from './rig.js'
 import { SHAPE_IDS } from './shapes.js'
 import { STATE_IDS } from './states.js'
+import { ART_STYLE_IDS } from './styles.js'
 import type { Figure } from './figure.js'
+import type { FlatShape } from './flat.js'
 import type { AgentState } from './states.js'
 
 const palette = createPalette(COATS.blue)
@@ -26,6 +29,14 @@ function still(state: AgentState, peek = 0, figure: Figure = createFigure()) {
       peek,
     },
   }).pose
+}
+
+/** Lightness from 0 to 1 halfway down a shape. */
+function lightness({ color }: FlatShape) {
+  const colors = typeof color === 'string' ? [color, color] : color.colors
+  const [from, to] = colors.map((each) => toLch(parseHex(each))[0])
+
+  return (from! + to!) / 2
 }
 
 it.each(STATE_IDS)('draws a complete SVG for %s', (state) => {
@@ -105,6 +116,53 @@ it('puts reflections on jelly alone', () => {
   expect(count('jelly', false)).toBe(0)
   expect(count('clay', true)).toBe(0)
   expect(UNIT).toBe(100)
+})
+
+it('draws every art style in its own way', () => {
+  const drawings = ART_STYLE_IDS.map((artStyle) => {
+    const figure = createFigure('round', 'fur', artStyle)
+    const shapes = drawFlat(still('asking', 0, figure), pickPalette(figure.look, undefined))
+
+    return flatSvg(shapes, frameFull(figure), 20)
+  })
+
+  for (const svg of drawings) {
+    expect(svg).not.toMatch(/NaN|undefined|Infinity/)
+  }
+
+  expect(new Set(drawings).size).toBe(ART_STYLE_IDS.length)
+})
+
+it.each([undefined, '#7c5cff', '#1f2937', '#f4efe6'])('keeps the eyes readable on %s', (color) => {
+  for (const artStyle of ART_STYLE_IDS) {
+    const figure = createFigure('round', 'fur', artStyle)
+    const shapes = drawFlat(still('idle', 0, figure), pickPalette(figure.look, color))
+    const [body, eye] = [shapes.at(-3)!, shapes.at(-1)!]
+
+    expect(Math.abs(lightness(body) - lightness(eye)), artStyle).toBeGreaterThan(0.2)
+  }
+})
+
+it('shows the land under a miniature completely', () => {
+  const figure = createFigure('round', 'fur', 'miniature')
+  const { x, y, size } = frameFull(figure)
+  const land = drawFlat(still('idle', 0, figure), pickPalette(figure.look, undefined)).slice(0, 3)
+  const numbers = land.flatMap(({ d }) => d.match(/-?\d+/g)!.map(Number))
+
+  expect(frameFull(createFigure())).toEqual(FULL)
+  expect(Math.max(...numbers)).toBeLessThanOrEqual(Math.min(x + size, y + size) * UNIT)
+  expect(Math.min(...numbers)).toBeGreaterThanOrEqual(x * UNIT)
+})
+
+it('leaves art styles out of a one-color drawing', () => {
+  const figures = [createFigure(), createFigure('round', 'fur', 'comic')]
+  const [plain, styled] = figures.map((figure) => {
+    const shapes = drawFlat(still('working', 1, figure), palette, { mono: '#000000' })
+
+    return flatSvg(shapes, framePeek(figure), 18)
+  })
+
+  expect(styled).toBe(plain)
 })
 
 it('cuts the eyes out of a one-color drawing', () => {

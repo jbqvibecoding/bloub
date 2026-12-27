@@ -1,0 +1,429 @@
+import { DEPTH } from '../../body.js'
+import { WIRE_POINTS } from '../../pose.js'
+import { BODY, HEADER, NOISE } from '../shaders.js'
+import { EYES } from './scene.js'
+
+const COMMON = `
+uniform vec3 uLight;
+uniform vec3 uDeep;
+uniform vec3 uBase;
+uniform vec3 uTip;
+uniform vec3 uRim;
+uniform vec3 uInk;
+uniform vec3 uPaper;
+uniform vec3 uAccent;
+uniform vec3 uGlow;
+uniform float uDim;
+uniform float uTime;
+uniform float uBeat;
+uniform float uTop;
+`
+
+/** Corner of a rectangle that consists of two triangles, from 0 to 1 in both directions. */
+const CORNER = `
+vec2 cornerOf(int id) {
+  return vec2(id == 1 || id == 4 || id == 5, id == 2 || id == 3 || id == 5);
+}
+`
+
+/** Facets of the body. */
+const FACET_VERTEX = `${HEADER}${BODY}${NOISE}${COMMON}
+layout(location = 0) in vec4 aCorner;
+layout(location = 1) in vec4 aNormal;
+layout(location = 2) in vec4 aCenter;
+flat out vec4 vNormal;
+flat out vec2 vCenter;
+out vec3 vEdge;
+out vec2 vAt;
+
+void main() {
+  vec2 p = aCorner.xy + uTurn * aCorner.z * aCorner.z * ${(1 / DEPTH).toFixed(4)};
+  vec2 q = deform(p);
+#ifdef SNAP
+  // Old consoles placed corners on whole pixels, so surfaces shiver when they move.
+  vec2 shiver = vec2(hash(aCorner.xy), hash(aCorner.yx + 3.0)) - 0.5;
+  q = floor(q * SNAP + 0.5 + shiver * 0.9 * step(0.6, hash(aCorner.xy + uBeat))) / SNAP;
+#endif
+  vec3 n = normalize(vec3(aNormal.xy - uTurn * 0.8, aNormal.z));
+  vNormal = vec4(n, aNormal.w);
+  vCenter = aCenter.xy;
+  vAt = p;
+  vEdge = vec3(aCorner.w == 0.0, aCorner.w == 1.0, aCorner.w == 2.0);
+  gl_Position = project(q);
+}
+`
+
+/** Facets of an antenna wire: three long faces with chamfered ends. */
+const ROD_FACET_VERTEX = `${HEADER}${NOISE}${COMMON}${CORNER}
+uniform vec4 uView;
+uniform float uPx;
+uniform vec4 uPoints[${WIRE_POINTS}];
+uniform vec4 uWire;
+uniform float uCenter;
+flat out vec4 vNormal;
+flat out vec2 vCenter;
+out vec3 vEdge;
+out vec2 vAt;
+
+const float STEPS = ROD_STEPS;
+
+vec4 ring(float r) {
+  float along = clamp(r - 1.0, 0.0, STEPS) / STEPS;
+  float t = along * ${(WIRE_POINTS - 1).toFixed(1)};
+  int i = int(min(floor(t), ${(WIRE_POINTS - 2).toFixed(1)}));
+  vec4 from = uPoints[i];
+  vec4 to = uPoints[i + 1];
+  vec2 way = normalize(mix(from.zw, to.zw, t - float(i)) + 1e-5);
+  vec2 at = mix(from.xy, to.xy, t - float(i));
+  float cap = r < 0.5 ? -1.0 : r > STEPS + 1.5 ? 1.0 : 0.0;
+  return vec4(at + way * cap * uWire.y * 0.86, way);
+}
+
+void main() {
+  int quad = gl_VertexID / 6;
+  float r = float(quad / 3);
+  int face = quad % 3;
+  vec2 c = cornerOf(gl_VertexID % 6);
+  float edges[4] = float[4](-1.0, -0.36, 0.44, 1.0);
+  float side = edges[face + int(c.x)];
+  float at = r + c.y;
+  vec4 here = ring(at);
+  float width = uWire.y * (at < 0.5 || at > STEPS + 1.5 ? 0.5 : 1.0) * 1.08;
+  vec2 across = vec2(-here.w, here.z);
+  float middle = (edges[face] + edges[face + 1]) * 0.62;
+  float tilt = r < 0.5 ? -0.55 : r > STEPS + 0.5 ? 0.55 : 0.0;
+  vec4 mid = ring(r + 0.5);
+  vec2 way = mid.zw;
+  vec2 slope = vec2(-way.y, way.x) * middle + way * tilt;
+  vec3 n = normalize(vec3(slope, sqrt(max(0.05, 1.0 - middle * middle))));
+  vNormal = vec4(n, hash(vec2(r, float(face) + 4.0)));
+  vCenter = mid.xy;
+  vEdge = vec3(1.0);
+  vec2 p = here.xy + across * side * width;
+#ifdef SNAP
+  p = floor(p * SNAP + 0.5) / SNAP;
+#endif
+  vAt = p;
+  gl_Position = vec4(p * uView.xy + uView.zw, 0.0, 1.0);
+}
+`
+
+const FACET_FRAGMENT = `${HEADER}${COMMON}
+uniform float uPart;
+uniform float uPx;
+flat in vec4 vNormal;
+flat in vec2 vCenter;
+in vec3 vEdge;
+in vec2 vAt;
+out vec4 color;
+
+void main() {
+  vec3 n = vNormal.xyz;
+  float lit = dot(n, uLight);
+  float chance = vNormal.w - 0.5;
+  vec3 c;
+#if defined(SHARD)
+  float wrap = clamp(lit * 0.62 + 0.42 + chance * 0.34, 0.0, 1.0);
+  c = mix(uDeep, uBase, smoothstep(0.05, 0.5, wrap));
+  c = mix(c, uTip, smoothstep(0.55, 0.9, wrap));
+  c = mix(c, uPaper, smoothstep(0.86, 1.0, wrap) * 0.9);
+
+  // Light runs along the edges of the glass and through each piece.
+  float edge = min(vEdge.x, min(vEdge.y, vEdge.z));
+  float w = fwidth(edge) + 1e-4;
+  float shine = 0.75 * (1.0 - uPart) * smoothstep(0.0, 1.0, 1.4 - w * 14.0);
+  c = mix(c, mix(uTip, uPaper, 0.55), (1.0 - smoothstep(w * 0.7, w * 1.7, edge)) * shine);
+  c += 0.12 * (vEdge.x - vEdge.y) * (1.0 - uPart);
+#elif defined(RETRO)
+  float wrap = clamp(lit * 0.55 + 0.45, 0.0, 1.0);
+  c = mix(uDeep, uBase, smoothstep(0.0, 0.62, wrap));
+  c = mix(c, uTip, smoothstep(0.62, 1.05, wrap) * 0.8);
+  c *= 0.94 + 0.12 * (vEdge.x - vEdge.y) + chance * 0.1;
+#else
+  float height = clamp((0.96 - vCenter.y) / (0.96 - uTop), 0.0, 1.0);
+  vec3 local = mix(uBase, uTip, (0.12 + 0.72 * height * height) * (1.0 - uPart));
+  float wrap = clamp(lit * 0.6 + 0.46 + chance * 0.16, 0.0, 1.0);
+  c = mix(mix(uDeep, local, 0.22), local, smoothstep(0.06, 0.62, wrap));
+  c = mix(c, mix(local, uPaper, 0.55), smoothstep(0.66, 1.05, wrap));
+  c *= mix(0.86, 1.0, smoothstep(0.0, 0.35, height + uPart));
+#endif
+  color = vec4(clamp(c, 0.0, 1.0) * uDim, 1.0);
+}
+`
+
+/** One block, seen from above and from the right: top, side, front and, for bricks, a stud. */
+const BLOCK_SIDES = `${CORNER}
+#ifndef ROD_SIZE
+#define ROD_SIZE 1.72
+#endif
+
+// Depth at which nothing moves when the view is tilted.
+#define LEAN_AT 0.32
+
+uniform vec3 uCell;
+uniform vec2 uLean;
+out vec2 vUv;
+out vec2 vAt;
+out float vShade;
+flat out ivec2 vFace;
+flat out vec4 vBlock;
+
+// Corner of a side of a cube: the top, the right side or the front.
+vec3 cubeCorner(int face, vec2 c) {
+  if (face == 0) {
+    return vec3(c.x - 0.5, -0.5, c.y - 0.5);
+  }
+
+  if (face == 1) {
+    return vec3(0.5, c.y - 0.5, 0.5 - c.x);
+  }
+
+  return vec3(c.x - 0.5, c.y - 0.5, 0.5);
+}
+`
+
+const BLOCK_VERTEX = `${HEADER}${BODY}${COMMON}${BLOCK_SIDES}
+layout(location = 0) in vec4 aBlock;
+layout(location = 1) in vec4 aInfo;
+
+void main() {
+  int face = gl_VertexID / 6;
+  vec2 c = cornerOf(gl_VertexID % 6);
+  int open = int(aInfo.x + 0.5);
+  bool shown = face > 2 ? (open & 1) == 1 : (open >> face & 1) == 1;
+  vec3 at;
+
+  if (face > 2) {
+    // The stud reaches from the back of its foot to its top.
+    at = vec3((c.x - 0.5) * 0.74, -0.5 - (1.0 - c.y) * 0.62 + c.y * 0.2, 0.0);
+  } else {
+    at = cubeCorner(face, c);
+  }
+
+  // Corners are numbered from low to high in both directions of a face.
+  int n = int(c.x + 0.5) + int(c.y + 0.5) * 2;
+
+  if (face == 1) {
+    n = 1 - int(c.x + 0.5) + int(c.y + 0.5) * 2;
+  }
+
+  int light = int(aInfo.y + 0.5) >> ((face * 4 + n) * 2) & 3;
+  vShade = face > 2 ? 1.0 : float(light) / 3.0;
+  vec3 place = aBlock.xyz + at * uCell;
+  vec2 lean = uLean + uTurn * 0.9;
+  vec2 p = place.xy + lean * (place.z - LEAN_AT);
+  vUv = c;
+  vAt = p;
+  vFace = ivec2(face, open);
+  vBlock = vec4(aBlock.y, aBlock.w, aInfo.zw);
+  gl_Position = shown ? project(deform(p)) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+`
+
+/** Blocks along an antenna wire. */
+const ROD_BLOCK_VERTEX = `${HEADER}${NOISE}${COMMON}${BLOCK_SIDES}
+uniform vec4 uView;
+uniform float uPx;
+uniform vec4 uPoints[${WIRE_POINTS}];
+uniform vec4 uWire;
+uniform float uCount;
+
+void main() {
+  int face = gl_VertexID / 6;
+  vec2 c = cornerOf(gl_VertexID % 6);
+  float share = uCount < 1.5 ? 0.5 : float(gl_InstanceID) / (uCount - 1.0);
+  float t = share * ${(WIRE_POINTS - 1).toFixed(1)};
+  int i = int(min(floor(t), ${(WIRE_POINTS - 2).toFixed(1)}));
+  vec2 middle = mix(uPoints[i].xy, uPoints[i + 1].xy, t - float(i));
+  float size = uWire.y * ROD_SIZE * (uCount < 1.5 ? 1.14 : 1.0);
+  vec3 at = cubeCorner(min(face, 2), c) * size;
+  vec2 p = middle + at.xy + uLean * (at.z - LEAN_AT);
+  vShade = 1.0;
+  vUv = c;
+  vAt = p;
+  vFace = ivec2(face, 7);
+  vBlock = vec4(9.0, hash(vec2(float(gl_InstanceID), 3.0)), 6.0, 1.0);
+  gl_Position = face > 2 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p * uView.xy + uView.zw, 0.0, 1.0);
+}
+`
+
+const BLOCK_FRAGMENT = `${HEADER}${NOISE}${COMMON}${EYES}
+uniform vec3 uFelt;
+uniform vec3 uFeltShade;
+uniform float uPart;
+uniform float uPx;
+uniform vec3 uCell;
+uniform float uCenter;
+in vec2 vUv;
+in vec2 vAt;
+in float vShade;
+flat in ivec2 vFace;
+flat in vec4 vBlock;
+out vec4 color;
+
+void main() {
+  int face = vFace.x;
+  vec3 c;
+  float height = clamp((0.96 - vBlock.x) / (0.96 - uTop), 0.0, 1.0);
+#if defined(CRAFT)
+  // Every side has a small picture of its own.
+  vec2 cell = floor(vUv * 8.0);
+  float grit = hash(cell + floor(vBlock.y * 90.0) * 8.0 + float(face) * 31.0);
+  bool open = (vFace.y & 1) == 1 && uPart < 0.5;
+  float drip = 1.0 + floor(hash(vec2(cell.x + floor(vBlock.y * 90.0), 5.0)) * 2.6);
+  bool grass = open && (face == 0 || cell.y < drip);
+  vec3 low = grass ? mix(uTip, uAccent, 0.45) : mix(uBase, uDeep, 0.42);
+  vec3 high = grass ? uTip : mix(uBase, uTip, uPart > 0.5 ? 0.45 : 0.0);
+
+  // Glyphs are small, so their texture stays quiet.
+  low = uPart > 0.5 ? mix(uBase, uDeep, 0.14) : low;
+
+  if (!grass && uPart < 0.5) {
+    high = mix(uBase, uPaper, 0.2);
+  }
+
+  c = mix(low, high, floor(grit * 4.0) / 3.0);
+  c *= face == 0 ? 1.06 : face == 1 ? 0.66 : 0.86;
+  c *= mix(0.62, 1.0, vShade);
+#elif defined(BRICK)
+  vec3 tone = uBase;
+  int row = int(vBlock.z + 0.5);
+
+  if (face > 2) {
+    // A stud: a short cylinder with a lit rim.
+    vec2 q = (vUv - vec2(0.5, 0.0)) * vec2(0.74 * uCell.x, 0.82 * uCell.y);
+    float r = 0.3 * uCell.x;
+    float squat = 0.42;
+    vec2 lid = vec2(q.x, (q.y - r * squat - 0.006) / squat);
+    vec2 foot = vec2(q.x, (q.y - r * squat - 0.2 * uCell.y) / squat);
+    float rim = (length(lid) - r) * squat;
+    float wall = max(abs(q.x) - r, max(r * squat - q.y, q.y - r * squat - 0.2 * uCell.y));
+    float d = min(min(rim, wall), (length(foot) - r) * squat);
+    float alpha = clamp(0.5 - d * uPx, 0.0, 1.0);
+    float around = clamp(q.x / r, -1.0, 1.0);
+    c = mix(mix(tone, uTip, 0.35), mix(tone, uDeep, 0.6), smoothstep(-0.7, 0.9, around));
+    float top = clamp(0.5 - rim * uPx, 0.0, 1.0);
+    c = mix(c, mix(tone, uTip, 0.72), top);
+    float ring = abs(length(lid + vec2(0.004, 0.012)) - r * 0.86) - r * 0.07;
+    c = mix(c, uPaper, clamp(0.5 - ring * squat * uPx, 0.0, 1.0) * step(q.x + lid.y, 0.0) * 0.7 * top);
+    color = vec4(clamp(c, 0.0, 1.0) * uDim * alpha, alpha);
+    return;
+  }
+
+  c = face == 0 ? mix(tone, uTip, 0.55) : face == 1 ? mix(tone, uDeep, 0.62) : tone;
+  c *= 0.97 + 0.06 * vBlock.y;
+  c *= mix(0.7, 1.0, vShade);
+
+  if (face == 2) {
+    // Two blocks make a brick. A thin joint runs around it, and its upper edge shines.
+    bool second = (row & 1) == 1;
+    bool startsHere = !second || (row & 4) != 0;
+    bool endsHere = second || (row & 2) != 0;
+    vec2 q = vUv * uCell.xy;
+    float left = startsHere ? q.x : 1.0;
+    float right = endsHere ? uCell.x - q.x : 1.0;
+    float joint = min(min(left, right), min(q.y, uCell.y - q.y));
+    float w = max(0.007, 0.9 / uPx);
+    c = mix(c * 0.62, c, smoothstep(0.0, w, joint));
+    float bevel = min(q.y, left);
+    float glint = smoothstep(w, w * 1.6, bevel) * (1.0 - smoothstep(w * 2.4, w * 3.4, bevel));
+    c = mix(c, uPaper, 0.5 * glint);
+    c = mix(c, uTip, 0.22 * (1.0 - smoothstep(0.1, 0.8, vUv.y)));
+  }
+#else
+  vec3 local = mix(uBase, uTip, 0.62 * height * height * (1.0 - uPart));
+  local = mix(local, uDeep, 0.2 * (1.0 - smoothstep(0.0, 0.5, height + uPart)));
+  c = face == 0 ? mix(local, uPaper, 0.34) : face == 1 ? mix(local, uDeep, 0.52) : local;
+  c *= 0.95 + 0.1 * vBlock.y;
+  c *= mix(0.6, 1.0, smoothstep(0.0, 1.0, vShade));
+
+  // A thin bevel separates neighbors.
+  vec2 e = min(vUv, 1.0 - vUv);
+  float bevel = 1.0 - smoothstep(0.0, 0.09, min(e.x, e.y));
+  c = mix(c, face == 2 && vUv.y < 0.5 ? mix(c, uPaper, 0.4) : c * 0.88, bevel * 0.6);
+#endif
+  c = clamp(c, 0.0, 1.0) * uDim;
+
+  if (face == 2 && uPart < 0.5) {
+    // The eyes are painted on the front in small squares, or smoothly where squares would be tiny.
+    bool fine = EYE_CELL * uPx < 1.6;
+    vec2 cells = max(floor(uCell.xy / max(EYE_CELL, 2.0 / uPx) + 0.5), 1.0);
+    vec2 middle = fine ? vAt : vAt - (fract(vUv * cells) - 0.5) / cells * uCell.xy;
+    Eye e = eyes(middle);
+    float inside = fine ? clamp(0.5 - e.d * uPx, 0.0, 1.0) : step(e.d, 0.004);
+
+    if (inside > 0.0 && e.alpha > 0.3) {
+      vec2 u = e.q / max(e.extent, vec2(0.02));
+      float low = step(0.75, dot(u, vec2(0.6, 0.55)));
+      vec3 paint = mix(uFelt, uFeltShade, low * 0.5) * mix(0.9, 1.0, vShade);
+#ifdef CRAFT
+      float open = step(0.75, e.extent.y / max(e.extent.x, 0.01));
+      paint = mix(paint, uInk, step(abs(u.x), 0.55) * step(abs(u.y - 0.1), 0.5) * open);
+#endif
+      c = mix(c, paint, inside);
+    }
+  }
+
+  color = vec4(c, 1.0);
+}
+`
+
+/** Eyes on a body of facets. */
+const FACET_EYE_FRAGMENT = `${HEADER}${COMMON}${EYES}
+#ifndef RIM
+#define RIM 0.6
+#endif
+
+uniform vec3 uFelt;
+uniform vec3 uFeltShade;
+uniform float uPx;
+in vec2 vAt;
+out vec4 color;
+
+void main() {
+  color = vec4(0.0);
+
+  for (int i = 0; i < 2; i++) {
+    Eye e = eye(vAt, i);
+    float alpha = clamp(0.5 - e.d * uPx, 0.0, 1.0) * e.alpha;
+    vec2 u = e.q / max(e.extent, vec2(0.02));
+    vec3 c = mix(uFelt, mix(uFelt, uFeltShade, 0.45), step(0.0, u.x * 0.8 + u.y * 0.35 - 0.12));
+#ifdef HARD
+    alpha = step(0.5, alpha);
+#endif
+    float line = clamp(0.5 - (e.d - 0.02) * uPx, 0.0, 1.0) * e.alpha * RIM;
+#ifdef HARD
+    line = step(0.4, line) * RIM;
+#endif
+    color = color * (1.0 - line) + vec4(uDeep * 0.8, 1.0) * line;
+    color = vec4(c * alpha, alpha) + color * (1.0 - alpha);
+  }
+
+  if (color.a <= 0.0) {
+    discard;
+  }
+}
+`
+
+/** Covers a rectangle in body space, which bends with the body. */
+const FACET_EYE_VERTEX = `${HEADER}${BODY}
+uniform vec4 uBox;
+out vec2 vAt;
+
+void main() {
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vAt = mix(uBox.xy, uBox.zw, corner);
+  gl_Position = project(deform(vAt));
+}
+`
+
+export {
+  FACET_EYE_FRAGMENT,
+  FACET_EYE_VERTEX,
+  BLOCK_FRAGMENT,
+  BLOCK_VERTEX,
+  FACET_FRAGMENT,
+  FACET_VERTEX,
+  ROD_BLOCK_VERTEX,
+  ROD_FACET_VERTEX,
+}

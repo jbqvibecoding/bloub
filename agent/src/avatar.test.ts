@@ -1,9 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentAvatar, MATERIAL_IDS, SHAPE_IDS, STATE_IDS, defineAgentAvatar } from './index.js'
+import {
+  ART_STYLE_IDS,
+  AgentAvatar,
+  MATERIAL_IDS,
+  SHAPE_IDS,
+  STATE_IDS,
+  defineAgentAvatar,
+} from './index.js'
 import { readAttributes } from './element.js'
+import { shared } from './shared.js'
 import { manualClock } from '../../tests/helpers/clock.js'
 import type { AgentAvatarElement, AgentAvatarOptions } from './index.js'
+import type { Pose } from './pose.js'
 
 // happy-dom has no canvas. Count the drawing calls that matter and ignore the rest.
 const paint = {
@@ -21,6 +30,10 @@ function stubCanvas() {
           return () => {
             paint.fills++
           }
+        }
+
+        if (name === 'getImageData') {
+          return () => ({ data: [] })
         }
 
         return name === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}
@@ -145,10 +158,68 @@ describe('AgentAvatar', () => {
       }
     }
 
-    avatar.update({ shape: 'pyramid' as never, material: 'gold' as never })
+    avatar.update({ shape: 'pyramid' as never, material: 'gold' as never, artStyle: 'cubism' as never })
     expect(avatar.outline).toBe(other.outline)
     avatar.destroy()
     other.destroy()
+  })
+
+  it('draws every art style without WebGL', () => {
+    const clock = manualClock()
+    const avatar = mount()
+
+    for (const [i, artStyle] of ART_STYLE_IDS.entries()) {
+      const before = paint.fills
+      avatar.update({ artStyle })
+      frame(clock, (i + 1) * 100)
+      expect(paint.fills, artStyle).toBeGreaterThan(before)
+    }
+
+    avatar.destroy()
+  })
+
+  it('wears an art style once its shaders are ready', () => {
+    const clock = manualClock()
+    const draw = vi.fn((_pose: Pose) => true)
+    const renderer = {
+      canvas: document.createElement('canvas'),
+      prepare: vi.fn(() => false),
+      draw,
+      finish() {},
+    }
+    vi.spyOn(shared.pool, 'get').mockReturnValue(renderer as never)
+    const avatar = mount()
+    const { outline } = avatar
+    let now = 0
+
+    function run(seconds: number) {
+      for (const end = now + seconds * 1000; now < end; now += 40) {
+        frame(clock, now)
+      }
+
+      return draw.mock.lastCall![0].figure.artStyle
+    }
+
+    // The old look keeps moving meanwhile. Clicks already follow the new one.
+    avatar.update({ artStyle: 'miniature' })
+    expect(run(2)).toBe('original')
+    expect(renderer.prepare.mock.calls.length).toBeGreaterThan(20)
+    expect(avatar.outline).not.toBe(outline)
+
+    renderer.prepare.mockReturnValue(true)
+    expect(run(1)).toBe('miniature')
+    avatar.destroy()
+  })
+
+  it('gives the graphics context back with its last user', () => {
+    manualClock()
+    const release = vi.spyOn(shared.pool, 'release')
+    const avatars = [mount(), mount()]
+    avatars[0]!.destroy()
+    avatars[0]!.destroy()
+    expect(release).not.toHaveBeenCalled()
+    avatars[1]!.destroy()
+    expect(release).toHaveBeenCalledTimes(1)
   })
 
   it('stops the animation loop with reduced motion', () => {
@@ -157,11 +228,18 @@ describe('AgentAvatar', () => {
     frame(clock, 400)
     expect(animating(clock)).toBe(false)
 
-    // A new state or shape dissolves in, even after a long pause, then the loop stops again.
-    for (const [i, change] of [{ state: 'success' }, { shape: 'cloud' }, { material: 'jelly' }].entries()) {
+    const changes: Partial<AgentAvatarOptions>[] = [
+      { state: 'success' },
+      { shape: 'cloud' },
+      { material: 'jelly' },
+      { artStyle: 'comic' },
+    ]
+
+    // A new state or look dissolves in, even after a long pause, then the loop stops again.
+    for (const [i, change] of changes.entries()) {
       const before = paint.fills
       const start = (i + 1) * 1000
-      avatar.update(change as Partial<AgentAvatarOptions>)
+      avatar.update(change)
       expect(paint.fills).toBeGreaterThan(before)
       frame(clock, start)
       frame(clock, start + 300)
@@ -216,8 +294,14 @@ describe('<agent-avatar>', () => {
     element.setAttribute('state', 'success')
     element.setAttribute('shape', 'ghost')
     element.setAttribute('material', 'felt')
+    element.setAttribute('art-style', 'comic')
     expect(canvas.getAttribute('aria-label')).toBe('Agent: Done')
-    expect(readAttributes(element)).toMatchObject({ shape: 'ghost', material: 'felt', size: 64 })
+    expect(readAttributes(element)).toMatchObject({
+      shape: 'ghost',
+      material: 'felt',
+      artStyle: 'comic',
+      size: 64,
+    })
     element.level = 0.4
     expect(element.level).toBe(0.4)
 

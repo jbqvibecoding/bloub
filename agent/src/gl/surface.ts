@@ -419,4 +419,4 @@ const SURFACES: Readonly<Record<Surface, SurfaceShaders>> = {
   },
 }
 
-export { ROD_VERTEX, SPOTS, SURFACES, SURFACE_VERTEX }
+export { RELIEF, ROD_VERTEX, SPOTS, SURFACES, SURFACE_VERTEX }

@@ -1,0 +1,1246 @@
+import type { Coat } from './coats.js'
+import type { BlockOptions, FacetOptions } from './gl/solids.js'
+import type { AgentMaterial } from './materials.js'
+import type { AgentArtStyle } from './styles.js'
+
+/** Colors that a style uses next to the coat. */
+type InkName = 'ink' | 'paper' | 'accent' | 'glow'
+
+/** Color of a flat drawing: an ink, the coat or its light shade. */
+type FlatColor = InkName | 'coat' | 'tip'
+
+/** What remains of a style in the flat drawing, which serves small sizes and devices without WebGL 2. */
+interface FlatLook {
+  /** Fill of the body. Defaults to a gradient of the coat. */
+  body?: FlatColor
+  /** Color of the antenna while it shows no state. Defaults to the coat. */
+  wire?: FlatColor
+  /** Color of a line around the body and the antenna. */
+  line?: FlatColor
+  /** Width of that line, in body units. */
+  width?: number
+  /** Reflections on the brow. */
+  gloss?: boolean
+}
+
+/** Recipe of an art style. Lengths are in body units. */
+interface Look {
+  /** Shaders that draw it. They live in `gl/styles/`. */
+  engine: 'line' | 'paint' | 'craft' | 'light' | 'pixel' | 'facet' | 'block'
+  /** Replaces the chosen material, because the style is a material itself. */
+  material?: AgentMaterial
+  /** Colors while the app chooses none. */
+  coat: Coat
+  /** Further colors as six-digit hex values. */
+  inks?: Partial<Record<InkName, string>>
+  /** Inks that take on the hue of a chosen color: lightness and share of its chroma, from 0 to 1. */
+  follow?: Partial<Record<InkName, readonly [number, number]>>
+  /** Constants of the shaders. */
+  settings?: Readonly<Record<string, number>>
+  /** New drawings of trembling lines per second. */
+  boil?: number
+  /** Highest frame rate, for styles that move in steps. */
+  fps?: number
+  /** Room that the antenna needs around it, such as for its glow. */
+  reach?: number
+  /** Light on the floor instead of a shadow. */
+  pool?: boolean
+  /** Something surrounds the character, such as fog. */
+  back?: boolean
+  /** The style looks at a finished picture of the character in its material. */
+  lens?: boolean
+  /** Size of the character. Below 1 it leaves room for what stands around it. */
+  zoom?: number
+  /** Number and height of the tufts along the outline, relative to those of other styles. */
+  fringe?: {
+    count?: number
+    height?: number
+  }
+  /** Pixels across the picture. */
+  grid?: number
+  /** Shades of the coat that pixels may have. Seven when omitted. */
+  tones?: 3 | 4 | 5 | 7
+  /** Four fixed shades from light to dark, while the app chooses no color. */
+  shades?: readonly string[]
+  /** How to cut the body into flat triangles. */
+  facets?: FacetOptions
+  /** How to build the body from blocks. */
+  blocks?: BlockOptions
+  /** Blocks have a stud on top. */
+  studs?: boolean
+  flat?: FlatLook
+}
+
+/** Recipes in the order of `ART_STYLES`. They hold no shader code, so any process can load them. */
+const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
+  // Pen strokes and mist around a slate body with glowing eyes.
+  gloom: {
+    engine: 'light',
+    coat: {
+      color: '#5b7391',
+      tips: '#b9cfe0',
+      eyes: '#ffffff',
+      pom: '#e8f4ff',
+    },
+    inks: {
+      ink: '#0b101c',
+      accent: '#31456a',
+      glow: '#cfe6ff',
+    },
+    settings: {
+      GLOOM: 1,
+    },
+    boil: 4,
+    back: true,
+    reach: 0.36,
+    fringe: {
+      height: 0.72,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Large warm pixels with a brown outline.
+  farm: {
+    engine: 'pixel',
+    coat: {
+      color: '#e3833c',
+      tips: '#ffd27a',
+      eyes: '#fff4d6',
+      pom: '#7fc35a',
+    },
+    inks: {
+      ink: '#4a2415',
+    },
+    settings: {
+      OUTLINE: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      LIFT: 1.1,
+      SOCKET: 1,
+      FULL: 0.3,
+    },
+    grid: 42,
+    tones: 4,
+    flat: {
+      line: 'ink',
+      width: 0.07,
+    },
+  },
+  // Heavy black shadows and light from behind.
+  inked: {
+    engine: 'line',
+    coat: {
+      color: '#c3152f',
+      tips: '#ff6a4d',
+      eyes: '#ffe9a8',
+      pom: '#7ff0b2',
+    },
+    inks: {
+      ink: '#0d0a14',
+      accent: '#ff9a2b',
+      glow: '#ffe08a',
+    },
+    settings: {
+      INKED: 1,
+      WIDTH: 0.06,
+      VARY: 0.7,
+      ROUGH: 0.022,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.06,
+    },
+  },
+  // Pale washes under thin lines from a compass.
+  aquarelle: {
+    engine: 'paint',
+    coat: {
+      color: '#ee9d9a',
+      tips: '#f9dcc4',
+      eyes: '#2f4260',
+      pom: '#5fb0b0',
+    },
+    inks: {
+      paper: '#fffaf3',
+      accent: '#63aeb4',
+      ink: '#42546b',
+    },
+    settings: {
+      AQUA: 1,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.03,
+    },
+  },
+  // Two colors. The pattern of the dots makes the shades.
+  dither: {
+    engine: 'pixel',
+    coat: {
+      color: '#8a8f86',
+      tips: '#e9f0dd',
+      eyes: '#101014',
+      pom: '#e9f0dd',
+    },
+    inks: {
+      ink: '#2b2c33',
+      paper: '#e6f3dd',
+    },
+    follow: {
+      ink: [0.3, 0.7],
+      paper: [0.95, 0.25],
+    },
+    settings: {
+      MONO: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0.2,
+      VOLUME: 0.45,
+      HALO: 1,
+    },
+    grid: 150,
+    flat: {
+      body: 'paper',
+      wire: 'paper',
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Thick strokes in warm and cold colors.
+  oil: {
+    engine: 'paint',
+    coat: {
+      color: '#d8622a',
+      tips: '#f6cf86',
+      eyes: '#fbeec6',
+      pom: '#5fb39a',
+    },
+    inks: {
+      accent: '#1f4b57',
+      glow: '#e8a13a',
+    },
+    settings: {
+      OIL: 1,
+    },
+  },
+  // Bold outline with hatching in the shade.
+  hatched: {
+    engine: 'line',
+    coat: {
+      color: '#e08a2c',
+      tips: '#ffd264',
+      eyes: '#fff6df',
+      pom: '#49b8c8',
+    },
+    inks: {
+      ink: '#15110f',
+    },
+    settings: {
+      HATCHED: 1,
+      WIDTH: 0.075,
+      VARY: 0.45,
+      ROUGH: 0.03,
+      EYE_LINE: 0.04,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.08,
+    },
+  },
+  // Deep black shadows with carved lines.
+  gothic: {
+    engine: 'line',
+    coat: {
+      color: '#8e6f4e',
+      tips: '#d9b27c',
+      eyes: '#fff1c9',
+      pom: '#b3202a',
+    },
+    inks: {
+      ink: '#0b090a',
+      accent: '#7f97a6',
+    },
+    settings: {
+      GOTHIC: 1,
+      WIDTH: 0.09,
+      VARY: 0.75,
+      ROUGH: 0.045,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.09,
+    },
+  },
+  // A dark room with light from above. The antenna is a small lamp.
+  lantern: {
+    engine: 'light',
+    coat: {
+      color: '#d9a53a',
+      tips: '#ffe09a',
+      eyes: '#ffe9c2',
+      pom: '#ffd27a',
+    },
+    inks: {
+      ink: '#0c1114',
+      accent: '#5f7f86',
+      glow: '#ffb14a',
+      paper: '#fff4d6',
+    },
+    settings: {
+      LANTERN: 1,
+    },
+    lens: true,
+    back: true,
+  },
+  // Misprinted colors, dots and a spray of marks.
+  graffiti: {
+    engine: 'line',
+    coat: {
+      color: '#12c9e8',
+      tips: '#8ff3f0',
+      eyes: '#ffffff',
+      pom: '#ff3d9a',
+    },
+    inks: {
+      ink: '#1b1140',
+      paper: '#ffffff',
+      accent: '#5a3df0',
+      glow: '#ffe53b',
+    },
+    settings: {
+      GRAFFITI: 1,
+      WIDTH: 0.06,
+      VARY: 0.35,
+      STICKER: 0.07,
+      EYE_LINE: 0.035,
+    },
+    reach: 0.2,
+    boil: 6,
+    flat: {
+      line: 'ink',
+      width: 0.06,
+    },
+  },
+  // Airbrushed bands of sky with stars in the shade.
+  pulp: {
+    engine: 'paint',
+    material: 'clay',
+    coat: {
+      color: '#ef6a3c',
+      tips: '#f9b45c',
+      eyes: '#fff3d2',
+      pom: '#37b7b0',
+    },
+    inks: {
+      accent: '#113c55',
+      glow: '#ffe3a6',
+    },
+    settings: {
+      PULP: 1,
+    },
+  },
+  // Brass rays and rivets around enamel, with portholes for eyes.
+  deco: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#1f6f78',
+      tips: '#8fd6cc',
+      eyes: '#f2ffe9',
+      pom: '#d9a441',
+    },
+    inks: {
+      paper: '#fff0c4',
+      accent: '#c8923a',
+      glow: '#8ff0c0',
+      ink: '#101c22',
+    },
+    settings: {
+      BRASS: 1,
+    },
+    flat: {
+      line: 'accent',
+      width: 0.09,
+    },
+  },
+  // Ice with snow on the head and fire inside.
+  frost: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#7fb4d6',
+      tips: '#d9f1fb',
+      eyes: '#fff3d0',
+      pom: '#ff8a2b',
+    },
+    inks: {
+      paper: '#ffffff',
+      glow: '#ff8a2b',
+    },
+    settings: {
+      ICE: 1,
+    },
+    reach: 0.12,
+  },
+  // Trembling ink of the first cartoons, with film grain.
+  rubberhose: {
+    engine: 'line',
+    material: 'clay',
+    coat: {
+      color: '#1f1b1a',
+      tips: '#6b625a',
+      eyes: '#1a1614',
+      pom: '#c8402f',
+    },
+    inks: {
+      ink: '#14100f',
+      paper: '#f3e6c8',
+    },
+    settings: {
+      HOSE: 1,
+      WIDTH: 0.05,
+      VARY: 0.25,
+      ROUGH: 0.03,
+      ROUGH_SCALE: 5,
+      STICKER: 0.035,
+      FILM: 0.16,
+    },
+    boil: 8,
+    reach: 0.12,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Soft light in two steps with a bright rim and no outline.
+  toon: {
+    engine: 'line',
+    coat: {
+      color: '#36b1a4',
+      tips: '#a5ecb4',
+      eyes: '#fffbe8',
+      pom: '#ffcf70',
+    },
+    inks: {
+      paper: '#fff6cf',
+    },
+    settings: {
+      TOON: 1,
+    },
+  },
+  // Sand with long crests, a woven band and sparkling grains.
+  dunes: {
+    engine: 'light',
+    material: 'clay',
+    coat: {
+      color: '#e8893c',
+      tips: '#ffdf9e',
+      eyes: '#fffbea',
+      pom: '#fff0b8',
+    },
+    inks: {
+      paper: '#fff2b0',
+    },
+    settings: {
+      DUNES: 1,
+    },
+    reach: 0.36,
+  },
+  // A body of light with drifting specks.
+  spirit: {
+    engine: 'light',
+    coat: {
+      color: '#5cc8f2',
+      tips: '#c4f4ff',
+      eyes: '#ffffff',
+      pom: '#eaffff',
+    },
+    inks: {
+      ink: '#0c1e42',
+      glow: '#8fe8ff',
+      paper: '#ffffff',
+    },
+    settings: {
+      SPIRIT: 1,
+    },
+    back: true,
+    reach: 0.36,
+    fringe: {
+      height: 0.62,
+    },
+    pool: true,
+  },
+  // Black in gray fog, with white eyes and grass.
+  silhouette: {
+    engine: 'light',
+    coat: {
+      color: '#a9adaf',
+      tips: '#dfe2e3',
+      eyes: '#ffffff',
+      pom: '#0a0a0b',
+    },
+    inks: {
+      ink: '#08080a',
+      paper: '#f1f3f3',
+      glow: '#ffffff',
+    },
+    settings: {
+      SILHOUETTE: 1,
+    },
+    boil: 9,
+    back: true,
+    reach: 0.36,
+    fringe: {
+      height: 0.8,
+    },
+    flat: {
+      body: 'ink',
+      wire: 'ink',
+      line: 'paper',
+      width: 0.04,
+    },
+  },
+  // One stroke of a dry brush around a pale wash.
+  sumi: {
+    engine: 'paint',
+    coat: {
+      color: '#3a3a40',
+      eyes: '#141416',
+      pom: '#c9352b',
+    },
+    inks: {
+      paper: '#f6f0e2',
+      ink: '#17171b',
+    },
+    settings: {
+      SUMI: 1,
+    },
+    reach: 0.12,
+    flat: {
+      body: 'paper',
+      wire: 'ink',
+      line: 'ink',
+      width: 0.08,
+    },
+  },
+  // Black, white and one color, cut out in a hurry.
+  pop: {
+    engine: 'line',
+    coat: {
+      color: '#e5001c',
+      tips: '#ff4b4b',
+      eyes: '#ffffff',
+      pom: '#ffffff',
+    },
+    inks: {
+      ink: '#0a0a0c',
+      paper: '#ffffff',
+    },
+    settings: {
+      POP: 1,
+      WIDTH: 0.05,
+      VARY: 0.3,
+      STICKER: 0.06,
+      EDGE: 0.03,
+      EYE_LINE: 0.04,
+    },
+    reach: 0.2,
+    boil: 2.5,
+    flat: {
+      line: 'ink',
+      width: 0.06,
+    },
+  },
+  // Three flat colors for the three sides of an impossible building.
+  temple: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#f2a0a8',
+      tips: '#ffe3c8',
+      eyes: '#fff3cf',
+      pom: '#ffd36e',
+    },
+    inks: {
+      paper: '#fff9ee',
+      accent: '#5fb4b0',
+      glow: '#ffc873',
+      ink: '#3c4a78',
+    },
+    settings: {
+      STONE: 1,
+    },
+  },
+  // Large blocks with a small picture on every side.
+  block: {
+    engine: 'block',
+    material: 'clay',
+    coat: {
+      color: '#9a6a44',
+      tips: '#7ccf4b',
+      eyes: '#fbfbf6',
+      pom: '#e4c14a',
+    },
+    inks: {
+      paper: '#e8cfa8',
+      accent: '#2f6b2a',
+      ink: '#2b2a45',
+    },
+    settings: {
+      CRAFT: 1,
+      EYE_CELL: 0.034,
+      ROD_SIZE: 1.85,
+    },
+    blocks: {
+      cell: [0.272, 0.272, 0.272],
+    },
+  },
+  // Sharp red glass with white edges.
+  shard: {
+    engine: 'facet',
+    material: 'clay',
+    coat: {
+      color: '#d3101e',
+      tips: '#ff6a5e',
+      eyes: '#17161b',
+      pom: '#17161b',
+    },
+    inks: {
+      paper: '#ffffff',
+    },
+    settings: {
+      ROD_STEPS: 6,
+      SHARD: 1,
+      RIM: 0,
+    },
+    facets: {
+      corners: 13,
+      rings: [0.72, 0.34],
+      jitter: 1,
+    },
+  },
+  // Quill strokes and gold leaf on vellum.
+  manuscript: {
+    engine: 'line',
+    coat: {
+      color: '#2f5f93',
+      tips: '#86a9c4',
+      eyes: '#f4e8c8',
+      pom: '#c23b22',
+    },
+    inks: {
+      ink: '#4a2c17',
+      paper: '#efe0b9',
+      accent: '#c8932a',
+      glow: '#ffe28a',
+    },
+    settings: {
+      QUILL: 1,
+      WIDTH: 0.034,
+      VARY: 0.5,
+      ROUGH: 0.022,
+      STICKER: 0.07,
+      EYE_LINE: 0.024,
+    },
+    reach: 0.12,
+    flat: {
+      line: 'ink',
+      width: 0.04,
+    },
+  },
+  // Layers of hills with pines and a low sun inside the body.
+  forest: {
+    engine: 'light',
+    material: 'clay',
+    coat: {
+      color: '#8a3b5c',
+      tips: '#ff9a5a',
+      eyes: '#fff3d8',
+      pom: '#ffd98a',
+    },
+    inks: {
+      ink: '#2a1030',
+      accent: '#f0603a',
+      glow: '#ffb45a',
+      paper: '#fff0bf',
+    },
+    settings: {
+      FOREST: 1,
+    },
+    reach: 0.36,
+  },
+  // Coarse pixels with few colors.
+  cartridge: {
+    engine: 'pixel',
+    coat: {
+      color: '#d82800',
+      tips: '#fc9838',
+      eyes: '#fcfcfc',
+      pom: '#3cbcfc',
+    },
+    inks: {
+      ink: '#080808',
+    },
+    settings: {
+      OUTLINE: 1,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0,
+      LIFT: 1.2,
+      FULL: 0.42,
+    },
+    grid: 34,
+    tones: 3,
+    flat: {
+      line: 'ink',
+      width: 0.09,
+    },
+  },
+  // Four shades of green on a display with visible dots.
+  handheld: {
+    engine: 'pixel',
+    coat: {
+      color: '#5a8a2c',
+      tips: '#9fbf1f',
+      eyes: '#12361c',
+      pom: '#eef79a',
+    },
+    inks: {
+      ink: '#12361c',
+    },
+    settings: {
+      LCD: 1,
+      GRAIN: 0.02,
+      SHADOW_GRAIN: 0.2,
+      LIFT: 1.05,
+      VOLUME: 0.6,
+      FULL: 0.3,
+      HALO: 0.55,
+    },
+    grid: 46,
+    shades: ['#c4d64a', '#8fae22', '#3f7434', '#15381c'],
+    flat: {
+      line: 'ink',
+      width: 0.07,
+    },
+  },
+  // Tubes of light around a sunset over a grid.
+  neon: {
+    engine: 'light',
+    material: 'clay',
+    coat: {
+      color: '#ff2f92',
+      tips: '#ff9ad0',
+      eyes: '#eaffff',
+      pom: '#ffd23f',
+    },
+    inks: {
+      ink: '#12062b',
+      accent: '#23e6ff',
+      glow: '#ffc93f',
+    },
+    settings: {
+      NEON: 1,
+    },
+    back: true,
+    reach: 0.36,
+    pool: true,
+    flat: {
+      body: 'ink',
+      line: 'coat',
+      width: 0.06,
+    },
+  },
+  // Thin even lines with flat colors and small ticks for shade.
+  clearline: {
+    engine: 'line',
+    coat: {
+      color: '#f1a98a',
+      tips: '#ffd9b0',
+      eyes: '#fff9ea',
+      pom: '#3fa7a3',
+    },
+    inks: {
+      ink: '#2b2540',
+      accent: '#a98fc4',
+    },
+    settings: {
+      CLEAR: 1,
+      WIDTH: 0.02,
+      EYE_LINE: 0.018,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.03,
+    },
+  },
+  // Hard shade, a ring of light on the head and glossy eyes.
+  anime: {
+    engine: 'line',
+    coat: {
+      color: '#f79ac0',
+      tips: '#ffd3e4',
+      eyes: '#5b2a6e',
+      pom: '#ffe07a',
+    },
+    inks: {
+      ink: '#7a2f5c',
+      accent: '#ff6f91',
+      glow: '#ff9ce0',
+    },
+    settings: {
+      ANIME: 1,
+      WIDTH: 0.026,
+      VARY: 0.4,
+      EYE_LINE: 0.02,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.035,
+    },
+  },
+  // Rows of stitches with a pattern, and buttons for eyes.
+  knit: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#d9483b',
+      tips: '#f7c9a8',
+      eyes: '#4a2b20',
+      pom: '#fbf1de',
+    },
+    inks: {
+      paper: '#fbf1de',
+      accent: '#2f5d56',
+    },
+    settings: {
+      YARN: 1,
+    },
+  },
+  // Printed cloth held together by visible stitches.
+  patchwork: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#d9694f',
+      tips: '#f3c96b',
+      eyes: '#fff6e2',
+      pom: '#5b93a8',
+    },
+    inks: {
+      paper: '#fff6e2',
+      accent: '#5b93a8',
+      glow: '#8bb174',
+      ink: '#3f2a2e',
+    },
+    settings: {
+      CLOTH: 1,
+    },
+  },
+  // Shiny toy bricks with studs.
+  bricks: {
+    engine: 'block',
+    material: 'clay',
+    coat: {
+      color: '#f5bd12',
+      tips: '#ffe98a',
+      eyes: '#ffffff',
+      pom: '#e1262b',
+    },
+    inks: {
+      paper: '#ffffff',
+    },
+    settings: {
+      BRICK: 1,
+      EYE_CELL: 0.02,
+    },
+    blocks: {
+      cell: [0.21, 0.19, 0.21],
+    },
+    studs: true,
+  },
+  // Wax strokes over rough paper with a shaky outline.
+  crayon: {
+    engine: 'paint',
+    coat: {
+      color: '#f2603f',
+      tips: '#ffb03b',
+      eyes: '#fffdf5',
+      pom: '#3b8fe0',
+    },
+    inks: {
+      paper: '#fffdf3',
+      ink: '#5b2c56',
+    },
+    settings: {
+      CRAYON: 1,
+    },
+    boil: 2.5,
+    reach: 0.12,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Graphite hatching with the first guide lines left in.
+  pencil: {
+    engine: 'paint',
+    coat: {
+      color: '#6d6f78',
+      eyes: '#2f3036',
+      pom: '#6d6f78',
+    },
+    inks: {
+      paper: '#fbfaf5',
+      ink: '#33343b',
+    },
+    settings: {
+      PENCIL: 1,
+    },
+    flat: {
+      body: 'paper',
+      wire: 'ink',
+      line: 'ink',
+      width: 0.04,
+    },
+  },
+  // Blue lines and graded colors with waves at the hem.
+  woodblock: {
+    engine: 'line',
+    coat: {
+      color: '#2b5b84',
+      tips: '#8fb9c4',
+      eyes: '#f6ead0',
+      pom: '#d0412c',
+    },
+    inks: {
+      ink: '#152a4a',
+      paper: '#f3e6cb',
+    },
+    settings: {
+      WOODBLOCK: 1,
+      WIDTH: 0.036,
+      VARY: 0.5,
+      ROUGH: 0.014,
+      EYE_LINE: 0.022,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.045,
+    },
+  },
+  // Bright pieces held by lead.
+  glass: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#2c6fd1',
+      tips: '#66d0e0',
+      eyes: '#fff2b8',
+      pom: '#f2b632',
+    },
+    inks: {
+      paper: '#ffffff',
+      accent: '#d93a4a',
+      glow: '#ef8a24',
+      ink: '#1b1b22',
+    },
+    settings: {
+      LEAD: 1,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.06,
+    },
+  },
+  // See-through light with scan lines and short glitches.
+  hologram: {
+    engine: 'light',
+    material: 'clay',
+    coat: {
+      color: '#129ee0',
+      tips: '#a8f4ff',
+      eyes: '#f4ffff',
+      pom: '#54d8ff',
+    },
+    inks: {
+      accent: '#ff4f8b',
+      glow: '#3fd4ff',
+    },
+    settings: {
+      HOLOGRAM: 1,
+    },
+    back: true,
+    reach: 0.36,
+    pool: true,
+    flat: {
+      line: 'tip',
+      width: 0.03,
+    },
+  },
+  // Shiny plastic of early computer graphics.
+  glossy: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#e03a1e',
+      tips: '#ffb45c',
+      eyes: '#ffffff',
+      pom: '#ffd21f',
+    },
+    inks: {
+      paper: '#cfe6ff',
+      accent: '#5a4fd0',
+    },
+    settings: {
+      GLOSSY: 1,
+    },
+    flat: {
+      gloss: true,
+    },
+  },
+  // Two or three calm flat colors without an outline.
+  pastel: {
+    engine: 'line',
+    material: 'clay',
+    coat: {
+      color: '#a9c79b',
+      tips: '#eef0c6',
+      eyes: '#3f3a4a',
+      pom: '#f2a65a',
+    },
+    settings: {
+      PASTEL: 1,
+    },
+  },
+  // Fine pixels with a colored outline.
+  pixel: {
+    engine: 'pixel',
+    coat: {
+      color: '#4f6bff',
+      tips: '#7fe3f5',
+      eyes: '#fff3dc',
+      pom: '#ffd89b',
+    },
+    inks: {
+      ink: '#1c1a3f',
+    },
+    settings: {
+      EDGE_TONE: 0.62,
+      GRAIN: 0.03,
+      SHADOW_GRAIN: 0.2,
+      LIFT: 1.1,
+      SOCKET: 1,
+    },
+    grid: 72,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Pixels under soft light with dust in the air.
+  diorama: {
+    engine: 'pixel',
+    coat: {
+      color: '#3f7fb8',
+      tips: '#9fe0d0',
+      eyes: '#fff3dc',
+      pom: '#ffc45a',
+    },
+    inks: {
+      ink: '#1a2238',
+      glow: '#ffd79a',
+    },
+    settings: {
+      BLOOM: 1,
+      EDGE_TONE: 0.55,
+      GRAIN: 0,
+      SHADOW_GRAIN: 0.1,
+      LIFT: 1.1,
+      SOCKET: 1,
+    },
+    grid: 52,
+    tones: 5,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
+  // Small cubes seen from above.
+  voxel: {
+    engine: 'block',
+    material: 'clay',
+    coat: {
+      color: '#f2683c',
+      tips: '#ffc65c',
+      eyes: '#fffaf0',
+      pom: '#43c0d0',
+    },
+    inks: {
+      paper: '#ffffff',
+    },
+    settings: {
+      EYE_CELL: 0.052,
+    },
+    blocks: {
+      cell: [0.155, 0.155, 0.155],
+    },
+  },
+  // Flat triangles with a cornered outline.
+  lowpoly: {
+    engine: 'facet',
+    material: 'clay',
+    coat: {
+      color: '#1fa38c',
+      tips: '#c8ee62',
+      eyes: '#fffdf0',
+      pom: '#ff8f5a',
+    },
+    inks: {
+      paper: '#ffffff',
+    },
+    settings: {
+      ROD_STEPS: 7,
+    },
+    facets: {
+      corners: 21,
+      rings: [0.8, 0.5, 0.2],
+      jitter: 0.8,
+    },
+  },
+  // Few triangles that shiver, drawn in coarse dithered pixels.
+  retro: {
+    engine: 'facet',
+    material: 'clay',
+    coat: {
+      color: '#7d6bb5',
+      tips: '#e0b9c9',
+      eyes: '#f7ecd0',
+      pom: '#d99a3c',
+    },
+    inks: {
+      paper: '#ffffff',
+    },
+    settings: {
+      ROD_STEPS: 5,
+      RETRO: 1,
+      SNAP: 26,
+      HARD: 1,
+    },
+    facets: {
+      corners: 12,
+      rings: [0.68, 0.3],
+      jitter: 0.4,
+    },
+    grid: 92,
+    boil: 5,
+  },
+  // A small model on a tile, seen through a lens with little depth.
+  miniature: {
+    engine: 'craft',
+    coat: {
+      color: '#e8483a',
+      tips: '#ffb07a',
+      eyes: '#fffaf0',
+      pom: '#ffd84a',
+    },
+    inks: {
+      accent: '#77b84a',
+      glow: '#b98149',
+      paper: '#fff6e0',
+    },
+    settings: {
+      LENS: 1,
+    },
+    lens: true,
+    zoom: 0.79,
+  },
+  // Pigment that pools at the edges of rough paper.
+  watercolor: {
+    engine: 'paint',
+    coat: {
+      color: '#4c86c6',
+      tips: '#e58fb2',
+      eyes: '#fffdf6',
+      pom: '#eeb340',
+    },
+    inks: {
+      paper: '#fdfbf4',
+    },
+    settings: {
+      WASH: 1,
+    },
+    reach: 0.15,
+  },
+  // Ink lines, dots and a hard highlight.
+  comic: {
+    engine: 'line',
+    coat: {
+      color: '#2196f3',
+      tips: '#8fdcff',
+      eyes: '#ffffff',
+      pom: '#ffd12e',
+    },
+    inks: {
+      ink: '#141230',
+      paper: '#ffffff',
+    },
+    settings: {
+      COMIC: 1,
+      WIDTH: 0.055,
+      VARY: 0.55,
+      EYE_LINE: 0.028,
+    },
+    flat: {
+      line: 'ink',
+      width: 0.055,
+    },
+  },
+  // Sheets of colored paper with shadows between them.
+  papercut: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#f27059',
+      tips: '#ffd9a0',
+      eyes: '#fffaf0',
+      pom: '#4aa8a0',
+    },
+    inks: {
+      paper: '#fff8ec',
+      ink: '#3b1d2c',
+    },
+    settings: {
+      PAPER: 1,
+    },
+    reach: 0.16,
+    flat: {
+      line: 'paper',
+      width: 0.06,
+    },
+  },
+  // Clay with fingerprints, shot in twelve pictures per second.
+  claymation: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#7fae3f',
+      tips: '#d4e07c',
+      eyes: '#fbf4e2',
+      pom: '#e8663c',
+    },
+    inks: {
+      paper: '#ffffff',
+      ink: '#1d1a18',
+      accent: '#5c8a35',
+    },
+    settings: {
+      PLASTICINE: 1,
+    },
+    boil: 6,
+    fps: 12,
+  },
+}
+
+export { LOOKS }
+export type { FlatColor, FlatLook, InkName, Look }

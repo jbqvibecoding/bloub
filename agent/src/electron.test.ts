@@ -136,8 +136,8 @@ afterEach(() => {
 })
 
 /** Show a companion of 200 pixels whose page has loaded. */
-function open() {
-  const companion = new AgentCompanion({ size: 200 })
+function open(options: Partial<ConstructorParameters<typeof AgentCompanion>[0]> = {}) {
+  const companion = new AgentCompanion({ size: 200, ...options })
   const fake = system.windows.at(-1)!
   companion.show()
   fake.receive(null, { type: 'ready', states: [] })
@@ -190,6 +190,19 @@ it('takes the pointer only over the character and follows it with the eyes', () 
 
   companion.hide()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('lets clicks through beside a character that its art style draws smaller', () => {
+  const { companion, fake } = open()
+  point(1216 + 170, 676 + 130)
+  expect(fake.solid).toBe(true)
+
+  companion.update({ artStyle: 'miniature' })
+  point(1216 + 171, 676 + 130)
+  expect(fake.solid).toBe(false)
+  point(1216 + 150, 676 + 110)
+  expect(fake.solid).toBe(true)
+  companion.destroy()
 })
 
 it('keeps the pressed point under the cursor and remembers where it was dropped', () => {

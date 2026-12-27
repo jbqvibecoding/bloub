@@ -7,6 +7,14 @@ const WIRE_POINTS = 24
 /** Recent brush strokes that still push the coat. */
 const MAX_STROKES = 6
 
+/** Overall brightness of the coat at rest. */
+const EXPOSURE = 1.15
+
+/** Positions of the stalk of the antenna, its pom-pom and the first snore in `Pose.wires`. */
+const STALK = 1
+const POM = 4
+const FIRST_SNORE = 12
+
 /** Placement of the body. Lengths are in body units with y pointing down. */
 interface BodyPose {
   x: number
@@ -107,7 +115,10 @@ interface Pose {
   body: BodyPose
   eyes: readonly [EyePose, EyePose]
   fur: FurPose
-  /** Wires from back to front. */
+  /**
+   * Wires from back to front: the ring of progress, the stalk, a stroke on each side, the pom-pom,
+   * sparks and snores.
+   */
   wires: readonly WirePose[]
   shadow: ShadowPose
 }
@@ -123,5 +134,5 @@ function deform(body: BodyPose, x: number, y: number): [number, number] {
   return [qx * cos - qy * sin + body.x, qx * sin + qy * cos + GROUND + body.y]
 }
 
-export { MAX_STROKES, WIRE_POINTS, deform }
+export { EXPOSURE, FIRST_SNORE, MAX_STROKES, POM, STALK, WIRE_POINTS, deform }
 export type { BodyPose, EyePose, FurPose, Pose, ShadowPose, WirePose }

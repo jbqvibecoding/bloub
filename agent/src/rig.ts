@@ -2,7 +2,7 @@ import { TAU, clamp, createRng, eyePoses, lerp, loopNoise } from '@meowsora/blou
 import { GROUND } from './body.js'
 import { createFigure } from './figure.js'
 import { GLYPHS, RING, placeBall, traceWire } from './glyphs.js'
-import { MAX_STROKES, WIRE_POINTS, deform } from './pose.js'
+import { EXPOSURE, MAX_STROKES, WIRE_POINTS, deform } from './pose.js'
 import { STEP, Spring, motion } from './springs.js'
 import { STATES, TONES } from './states.js'
 import type { Figure } from './figure.js'
@@ -60,9 +60,6 @@ type EyeKey = keyof EyeLook
 const DEGREE = Math.PI / 180
 
 const EYE_KEYS: readonly EyeKey[] = ['width', 'height', 'tilt', 'bend', 'lid', 'slant']
-
-/** Overall brightness of the coat at rest. */
-const EXPOSURE = 1.15
 
 const SPARKS = 7
 

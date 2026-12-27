@@ -4,6 +4,7 @@ import { createSkin, growFur } from './body.js'
 import { createFigure, resolveFigure } from './figure.js'
 import { MATERIAL_IDS } from './materials.js'
 import { SHAPE_IDS } from './shapes.js'
+import { ART_STYLE_IDS } from './styles.js'
 import { touchArea, touches } from './touch.js'
 import type { Figure } from './figure.js'
 
@@ -43,19 +44,39 @@ function countSectors(figure: Figure, sectors: number) {
 }
 
 describe('createFigure', () => {
-  it('gives the same object for the same pair', () => {
+  it('gives the same object for the same choice', () => {
     expect(createFigure('ghost', 'clay')).toBe(createFigure('ghost', 'clay'))
     expect(createFigure('ghost', 'clay')).not.toBe(createFigure('ghost', 'jelly'))
-    expect(createFigure()).toBe(createFigure('round', 'fur'))
+    expect(createFigure('ghost', 'clay', 'comic')).toBe(createFigure('ghost', 'clay', 'comic'))
+    expect(createFigure('ghost', 'clay', 'comic')).not.toBe(createFigure('ghost', 'clay'))
+    expect(createFigure()).toBe(createFigure('round', 'fur', 'original'))
   })
 
   it('replaces unknown names with the default', () => {
     for (const value of [undefined, null, '', 'pyramid', 'toString', 7]) {
-      expect(resolveFigure(value, value)).toBe(createFigure())
+      expect(resolveFigure(value, value, value)).toBe(createFigure())
     }
 
-    expect(resolveFigure('cloud', 'wool')).toBe(createFigure('cloud', 'fur'))
-    expect(resolveFigure('star', 'jelly')).toBe(createFigure('round', 'jelly'))
+    expect(resolveFigure('cloud', 'wool', null)).toBe(createFigure('cloud', 'fur'))
+    expect(resolveFigure('star', 'jelly', 'cubism')).toBe(createFigure('round', 'jelly'))
+    expect(resolveFigure('star', 'gold', 'comic')).toBe(createFigure('round', 'fur', 'comic'))
+  })
+
+  it('lets some art styles replace the material', () => {
+    const kept = ART_STYLE_IDS.filter((artStyle) => {
+      const made = MATERIAL_IDS.map((material) => createFigure('cloud', material, artStyle).material)
+      const count = new Set(made).size
+      expect([1, MATERIAL_IDS.length], artStyle).toContain(count)
+
+      return count > 1
+    })
+
+    // Drawn styles show the edge of the material. Knitted or built ones have a material of their own.
+    expect(kept).toEqual(expect.arrayContaining(['original', 'pixel', 'lantern', 'miniature', 'comic']))
+    expect(kept).not.toContain('claymation')
+    expect(kept).not.toContain('knit')
+    expect(kept).not.toContain('bricks')
+    expect(createFigure('cloud', 'fur', 'knit')).toBe(createFigure('cloud', 'jelly', 'knit'))
   })
 
   it.each(SHAPE_IDS)('stands %s upright on the floor', (shape) => {
@@ -136,6 +157,17 @@ describe('touches', () => {
     // The room beside the tip is free too, although the antenna above it reaches as far.
     expect(touches(triangle, 0.46, -0.85)).toBe(false)
     expect(touches(triangle, 0.38, -1.2)).toBe(true)
+  })
+
+  it('makes room for what stands around the character', () => {
+    const { outline } = touchArea(createFigure('round', 'fur', 'miniature'))
+    const usual = touchArea(createFigure('round', 'fur', 'comic')).outline
+    const width = (points: readonly number[]) => points[0]! - points[points.length / 2]!
+
+    // The antenna still reaches the upper edge, and the character stands in the middle.
+    expect(width(outline)).toBeLessThan(width(usual) * 0.85)
+    expect(outline[0]! + outline[outline.length / 2]!).toBeCloseTo(1, 1)
+    expect(Math.min(...outline)).toBeGreaterThan(0)
   })
 
   it('describes the area as shares of the drawing', () => {

@@ -1,5 +1,5 @@
 import { TAU, radiusAtAngle } from '@meowsora/bloub-core/internal'
-import { FULL } from './flat.js'
+import { frameFull } from './flat.js'
 import type { Figure } from './figure.js'
 
 /** Area that reacts to clicks. It covers the resting body and the antenna. */
@@ -30,6 +30,7 @@ function touchArea(figure: Figure): TouchArea {
   }
 
   const { pile, top, trim, y: center } = figure
+  const frame = frameFull(figure)
   const fringe = pile ? pile.length * trim * 0.8 : 0.02
   const outline: number[] = []
 
@@ -51,8 +52,8 @@ function touchArea(figure: Figure): TouchArea {
     }
 
     for (const share of [
-      (cos * radius - FULL.x) / FULL.size,
-      (sin * radius + center - FULL.y) / FULL.size,
+      (cos * radius - frame.x) / frame.size,
+      (sin * radius + center - frame.y) / frame.size,
     ]) {
       outline.push(Math.round(share * 1000) / 1000)
     }

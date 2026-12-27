@@ -128,19 +128,20 @@ function createRamp(color: string, tips?: string): Ramp {
   }
 }
 
+/** Blend from `a` at 0 to `b` at 1. */
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+}
+
 /** Blend every shade from `a` at 0 to `b` at 1. */
 function blendRamp(a: Ramp, b: Ramp, t: number): Ramp {
-  function mix(x: Rgb, y: Rgb): Rgb {
-    return [lerp(x[0], y[0], t), lerp(x[1], y[1], t), lerp(x[2], y[2], t)]
-  }
-
   return {
-    deep: mix(a.deep, b.deep),
-    base: mix(a.base, b.base),
-    tip: mix(a.tip, b.tip),
-    rim: mix(a.rim, b.rim),
+    deep: mixRgb(a.deep, b.deep, t),
+    base: mixRgb(a.base, b.base, t),
+    tip: mixRgb(a.tip, b.tip, t),
+    rim: mixRgb(a.rim, b.rim, t),
   }
 }
 
-export { blendRamp, createRamp, fit, parseHex, toHex, toLch }
+export { blendRamp, createRamp, fit, mixRgb, parseHex, toHex, toLch }
 export type { Ramp, Rgb }

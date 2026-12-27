@@ -1,8 +1,9 @@
 import { clamp, closedPath, lerp, r2, radiusAtAngle } from '@meowsora/bloub-core/internal'
-import { blendRamp, toHex } from './ramp.js'
-import { WIRE_POINTS, deform } from './pose.js'
+import { blendRamp, mixRgb, parseHex, toHex, toLch } from './ramp.js'
+import { EXPOSURE, WIRE_POINTS, deform } from './pose.js'
 import type { Point } from '@meowsora/bloub-core/internal'
 import type { Figure } from './figure.js'
+import type { FlatColor, InkName } from './looks.js'
 import type { Ramp, Rgb } from './ramp.js'
 import type { EyePose, Pose, WirePose } from './pose.js'
 
@@ -18,6 +19,8 @@ interface FlatPalette {
   coat: Ramp
   tones: readonly Ramp[]
   felt: Rgb
+  /** Further colors of the art style. */
+  inks: Readonly<Partial<Record<InkName, Rgb>>>
 }
 
 /** Two CSS colors with the heights at which they are pure. */
@@ -56,6 +59,24 @@ const TUFTS = 38
 const CURLS = 27
 
 const EYE_POINTS = 40
+
+/** Felt that shows on any body: dark on a light one, and light on a dark one. */
+const DARK_FELT = parseHex('#2f2a2b')
+const LIGHT_FELT = parseHex('#fff3dc')
+
+/** Difference in lightness that eyes need, from 0 to 1. */
+const CONTRAST = 0.24
+
+/** Show the whole character with everything that its art style puts around it. */
+function frameFull({ look }: Figure): Framing {
+  const zoom = look?.zoom ?? 1
+
+  return {
+    x: FULL.x / zoom,
+    y: FULL.y,
+    size: FULL.size / zoom,
+  }
+}
 
 /**
  * Show the head peeking over the lower edge, for menu bars. Pair it with `optics.peek`. A body with
@@ -273,20 +294,80 @@ function shade(wire: WirePose, tones: readonly Ramp[]): string {
   return toHex(color.base)
 }
 
+/** Look up a color of an art style. */
+function pick(color: FlatColor | undefined, { coat, inks }: FlatPalette): Rgb | undefined {
+  if (color === 'coat') {
+    return coat.base
+  }
+
+  return color === 'tip' ? coat.tip : color && inks[color]
+}
+
+/** Choose the color of the eyes. An art style can put them on another color than the one they suit. */
+function pickFelt(felt: Rgb, body: Rgb): Rgb {
+  const [lightness] = toLch(body)
+
+  if (Math.abs(toLch(felt)[0] - lightness) >= CONTRAST) {
+    return felt
+  }
+
+  return lightness > 0.6 ? DARK_FELT : LIGHT_FELT
+}
+
+/** The piece of land under a miniature: a diamond of turf on two walls of earth. */
+function drawTile({ inks }: FlatPalette): FlatShape[] {
+  const { accent, glow } = inks
+  const black: Rgb = [0, 0, 0]
+
+  return [
+    { d: 'M-150 95L0 170V187L-150 112Z', color: glow },
+    { d: 'M150 95L0 170V187L150 112Z', color: glow && mixRgb(glow, black, 0.55) },
+    { d: 'M-150 95L0 20L150 95L0 170Z', color: accent },
+  ].map(({ d, color = black }) => ({
+    d,
+    color: toHex(color),
+    alpha: 1,
+  }))
+}
+
 /** Describe a pose as a short list of shapes from back to front. */
 function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): FlatShape[] {
   const { mono, detail = false } = options
   const { figure } = pose
-  const shapes: FlatShape[] = []
+  const { coat } = palette
+  const look = mono ? null : figure.look
+  const style = look?.flat ?? {}
+  const line = pick(style.line, palette)
+  const shapes: FlatShape[] = look?.lens && look.zoom ? drawTile(palette) : []
+
+  // Thin lines vanish in the smallest pictures.
+  const edge = line ? (style.width ?? 0.05) * (detail ? 1 : 1.3) : 0
+  const plain = pick(style.wire, palette)
+  const tones = plain ? [{ ...coat, base: plain }, ...palette.tones.slice(1)] : palette.tones
+
+  /** Draw a line around a shape. The shape itself covers the inner half. */
+  function surround(d: string, width: number, alpha: number) {
+    if (line) {
+      shapes.push({
+        d,
+        color: toHex(line),
+        alpha,
+        width: r2((width + edge * 2) * UNIT),
+      })
+    }
+  }
 
   for (const wire of pose.wires) {
     if (wire.alpha > 0.02 && wire.radius > 0.004) {
       const ball = wire.length < wire.radius * 0.4
+      const d = wirePath(wire)
+      const width = wire.radius * (ball ? 2.35 : 2.05)
+      surround(d, width, clamp(wire.alpha))
       shapes.push({
-        d: wirePath(wire),
-        color: mono ?? shade(wire, palette.tones),
+        d,
+        color: mono ?? shade(wire, tones),
         alpha: clamp(wire.alpha),
-        width: r2(wire.radius * (ball ? 2.35 : 2.05) * UNIT),
+        width: r2(width * UNIT),
       })
     }
   }
@@ -305,30 +386,35 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
     return shapes
   }
 
-  const { coat } = palette
-  const light = toHex(blendRamp(coat, { ...coat, base: coat.tip }, 0.34).base)
-  const dim = clamp(1.15 - pose.fur.exposure) * 1.2
-  const dark = toHex(blendRamp(coat, { ...coat, base: coat.deep }, 0.12 + dim).base)
+  const light = toHex(mixRgb(coat.base, coat.tip, 0.34))
+  const dim = clamp(EXPOSURE - pose.fur.exposure) * 1.2
+  const dark = toHex(mixRgb(coat.base, coat.deep, 0.12 + dim))
   const isClear = figure.surface === 'jelly'
+  const fill = pick(style.body, palette)
+  surround(body, 0, 1)
   shapes.push({
     d: body,
-    color: {
-      // Light gathers at the bottom of a clear body.
-      colors: isClear ? [dark, light] : [light, dark],
-      from: r2((figure.top - 0.12) * UNIT),
-      to: 96,
-    },
+    color: fill
+      ? toHex(fill)
+      : {
+          // Light gathers at the bottom of a clear body.
+          colors: isClear ? [dark, light] : [light, dark],
+          from: r2((figure.top - 0.12) * UNIT),
+          to: 96,
+        },
     alpha: 1,
   })
 
-  if (isClear && detail) {
+  if ((isClear || style.gloss) && detail) {
     shapes.push(...drawGloss(pose))
   }
+
+  const felt = look ? pickFelt(palette.felt, fill ?? coat.base) : palette.felt
 
   for (const d of eyes) {
     shapes.push({
       d,
-      color: toHex(palette.felt),
+      color: toHex(felt),
       alpha: 1,
     })
   }
@@ -376,6 +462,47 @@ function paintFlat(
   context.setTransform(1, 0, 0, 1, 0, 0)
 }
 
+/** Paint shapes in large pixels. `grid` is the number of pixels across the picture. */
+function paintPixels(
+  context: CanvasRenderingContext2D,
+  shapes: readonly FlatShape[],
+  framing: Framing,
+  size: number,
+  grid: number,
+) {
+  const canvas = document.createElement('canvas')
+  const layer = canvas.getContext('2d', { willReadFrequently: true })
+
+  // With less than two pixels per cell, the picture is as coarse as it can be.
+  if (!layer || size < grid * 2) {
+    paintFlat(context, shapes, framing, size)
+
+    return
+  }
+
+  canvas.width = grid
+  canvas.height = grid
+  context.imageSmoothingEnabled = false
+
+  for (const shape of shapes) {
+    layer.clearRect(0, 0, grid, grid)
+    paintFlat(layer, [{ ...shape, alpha: 1 }], framing, grid)
+    const image = layer.getImageData(0, 0, grid, grid)
+
+    // A cell belongs to a shape or it does not, so colors never mix along an edge.
+    for (let i = 3; i < image.data.length; i += 4) {
+      image.data[i] = image.data[i]! < 128 ? 0 : 255
+    }
+
+    layer.putImageData(image, 0, 0)
+    context.globalAlpha = shape.alpha
+    context.drawImage(canvas, 0, 0, size, size)
+  }
+
+  context.globalAlpha = 1
+  context.imageSmoothingEnabled = true
+}
+
 /** Write shapes as a standalone SVG document. */
 function flatSvg(shapes: readonly FlatShape[], framing: Framing, size: number): string {
   const defs: string[] = []
@@ -419,5 +546,5 @@ function flatSvg(shapes: readonly FlatShape[], framing: Framing, size: number): 
   )
 }
 
-export { FULL, UNIT, drawFlat, flatSvg, framePeek, paintFlat }
+export { FULL, UNIT, drawFlat, flatSvg, frameFull, framePeek, paintFlat, paintPixels }
 export type { FlatOptions, FlatPalette, FlatShape, Framing }
