@@ -13,9 +13,6 @@ const FRAME: Framing = { x: -1.4, y: -1.69, size: 2.8 }
 /** A miniature stands on land that is wider than the character. */
 const LAND: Framing = { x: -1.9, y: -1.9, size: 3.8 }
 
-/** The further styles put things around the character, such as houses or a flag. */
-const SCENE: Framing = { x: -1.5, y: -1.9, size: 3 }
-
 await using studio = await openStudio()
 const { shapes, materials, artStyles } = await studio.call('getConstants')
 
@@ -27,12 +24,18 @@ const PLAIN: Look = {
 }
 
 /** Choose the part of the picture that shows the character and its surroundings. */
-function getFraming(artStyle: AgentArtStyle) {
+async function getFraming(artStyle: AgentArtStyle) {
   if (artStyle === 'miniature') {
     return LAND
   }
 
-  return artStyles[artStyle].group === 'more' ? SCENE : FRAME
+  if (artStyles[artStyle].group !== 'more') {
+    return FRAME
+  }
+
+  // The further styles put things around the character, such as houses or a flag.
+  const { full } = await studio.call('createLook', undefined, PLAIN.shape, PLAIN.material, artStyle)
+  return full
 }
 
 /** Draw one overview for the README. */
@@ -42,19 +45,21 @@ async function draw(
   columns = 6,
   size = 256,
 ) {
-  const samples = looks.map(({ name, ...look }) => ({
-    name,
-    still: {
-      ...PLAIN,
-      ...look,
-      state: 'idle' as const,
-      framing: getFraming(look.artStyle ?? PLAIN.artStyle),
-      optics: { eyes: 1, wires: 1 },
-      size,
-      finish: 'material' as const,
-      shadow: true,
-    },
-  }))
+  const samples = await Promise.all(
+    looks.map(async ({ name, ...look }) => ({
+      name,
+      still: {
+        ...PLAIN,
+        ...look,
+        state: 'idle' as const,
+        framing: await getFraming(look.artStyle ?? PLAIN.artStyle),
+        optics: { eyes: 1, wires: 1 },
+        size,
+        finish: 'material' as const,
+        shadow: true,
+      },
+    })),
+  )
   const image = await studio.call('drawSheet', samples, columns)
   writeFileSync(resolve(FOLDER, file), Buffer.from(image, 'base64'))
 }
@@ -74,7 +79,7 @@ await draw(
 for (const [group, columns] of [
   ['game', 8],
   ['general', 5],
-  ['more', 6],
+  ['more', 8],
 ] as const) {
   const ids = (Object.keys(artStyles) as AgentArtStyle[]).filter((id) => artStyles[id].group === group)
   await draw(
