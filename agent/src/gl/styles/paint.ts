@@ -124,9 +124,10 @@ vec4 drawEyes(Body b, vec4 under) {
     under = over(ink(uInk, cover(d) * (0.88 + 0.12 * step(0.24, dry))) * e.alpha, under);
 #elif defined(PENCIL)
     float d = e.d + (grain(e.q * 22.0) - 0.5) * 0.012;
-    float shine = length((u - vec2(-0.25, -0.5)) / vec2(0.42, 0.2)) - 1.0;
+    vec2 pixel = 1.0 / (max(e.extent, vec2(0.02)) * uPx);
+    float shine = oval(u - vec2(-0.25, -0.5), vec2(0.42, 0.2), pixel);
     float open = step(0.55, e.extent.y / max(e.extent.x, 0.01));
-    float lead = (0.8 + 0.3 * tooth(vAt)) * (1.0 - (1.0 - cut(shine)) * open);
+    float lead = (0.8 + 0.3 * tooth(vAt)) * (1.0 - shine * open);
     under = over(ink(mix(uPaper, uInk, lead), cover(d)) * e.alpha, under);
     under = over(ink(uInk, cover(abs(d - 0.012) - 0.007) * 0.8) * e.alpha, under);
 #elif defined(CRAYON)

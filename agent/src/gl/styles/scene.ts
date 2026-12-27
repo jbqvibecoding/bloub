@@ -188,6 +188,14 @@ float cover(float d, float soft) {
   return 1.0 - smoothstep(-soft, soft, d);
 }
 
+// An ellipse in an eye. Direct3D cannot take derivatives in a loop, so pixels have a known size.
+float oval(vec2 u, vec2 size, vec2 pixel) {
+  float far = length(u / size);
+  vec2 slope = abs(u) / (size * size * max(far, 1e-3)) * pixel;
+  float w = (slope.x + slope.y) * 0.7 + 1e-4;
+  return 1.0 - smoothstep(-w, w, far - 1.0);
+}
+
 vec4 over(vec4 top, vec4 under) {
   return top + under * (1.0 - top.a);
 }

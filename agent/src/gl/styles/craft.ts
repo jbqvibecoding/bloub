@@ -582,20 +582,22 @@ vec4 drawBody() {
   vec3 light = mix(uTip, uPaper, 0.25);
   vec3 one = mix(uBase, mix(uBase, uTip, 0.35), 1.0 - height);
   vec3 two = mix(uAccent, mix(uAccent, uPaper, 0.35), 1.0 - height);
-  vec3 c = mix(two, one, cut(wall));
+  float share = cut(wall);
+  vec3 c = mix(two, one, share);
 
   // Steps climb the corner between the walls and the roof.
   // The merlons have one height, no matter how fast the surface bends.
   float comb = abs(fract(b.at.x * 7.0) - 0.5) - 0.25;
   float bend = max(length(vec2(dFdx(roof), dFdy(roof))) * uPx, 0.5);
   float merlon = roof + 0.075 * min(bend, 2.6) * step(0.0, comb);
-  c = mix(c, light, cut(merlon));
-  c = mix(c, mix(light, uPaper, 0.7), cut(merlon) * (1.0 - cut(merlon - 0.05)) * 0.8);
+  float crown = cut(merlon);
+  c = mix(c, light, crown);
+  c = mix(c, mix(light, uPaper, 0.7), crown * (1.0 - cut(merlon - 0.05)) * 0.8);
   vec2 s = b.at - vec2(0.34, 0.9);
   float tread = floor(s.x * 9.0) / 9.0;
   float flight = max(abs(s.x - 0.12) - 0.36, -(s.y + 0.12 + tread * 0.62));
   float riser = fract(s.x * 9.0);
-  c = mix(c, mix(uAccent, uInk, 0.32 - 0.22 * riser), cover(flight) * (1.0 - cut(wall)));
+  c = mix(c, mix(uAccent, uInk, 0.32 - 0.22 * riser), cover(flight) * (1.0 - share));
 
   // Small arched windows.
   for (int i = 0; i < 3; i++) {
@@ -603,10 +605,10 @@ vec4 drawBody() {
     vec2 w = b.at - vec2(-0.62 + 0.035 * k * k, uCenter + 0.1 + 0.24 * k);
     w.x = abs(w.x);
     float arch = w.y < 0.0 ? length(w) - 0.045 : max(w.x - 0.045, w.y - 0.075);
-    c = mix(c, mix(uDeep, uInk, 0.35), cover(arch) * cut(wall));
+    c = mix(c, mix(uDeep, uInk, 0.35), cover(arch) * share);
   }
 
-  c = mix(c, uPaper, cover(abs(wall) / 1.45 - 0.007) * (1.0 - cut(merlon)) * 0.7);
+  c = mix(c, uPaper, cover(abs(wall) / 1.45 - 0.007) * (1.0 - crown) * 0.7);
   paint = ink(c * uDim, cover(b.skin));
 #endif
 

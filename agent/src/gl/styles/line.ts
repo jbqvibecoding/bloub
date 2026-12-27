@@ -70,7 +70,9 @@ vec4 drawEyes(vec2 p) {
     float d = e.d - grow;
     float inside = cover(d);
     vec3 paint = uFelt;
-    vec2 u = e.q / max(e.extent + grow, vec2(0.02));
+    vec2 size = max(e.extent + grow, vec2(0.02));
+    vec2 u = e.q / size;
+    vec2 pixel = 1.0 / (size * uPx);
 
 #if defined(ANIME)
     float up = clamp(u.y * 0.5 + 0.5, 0.0, 1.0);
@@ -79,19 +81,20 @@ vec4 drawEyes(vec2 p) {
     float ring = abs(length((u - vec2(0.0, 0.42)) * vec2(1.0, 1.35)) - 0.5) - 0.07;
     paint = mix(paint, uGlow, 0.5 * (1.0 - smoothstep(0.0, 0.1, ring)));
     float open = smoothstep(0.4, 0.9, e.extent.y / max(e.extent.x, 0.01));
-    float spark = length((u - vec2(-0.3, -0.48)) / vec2(0.42, 0.24)) - 1.0;
-    float drop = length((u - vec2(0.36, 0.5)) / vec2(0.22, 0.13)) - 1.0;
-    paint = mix(paint, vec3(1.0), (1.0 - cut(min(spark, drop))) * open);
+    float spark = oval(u - vec2(-0.3, -0.48), vec2(0.42, 0.24), pixel);
+    float drop = oval(u - vec2(0.36, 0.5), vec2(0.22, 0.13), pixel);
+    paint = mix(paint, vec3(1.0), max(spark, drop) * open);
 #elif defined(HOSE)
     // A slice of light missing from a black pupil.
     paint = luma(uFelt) > 0.45 ? uInk : uFelt;
     vec2 f = e.q - e.extent * vec2(0.1, 0.05);
-    float a = atan(f.x, -f.y);
-    float wedge = max(abs(a - 0.62) - 0.36, 0.02 - length(f));
+    float far = length(f);
+    float wedge = max((abs(atan(f.x, -f.y) - 0.62) - 0.36) * far, 0.02 - far);
     float open = smoothstep(0.7, 1.2, e.extent.y / max(e.extent.x, 0.01));
-    paint = mix(paint, uPaper, (1.0 - cut(wedge)) * open);
+    paint = mix(paint, uPaper, cover(wedge) * open);
 #elif !defined(PASTEL) && !defined(WOODBLOCK) && !defined(QUILL)
-    paint = mix(uFelt, uFeltShade, 0.35 * cut(dot(u, vec2(0.75, 0.5)) - 0.62));
+    float w = dot(pixel, vec2(0.75, 0.5)) * 0.7;
+    paint = mix(uFelt, uFeltShade, 0.35 * smoothstep(-w, w, dot(u, vec2(0.75, 0.5)) - 0.62));
 #endif
 
     float edge = 0.0;

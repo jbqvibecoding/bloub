@@ -507,17 +507,20 @@ vec4 drawWire() {
 #elif defined(NEON)
   bool plain = luma(abs(uBase - uCoat)) < 0.05;
   vec3 c = ball ? (luma(abs(uBase - uGlow)) < 0.12 || plain ? uGlow : uBase) : plain ? uAccent : uBase;
+  vec4 paint;
 
   if (ball) {
     float dome = clamp(-w.d / uWire.y, 0.0, 1.0);
-    vec4 paint = ink(c, (halo(w.d, 9.0) * 0.45 + halo(w.d, 30.0) * 0.4) * space);
-    return over(ink(mix(c, vec3(1.0), smoothstep(0.05, 0.9, dome) * 0.85), cover(w.d, 0.008)), paint);
+    paint = ink(c, (halo(w.d, 9.0) * 0.45 + halo(w.d, 30.0) * 0.4) * space);
+    paint = over(ink(mix(c, vec3(1.0), smoothstep(0.05, 0.9, dome) * 0.85), cover(w.d, 0.008)), paint);
+  } else {
+    float middle = w.d + uWire.y;
+    paint = ink(c, (halo(middle, 9.0) * 0.4 + halo(middle, 26.0) * 0.5) * space);
+    paint = over(ink(c, cover(middle - uWire.y * 0.78, 0.007)), paint);
+    paint = over(ink(mix(c, vec3(1.0), 0.85), cover(middle - uWire.y * 0.3, 0.012)), paint);
   }
 
-  float middle = w.d + uWire.y;
-  vec4 paint = ink(c, (halo(middle, 9.0) * 0.4 + halo(middle, 26.0) * 0.5) * space);
-  paint = over(ink(c, cover(middle - uWire.y * 0.78, 0.007)), paint);
-  return over(ink(mix(c, vec3(1.0), 0.85), cover(middle - uWire.y * 0.3, 0.012)), paint);
+  return paint;
 #elif defined(HOLOGRAM)
   float rim = pow(1.0 - n.z, 1.4);
   vec4 paint = ink(uBase, halo(w.d, 14.0) * 0.4 * space);

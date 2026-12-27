@@ -5,6 +5,22 @@ import { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle } from './styles.js'
 
 const recipes = Object.entries(LOOKS)
 
+/** The bodies of all loops in a shader. */
+function listLoops(source: string): string[] {
+  return [...source.matchAll(/\bfor \(/g)].map(({ index }) => {
+    const start = source.indexOf('{', index)
+    let depth = 0
+    let end = start
+
+    do {
+      depth += source[end] === '{' ? 1 : source[end] === '}' ? -1 : 0
+      end++
+    } while (depth > 0)
+
+    return source.slice(start, end)
+  })
+}
+
 describe('ART_STYLES', () => {
   it('lists the original look, 40 styles of games and 10 general ones in this order', () => {
     const groups = ART_STYLE_IDS.map((id) => ART_STYLES[id].group)
@@ -62,6 +78,17 @@ describe('LOOKS', () => {
       for (const source of Object.values(listPrograms(look)).flat()) {
         expect(source.startsWith('#version 300 es\n'), id).toBe(true)
         expect(/undefined|NaN|\[object/.exec(source.replaceAll(/\/\/.*/g, '')), id).toBeNull()
+      }
+    }
+  })
+
+  it('takes no derivatives in loops, where Direct3D may give wrong ones', () => {
+    for (const [id, look] of recipes) {
+      const loops = Object.values(listPrograms(look)).flat().flatMap(listLoops)
+      expect(loops.length, id).toBeGreaterThan(0)
+
+      for (const loop of loops) {
+        expect(/\b(?:cut|fwidth|dFdx|dFdy)\(/.exec(loop), id).toBeNull()
       }
     }
   })
