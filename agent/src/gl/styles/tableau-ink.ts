@@ -928,23 +928,27 @@ vec4 paintBody(Body b, float lit) {
   vec3 c = uBase * (0.97 + 0.06 * step(0.5, grain(q * vec2(5.0, 17.0))));
   c = mix(c, mix(uBase, uPaper, 0.4), step(0.86, grain(q * vec2(31.0, 47.0))) * 0.55);
 
-  // A band of blue and gold runs around the hem.
+  // A band of blue and gold runs around the hem. The robe under it is bare parchment.
   float low = 0.96 - b.at.y - 0.13 * b.at.x * b.at.x;
-  float hem = low - 0.27;
-  vec2 g = vec2((fract(b.at.x / 0.2 + 0.5) - 0.5) * 0.2, low - 0.14);
+  float hem = abs(low - 0.42) - 0.1;
+  vec2 g = vec2((fract(b.at.x / 0.2 + 0.5) - 0.5) * 0.2, low - 0.42);
   float jewel = abs(g.x) * 0.9 + abs(g.y) - 0.062;
+  vec3 robe = uPaper * (0.95 + 0.08 * step(0.5, grain(q * vec2(17.0, 5.0))));
+  c = mix(c, robe, cover(low - 0.42));
   c = mix(c, uAccent, cover(hem));
-  c = mix(c, uGlow, max(cover(abs(hem) - 0.024), cover(jewel)));
-  float black = max(line(abs(hem) - 0.03, 0.008), line(jewel - 0.008, 0.008));
+  c = mix(c, uGlow, max(cover(abs(hem) - 0.02), cover(jewel)));
+  float black = max(line(abs(hem) - 0.026, 0.008), line(jewel - 0.008, 0.008));
   c = mix(c, uPaper, cover(length(vec2(abs(g.x) - 0.1, g.y)) - 0.017));
 
   // The folds and the shade are cut into the wood.
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 7; i++) {
     float k = float(i);
-    float x = (k - 2.0) * 0.3 + 0.06 * sin(k * 4.0);
-    float tall = 0.24 + 0.1 * hash(vec2(k, 2.0));
-    vec2 foot = vec2(x, 0.96 - 0.3 - 0.13 * x * x - uFace.x);
-    black = max(black, cover(stroke(q, foot, foot + vec2(-0.12 * x, -tall), 0.017)) * cover(-hem));
+    float x = (k - 3.0) * 0.24 + 0.05 * sin(k * 4.0);
+    float tall = 0.2 + 0.1 * hash(vec2(k, 2.0));
+    vec2 foot = vec2(x, 0.96 - 0.55 - 0.13 * x * x - uFace.x);
+    black = max(black, cover(stroke(q, foot, foot + vec2(-0.12 * x, -tall), 0.015)) * cover(0.55 - low));
+    foot.y += 0.26;
+    black = max(black, cover(stroke(q, foot, foot + vec2(0.16 * x, 0.12 + 0.6 * tall), 0.017)) * cover(low - 0.29));
   }
 
   float share = smoothstep(0.3, 1.0, side + 0.12 * (grain(q * 6.0) - 0.5));
@@ -994,8 +998,8 @@ vec4 drawBack() {
   // Parchment has pores, stains and lines that were ruled before the painter came.
   float stain = fbm(v * 1.7 + 4.0);
   vec3 c = uPaper * (0.93 + 0.13 * stain);
-  c = mix(c, uGlow, 0.13 * smoothstep(0.5, 0.75, stain) + 0.38 * smoothstep(-0.13, 0.0, page) * (0.5 + stain));
-  c = mix(c, uGlow * 0.62, 0.4 * step(0.82, grain(v * 58.0)) * step(0.45, grain(v * 5.0 + 9.0)));
+  c = mix(c, uGlow, 0.1 * smoothstep(0.5, 0.75, stain) + 0.3 * smoothstep(-0.1, 0.0, page) * (0.5 + stain));
+  c = mix(c, uGlow * 0.62, 0.32 * step(0.86, grain(v * 58.0)) * step(0.5, grain(v * 5.0 + 9.0)));
   c = mix(c, uGlow * 0.7, 0.26 * line(abs(fract(v.y / 0.17) - 0.5) * 0.17, 0.004) * step(abs(v.x), 1.08));
   vec4 paint = over(ink(c, cover(page)), ink(uInk, cover(page - 0.012) * 0.85));
 
