@@ -206,6 +206,8 @@ In SwiftUI, `@AppStorage("artStyle") private var artStyle = AgentArtStyle.origin
 
 This example shows the English texts and adds two search words. Leave out what should stay as it is. `names` and `keywords` can have an entry for every style, and the English words keep finding it.
 
+Names wrap between words. In a language without spaces, such as Chinese or Japanese, write `\u200b` where a long name may wrap.
+
 ### Where the styles come from
 
 Shaders draw every style from scratch. They follow the common traits of a look, such as its lines, colors and light, and contain no characters, logos or artwork of any game. All titles belong to their owners, who have nothing to do with this project. The list shows only the names in the second column.

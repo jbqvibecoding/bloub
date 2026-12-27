@@ -50,6 +50,14 @@ const PICKER_CSS = `
   font-weight: 600;
 }
 
+/* Names wrap between words. Languages without spaces mark the places with U+200B. */
+.title,
+.name {
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
 input {
   -webkit-appearance: none;
   appearance: none;
@@ -153,7 +161,6 @@ input::placeholder {
 
 .name {
   max-width: 100%;
-  overflow-wrap: break-word;
 }
 
 .thumb {

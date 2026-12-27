@@ -213,6 +213,14 @@ describe('createStylePicker', () => {
     expect(card('sumi').textContent).toBe('Ink wash')
   })
 
+  it('finds a name that marks where it may wrap', () => {
+    manualClock()
+    const names = { lamplight: '旧动画感\u200b彩绘像素' }
+    const { find, shown } = look(mount({ labels: { names } }))
+    find('旧动画感彩绘像素')
+    expect(shown()).toEqual(['lamplight'])
+  })
+
   it('moves through the styles with the keyboard', () => {
     manualClock()
     const picker = mount({ artStyle: 'farm' })
