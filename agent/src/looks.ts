@@ -1936,6 +1936,40 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       width: 0.05,
     },
   },
+  // A foggy harbor in slabs of oil paint, where only lamps are warm.
+  harbor: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#4d697a',
+      eyes: '#eec471',
+      pom: '#d49e3b',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#333330',
+      paper: '#b9c6cc',
+      accent: '#4d697a',
+      glow: '#d49e3b',
+    },
+    signals: {
+      coat: '#4d697a',
+      live: '#d49e3b',
+      notify: '#d49e3b',
+      asking: '#d49e3b',
+      failed: '#b04230',
+      success: '#d49e3b',
+    },
+    settings: {
+      HARBOR: 1,
+    },
+    back: true,
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+    },
+  },
   // Two hard tones with headphones, before a burst that follows the beat.
   backbeat: {
     engine: 'tableau',
@@ -2008,6 +2042,75 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       sheet: 'ink',
     },
   },
+  // A smooth black figure on a pier, before a waterwheel in the fog.
+  fogbound: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#0a0a0a',
+      eyes: '#e2e2e2',
+      pom: '#0a0a0a',
+    },
+    inks: {
+      ink: '#0a0a0a',
+      paper: '#e2e2e2',
+      accent: '#939393',
+      glow: '#4a4a4a',
+    },
+    signals: {
+      coat: '#0a0a0a',
+      live: '#0a0a0a',
+      notify: '#0a0a0a',
+      asking: '#0a0a0a',
+      failed: '#0a0a0a',
+      success: '#0a0a0a',
+    },
+    settings: {
+      FOGBOUND: 1,
+    },
+    boil: 9,
+    back: true,
+    flat: {
+      line: 'accent',
+      width: 0.04,
+    },
+  },
+  // A small figure with a yellow scarf, in a dark room of huge things that lean.
+  attic: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#5d8c9c',
+      eyes: '#d3e8ee',
+      pom: '#eab938',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#0f171b',
+      paper: '#d3e8ee',
+      accent: '#2a404a',
+      glow: '#eab938',
+    },
+    signals: {
+      coat: '#5d8c9c',
+      live: '#a9cdd8',
+      notify: '#eab938',
+      asking: '#eab938',
+      failed: '#eab938',
+      success: '#a9cdd8',
+    },
+    settings: {
+      ATTIC: 1,
+    },
+    boil: 8,
+    back: true,
+    reach: 0.36,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+      dim: 0.3,
+    },
+  },
   // Leafy blocks at night, in the light of a torch that fades block by block.
   torchlight: {
     engine: 'block',
@@ -2044,6 +2147,42 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     flat: {
       line: 'ink',
       width: 0.05,
+    },
+  },
+  // A round ship with wide stripes, before a planet with a ring.
+  starship: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#e58b2e',
+      eyes: '#ffe7bf',
+      pom: '#d93848',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#1d2840',
+      paper: '#fbe6c6',
+      accent: '#d93848',
+      glow: '#18a6a8',
+    },
+    signals: {
+      coat: '#e58b2e',
+      live: '#fbdcab',
+      notify: '#d93848',
+      asking: '#e58b2e',
+      failed: '#d93848',
+      success: '#fbdcab',
+    },
+    settings: {
+      STARSHIP: 1,
+    },
+    back: true,
+    margin: 0.06,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+      opening: 'ink',
+      form: 'round',
     },
   },
   // White lines on solid black in two colors, on the deck of a ship.

@@ -110,7 +110,7 @@ describe('createStylePicker', () => {
     )
     expect(
       [...root.querySelectorAll('.group')].map((group) => group.querySelectorAll('.card').length),
-    ).toEqual([40, 10, 26])
+    ).toEqual([40, 10, 30])
     expect(picker.artStyle).toBe('sumi')
     expect(chosen()).toEqual(['sumi'])
     expect(entries()).toEqual(['sumi'])
@@ -286,7 +286,7 @@ describe('createStylePicker', () => {
     const { card } = look(picker)
     const sight = FakeObserver.latest
     const drawn = () => draw.mock.calls.map(([{ figure }]) => `${figure.shape} ${figure.artStyle}`)
-    expect(sight.observe).toHaveBeenCalledTimes(77)
+    expect(sight.observe).toHaveBeenCalledTimes(81)
     clock.tick(5)
     expect(draw).not.toHaveBeenCalled()
 

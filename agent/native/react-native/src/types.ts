@@ -205,12 +205,20 @@ type AgentArtStyle =
   | 'altar'
   /** A woodcut with solid black shadows and empty sockets, lit by a torch. */
   | 'crypt'
+  /** Slabs of cold paint with lamplit windows for eyes, on wet stones. */
+  | 'harbor'
   /** Hard cel shading with headphones, dots and a burst that follows the beat. */
   | 'backbeat'
   /** Nearly black pixels between two neon lights, on a worn videotape. */
   | 'videotape'
+  /** A smooth black shape on a pier, with a huge waterwheel in the fog. */
+  | 'fogbound'
+  /** A small figure with a yellow scarf in a dark room of huge, leaning things. */
+  | 'attic'
   /** Leafy blocks at night, in the light of a torch that fades block by block. */
   | 'torchlight'
+  /** A round spaceship with wide stripes in front of a ringed planet. */
+  | 'starship'
   /** White lines on solid black in two colors, on the deck of a ship. */
   | 'logbook'
   /** Coarse pixels on a stone bridge, sharp between blurred flowers and lights. */

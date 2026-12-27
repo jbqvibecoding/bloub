@@ -141,12 +141,20 @@ type AgentArtStyle =
   | 'altar'
   /** A woodcut with solid black shadows and empty sockets, lit by a torch. */
   | 'crypt'
+  /** Slabs of cold paint with lamplit windows for eyes, on wet stones. */
+  | 'harbor'
   /** Hard cel shading with headphones, dots and a burst that follows the beat. */
   | 'backbeat'
   /** Nearly black pixels between two neon lights, on a worn videotape. */
   | 'videotape'
+  /** A smooth black shape on a pier, with a huge waterwheel in the fog. */
+  | 'fogbound'
+  /** A small figure with a yellow scarf in a dark room of huge, leaning things. */
+  | 'attic'
   /** Leafy blocks at night, in the light of a torch that fades block by block. */
   | 'torchlight'
+  /** A round spaceship with wide stripes in front of a ringed planet. */
+  | 'starship'
   /** White lines on solid black in two colors, on the deck of a ship. */
   | 'logbook'
   /** Coarse pixels on a stone bridge, sharp between blurred flowers and lights. */
@@ -516,6 +524,11 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     group: 'more',
     keywords: ['Darkest Dungeon', 'gothic', 'etching', 'ink', 'horror'],
   },
+  harbor: {
+    label: 'Foggy harbor oils',
+    group: 'more',
+    keywords: ['Disco Elysium', 'expressionism', 'palette knife', 'oil painting', 'rain'],
+  },
   backbeat: {
     label: 'Backbeat cartoon',
     group: 'more',
@@ -526,10 +539,25 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     group: 'more',
     keywords: ['Katana ZERO', 'cyberpunk', 'VHS', 'scan lines', 'pixel art'],
   },
+  fogbound: {
+    label: 'Fogbound silhouette',
+    group: 'more',
+    keywords: ['LIMBO', 'black and white', 'monochrome', 'fog', 'film grain'],
+  },
+  attic: {
+    label: 'Oversized attic',
+    group: 'more',
+    keywords: ['Little Nightmares II', 'miniature', 'dark', 'horror', 'scarf'],
+  },
   torchlight: {
     label: 'Torchlit blocks',
     group: 'more',
     keywords: ['Minecraft', 'voxels', 'cave', 'night', 'pixel textures'],
+  },
+  starship: {
+    label: 'Retro starship cover',
+    group: 'more',
+    keywords: ["No Man's Sky", 'science fiction', 'planets', 'seventies', 'space'],
   },
   logbook: {
     label: '1-bit ship log',

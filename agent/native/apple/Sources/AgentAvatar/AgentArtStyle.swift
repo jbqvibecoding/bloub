@@ -141,12 +141,20 @@ public enum AgentArtStyle: String, CaseIterable, Sendable {
   case altar
   /// A woodcut with solid black shadows and empty sockets, lit by a torch.
   case crypt
+  /// Slabs of cold paint with lamplit windows for eyes, on wet stones.
+  case harbor
   /// Hard cel shading with headphones, dots and a burst that follows the beat.
   case backbeat
   /// Nearly black pixels between two neon lights, on a worn videotape.
   case videotape
+  /// A smooth black shape on a pier, with a huge waterwheel in the fog.
+  case fogbound
+  /// A small figure with a yellow scarf in a dark room of huge, leaning things.
+  case attic
   /// Leafy blocks at night, in the light of a torch that fades block by block.
   case torchlight
+  /// A round spaceship with wide stripes in front of a ringed planet.
+  case starship
   /// White lines on solid black in two colors, on the deck of a ship.
   case logbook
   /// Coarse pixels on a stone bridge, sharp between blurred flowers and lights.

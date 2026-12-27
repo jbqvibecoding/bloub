@@ -214,14 +214,26 @@ public enum AgentArtStyle
     /// <summary>A woodcut with solid black shadows and empty sockets, lit by a torch.</summary>
     Crypt,
 
+    /// <summary>Slabs of cold paint with lamplit windows for eyes, on wet stones.</summary>
+    Harbor,
+
     /// <summary>Hard cel shading with headphones, dots and a burst that follows the beat.</summary>
     Backbeat,
 
     /// <summary>Nearly black pixels between two neon lights, on a worn videotape.</summary>
     Videotape,
 
+    /// <summary>A smooth black shape on a pier, with a huge waterwheel in the fog.</summary>
+    Fogbound,
+
+    /// <summary>A small figure with a yellow scarf in a dark room of huge, leaning things.</summary>
+    Attic,
+
     /// <summary>Leafy blocks at night, in the light of a torch that fades block by block.</summary>
     Torchlight,
+
+    /// <summary>A round spaceship with wide stripes in front of a ringed planet.</summary>
+    Starship,
 
     /// <summary>White lines on solid black in two colors, on the deck of a ship.</summary>
     Logbook,

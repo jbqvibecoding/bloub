@@ -404,9 +404,9 @@ vec4 drawBack() {
   for (int i = 0; i < 4; i++) {
     float k = float(i);
     float side = i < 2 ? -1.0 : 1.0;
-    float out2 = mod(k, 2.0);
-    vec2 q = vAt - vec2(side * (1.02 + 0.17 * out2), 0.93 - 0.02 * out2);
-    float tall = 0.36 - 0.15 * out2 - (side > 0.0 ? 0.05 : 0.0);
+    float outer = mod(k, 2.0);
+    vec2 q = vAt - vec2(side * (1.02 + 0.17 * outer), 0.93 - 0.02 * outer);
+    float tall = 0.36 - 0.15 * outer - (side > 0.0 ? 0.05 : 0.0);
     float body = box(q + vec2(0.0, tall * 0.5), vec2(0.058, tall * 0.5), 0.03);
     paint = cutout(paint, body, uPaper, 0.026);
     paint = over(ink(mix(uPaper, uAccent, 0.35), cover(body) * step(0.018, q.x)), paint);
@@ -781,8 +781,9 @@ vec4 paintBody(Body b, float lit) {
     black = max(black, cover(abs(away) - wide, 0.007) * step(0.0, t) * step(t, 1.0) * hair);
   }
 
+  // Ink reaches beyond the paper of the body.
   c = mix(c, uInk, black * 0.94);
-  return ink(c, cover(min(b.skin, 1.0 - 2.0 * black + b.skin)) );
+  return ink(c, cover(b.skin + min(0.0, 1.0 - 2.0 * black)));
 }
 
 vec4 paintWire(Wire w, vec3 n, float lit) {
@@ -809,9 +810,9 @@ vec4 blossom(vec4 under, vec2 q, float size, vec3 pigment, float lean) {
   float notch = 0.12 * size * smoothstep(0.3 * size, 0.0, abs(u.y)) * step(0.0, u.x);
   float d = ellipse(u, vec2(size * 0.46, size * 0.36)) + notch;
   vec3 c = mix(mix(uPaper, vec3(1.0), 0.6), pigment, 0.2 + 0.5 * smoothstep(-0.2 * size, 0.45 * size, u.x));
-  float line2 = cover(abs(d) - 0.0085 * (0.35 + 1.1 * grain(vec2(turn * 5.0, part))), 0.005);
+  float thread = cover(abs(d) - 0.0085 * (0.35 + 1.1 * grain(vec2(turn * 5.0, part))), 0.005);
   vec4 paint = over(ink(c, cover(d, 0.006)), under);
-  paint = over(ink(uInk, line2 * 0.85), paint);
+  paint = over(ink(uInk, thread * 0.85), paint);
   float middle = length(q) - size * 0.13;
   return over(ink(uAccent, cover(middle, 0.008)), paint);
 }
@@ -880,10 +881,10 @@ vec4 drawBack() {
 
 vec4 drawShadow(vec2 q) {
   // Two flat strokes in thinned ink.
-  float a = brush(vAt, vec2(-1.02, 0.955), vec2(1.12, 0.975), 0.012, 0.05);
-  float b2 = brush(vAt, vec2(0.86, 1.0), vec2(-0.5, 1.02), 0.004, 0.022);
+  float first = brush(vAt, vec2(-1.02, 0.955), vec2(1.12, 0.975), 0.012, 0.05);
+  float second = brush(vAt, vec2(0.86, 1.0), vec2(-0.5, 1.02), 0.004, 0.022);
   float sheet = cover(length(vAt - vec2(0.0, -0.4)) - 1.42, 0.02);
-  return ink(uInk, max(a * 0.42, b2 * 0.3) * sheet) * 1.6;
+  return ink(uInk, max(first * 0.42, second * 0.3) * sheet) * 1.6;
 }
 `
 
@@ -948,11 +949,11 @@ vec4 paintWire(Wire w, vec3 n, float lit) {
 
 // A vine along x. Leaves and berries change sides on the way.
 vec4 vine(vec4 under, vec2 q, float seed) {
-  float step2 = 0.29;
-  float i = floor(q.x / step2);
+  float pitch = 0.29;
+  float i = floor(q.x / pitch);
   float side = mod(i, 2.0) * 2.0 - 1.0;
-  vec2 g = vec2(q.x - (i + 0.5) * step2, q.y * side);
-  float stem = abs(q.y + side * 0.042 * sin(fract(q.x / step2) * 0.5 * TAU)) - 0.0085;
+  vec2 g = vec2(q.x - (i + 0.5) * pitch, q.y * side);
+  float stem = abs(q.y + side * 0.042 * sin(fract(q.x / pitch) * 0.5 * TAU)) - 0.0085;
   float twig = max(abs(g.x + 0.012) - 0.006, abs(g.y) - 0.04);
   under = over(ink(uInk, cover(min(stem, twig))), under);
 
@@ -964,7 +965,7 @@ vec4 vine(vec4 under, vec2 q, float seed) {
   vec3 c = hash(vec2(i, seed)) > 0.5 ? uBase : uAccent;
   under = inked(under, leaf, c, 0.011);
   under = over(ink(uInk, cover(max(abs(l.x) - 0.004, abs(l.y - 0.02) - 0.03))), under);
-  vec2 a = vec2(abs(g.x) - 0.5 * step2, q.y * side * sign(g.x) - 0.062);
+  vec2 a = vec2(abs(g.x) - 0.5 * pitch, q.y * side * sign(g.x) - 0.062);
   return inked(under, length(a) - 0.022, uGlow, 0.011);
 }
 
@@ -1063,15 +1064,15 @@ vec4 paintBody(Body b, float lit) {
   float teeth = abs(fract((q.x - q.y) * 5.5 + 0.3) - 0.5) * 0.34;
   vec3 c = mix(uBase, uInk, cut(-form - 0.12 + teeth * 0.6));
   c = mix(c, uAccent, cut(form - 0.7 - teeth));
-  float rim2 = max(abs(-b.skin - 0.1) - 0.016, 0.9 - form);
-  c = mix(c, uPaper, cover(rim2));
+  float inset = max(abs(-b.skin - 0.1) - 0.016, 0.9 - form);
+  c = mix(c, uPaper, cover(inset));
 
   // A red scrap with dots of ink lies across the belly.
   vec2 g = turned(0.24) * (q - vec2(0.46, 0.62));
-  float scrap2 = quad(g, vec2(-0.5, -0.12), vec2(0.62, -0.2), vec2(0.62, 0.14), vec2(-0.42, 0.13)) + torn(q, 3.0);
-  c = mix(c, uPaper, cover(scrap2 - 0.022));
-  float dot2 = (length(fract(turned(0.78) * g / 0.062) - 0.5) - 0.5 + 0.7 * (0.5 - g.x)) * 0.062;
-  c = mix(c, mix(uAccent, uInk, cover(dot2) * detail(0.05)), cover(scrap2));
+  float cutting = quad(g, vec2(-0.5, -0.12), vec2(0.62, -0.2), vec2(0.62, 0.14), vec2(-0.42, 0.13)) + torn(q, 3.0);
+  c = mix(c, uPaper, cover(cutting - 0.022));
+  float raster = (length(fract(turned(0.78) * g / 0.062) - 0.5) - 0.5 + 0.7 * (0.5 - g.x)) * 0.062;
+  c = mix(c, mix(uAccent, uInk, cover(raster) * detail(0.05)), cover(cutting));
   vec2 s = turned(0.3) * (q - vec2(-0.5, 0.56));
   float star = spike(s.yx, 5.0, 0.075, 0.165);
   c = mix(c, uPaper, cover(star));

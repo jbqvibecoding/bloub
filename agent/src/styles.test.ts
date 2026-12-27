@@ -27,9 +27,13 @@ const PALETTES: Partial<Record<AgentArtStyle, readonly string[]>> = {
   scrapyard: ['#f2b705', '#d92b3a', '#199ec7', '#161412'],
   altar: ['#e0242a', '#f2ead9', '#6e355e', '#1c1419'],
   crypt: ['#b82924', '#d4c2a3', '#6e4735', '#141112'],
+  harbor: ['#b04230', '#4d697a', '#d49e3b', '#333330'],
   backbeat: ['#ff5a1f', '#00d8ff', '#ffd426', '#191333'],
   videotape: ['#ff2a85', '#00e8ff', '#7b3fe4', '#130d21'],
+  fogbound: ['#e2e2e2', '#939393', '#4a4a4a', '#0a0a0a'],
+  attic: ['#eab938', '#5d8c9c', '#2a404a', '#0f171b'],
   torchlight: ['#5d9b3a', '#8b5a2b', '#5b3a9e', '#e07a2e'],
+  starship: ['#18a6a8', '#d93848', '#e58b2e', '#1d2840'],
   logbook: ['#efefe2', '#c4c4b4', '#64665c', '#1c1e1b'],
   bokeh: ['#e8ae4c', '#7a4c2e', '#4a778e', '#261e19'],
   ricepaper: ['#2e9be6', '#e8dfc8', '#6d5b43', '#1a1712'],
@@ -75,14 +79,14 @@ function findDerivatives(source: string): RegExp {
 }
 
 describe('ART_STYLES', () => {
-  it('lists the original look, 40 styles of games, 10 general ones and 26 further ones', () => {
+  it('lists the original look, 40 styles of games, 10 general ones and 30 further ones', () => {
     const groups = ART_STYLE_IDS.map((id) => ART_STYLES[id].group)
 
     expect(groups).toEqual([
       'original',
       ...Array(40).fill('game'),
       ...Array(10).fill('general'),
-      ...Array(26).fill('more'),
+      ...Array(30).fill('more'),
     ])
     expect(ART_STYLE_IDS[0]).toBe('original')
     expect(Object.keys(LOOKS)).toEqual(ART_STYLE_IDS.slice(1))

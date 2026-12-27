@@ -214,14 +214,26 @@ enum class AgentArtStyle {
     /** A woodcut with solid black shadows and empty sockets, lit by a torch. */
     CRYPT,
 
+    /** Slabs of cold paint with lamplit windows for eyes, on wet stones. */
+    HARBOR,
+
     /** Hard cel shading with headphones, dots and a burst that follows the beat. */
     BACKBEAT,
 
     /** Nearly black pixels between two neon lights, on a worn videotape. */
     VIDEOTAPE,
 
+    /** A smooth black shape on a pier, with a huge waterwheel in the fog. */
+    FOGBOUND,
+
+    /** A small figure with a yellow scarf in a dark room of huge, leaning things. */
+    ATTIC,
+
     /** Leafy blocks at night, in the light of a torch that fades block by block. */
     TORCHLIGHT,
+
+    /** A round spaceship with wide stripes in front of a ringed planet. */
+    STARSHIP,
 
     /** White lines on solid black in two colors, on the deck of a ship. */
     LOGBOOK,
