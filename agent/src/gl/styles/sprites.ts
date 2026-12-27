@@ -172,7 +172,13 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
 #define SKIN
 uniform vec3 uInk;
 uniform vec3 uPaper;
+uniform float uChosen;
 ${SPRITE_INPUTS}
+// Light covers the violet of a dark cell, or both would mix to a third color.
+vec3 neon(vec3 light, float strength) {
+  return mix(uInk * 0.7, light, strength);
+}
+
 // Color exists only where light falls: pink through blinds from the left, blue from a tube on the
 // right, and violet where they mix. Everything else is nearly black.
 vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
@@ -183,7 +189,7 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   float blue = dot(n, normalize(vec3(0.96, -0.16, 0.06)));
 
   if (blue > 0.7) {
-    return blue > 0.93 ? uGlow : blue > 0.8 ? mix(uBase, uGlow, 0.66) : mix(uBase, uGlow, 0.38);
+    return blue > 0.93 ? uGlow : neon(uGlow, blue > 0.8 ? 0.66 : 0.4);
   }
 
   // The slats leave stripes that bend with the body.
@@ -191,13 +197,14 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   bool open = mod(row, 4.0) < 2.5;
 
   if (open && pink > 0.55) {
-    return pink > 0.87 ? uAccent : pink > 0.72 ? mix(uBase, uAccent, 0.62) : mix(uBase, uAccent, 0.32);
+    return pink > 0.87 ? uAccent : neon(uAccent, pink > 0.72 ? 0.63 : 0.34);
   }
 
-  // The crown gets a little of both, and so does the edge near the floor.
+  // The crown gets a little of both, and so does the edge near the floor. Any coat is dark here.
+  vec3 coat = uChosen > 0.5 ? uBase * 0.36 : uBase;
   float crown = -n.y - 0.35 * abs(n.x);
   bool edge = form.x > -1.3 * unit;
-  return crown > 0.62 ? mix(uBase, uPaper, crown > 0.8 ? 0.9 : 0.5) : edge ? mix(uBase, uPaper, 0.55) : uBase;
+  return crown > 0.62 ? mix(coat, uPaper, crown > 0.8 ? 0.9 : 0.5) : edge ? mix(coat, uPaper, 0.55) : coat;
 }
 #elif defined(LOGBOOK)
 #define SKIN
@@ -460,10 +467,16 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
 uniform vec2 uOrigin;
 uniform float uCellSize;
 ${BODY}${SPRITE_INPUTS}
+// Light covers the violet of a dark cell, or both would mix to a third color.
+vec3 neon(vec3 light, float strength) {
+  return mix(uInk * 0.7, light, strength);
+}
+
 // A room from the side, with a window on the left and a tube of light on the right.
 vec4 drawScenery(ivec2 cell, vec2 v) {
   float unit = uCellSize / uPx;
   float floorLine = 0.955;
+  vec3 wall = uInk * 1.85;
   vec2 q = abs(v - vec2(0.0, -0.16)) / vec2(1.48, 1.3);
   float far = pow(dot(q * q, q * q), 0.25) + bayer(cell) * 0.09;
 
@@ -476,9 +489,9 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
     float row = floor((v.y - floorLine) / unit);
     float shift = 0.08 * (hash(vec2(row, 3.0)) - 0.5);
     float wide = 0.34 - 0.05 * row;
-    vec3 c = abs(v.x + 0.98 + shift) < wide ? mix(uBase, uAccent, 0.6) : uInk;
-    c = abs(v.x - 1.1 + shift) < wide * 0.5 ? mix(uBase, uGlow, 0.6) : c;
-    return vec4(row < 0.5 ? mix(uBase, uPaper, 0.3) : c, 1.0);
+    vec3 c = abs(v.x + 0.98 + shift) < wide ? neon(uAccent, 0.6) : uInk;
+    c = abs(v.x - 1.1 + shift) < wide * 0.5 ? neon(uGlow, 0.6) : c;
+    return vec4(row < 0.5 ? mix(wall, uPaper, 0.3) : c, 1.0);
   }
 
   // The window: slats before the glow of a sign.
@@ -487,11 +500,11 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
 
   if (min(inside.x, inside.y) > 0.0) {
     float slat = mod(floor(w.y / unit), 4.0);
-    return vec4(slat < 2.0 ? (w.y > 0.2 ? uAccent : mix(uAccent, vec3(1.0), 0.22)) : mix(uBase, uAccent, 0.3), 1.0);
+    return vec4(slat < 2.0 ? (w.y > 0.2 ? uAccent : mix(uAccent, vec3(1.0), 0.22)) : neon(uAccent, 0.32), 1.0);
   }
 
   if (min(inside.x, inside.y) > -2.0 * unit) {
-    return vec4(mix(uBase, uAccent, 0.18), 1.0);
+    return vec4(neon(uAccent, 0.2), 1.0);
   }
 
   // The tube, with a dark clip at each end.
@@ -504,9 +517,9 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
   // Light on the wall falls off in steps.
   float pink = length(vec2(max(abs(w.x) - 0.3, 0.0), max(abs(w.y) - 0.46, 0.0))) + bayer(cell) * 0.1;
   float blue = length(vec2(t.x, max(abs(t.y) - 0.55, 0.0))) + bayer(cell) * 0.1;
-  vec3 c = uBase;
-  c = pink < 0.2 ? mix(uBase, uAccent, 0.3) : pink < 0.42 ? mix(uBase, uPaper, 0.22) : c;
-  c = blue < 0.14 ? mix(uBase, uGlow, 0.42) : blue < 0.3 ? mix(uBase, uGlow, 0.2) : c;
+  vec3 c = wall;
+  c = pink < 0.2 ? neon(uAccent, 0.32) : pink < 0.42 ? mix(wall, uPaper, 0.22) : c;
+  c = blue < 0.3 ? neon(uGlow, blue < 0.14 ? 0.44 : 0.24) : c;
   return vec4(c, 1.0);
 }
 #elif defined(LOGBOOK)

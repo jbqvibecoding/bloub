@@ -57,6 +57,13 @@ float stroke(vec2 p, vec2 a, vec2 b, float width) {
   float t = clamp(dot(p - a, way) / max(dot(way, way), 1e-6), 0.0, 1.0);
   return length(p - a - way * t) - width * (1.0 - 0.8 * t);
 }
+
+// Lays a color over a picture. Edges turn gray for a moment and not into a third hue.
+vec4 lay(vec3 c, float t, vec4 under) {
+  float a = t + under.a * (1.0 - t);
+  vec3 below = under.a > 0.0 ? under.rgb / under.a : c;
+  return vec4(blend(below, c, t / max(a, 1e-4), 0.5) * a, a);
+}
 `
 
 /** Yellow scrap metal, inked by hand, with mesas behind it. */
@@ -463,7 +470,7 @@ vec4 paintBody(Body b, float lit) {
   // A leather hood ends in a ragged edge above the brow and below the jaw.
   float hood = min(q.y + 0.42 + 0.1 * abs(f.x) + 0.07 * (grain(vec2(q.x * 7.0, 2.0)) - 0.5), 0.52 - q.y + 0.2 * f.x * f.x);
   bool leather = hood < 0.0;
-  vec3 local = leather ? uAccent : uPaper;
+  vec3 local = leather ? uBase : uPaper;
   local *= 0.94 + 0.09 * step(0.45, grain(q * vec2(9.0, 26.0)));
   vec3 c = local;
 
@@ -486,7 +493,7 @@ vec4 paintBody(Body b, float lit) {
   vec2 g = vec2(q.x * (1.0 - 0.35 * (q.y - 0.5)), q.y);
   float fold = gouge(vec2(g.y, g.x + 0.06 * sin(g.y * 6.0)), 0.115, 0.42 * smoothstep(-1.05, 0.25, level) - 0.09);
   float cloth = step(0.03, q.y - 0.52 - 0.2 * f.x * f.x);
-  c = mix(c, uAccent, cloth);
+  c = mix(c, uBase, cloth);
   black = mix(black, min(black, 1.0 - fold), cloth);
   vec2 k = q - vec2(0.0, 0.66);
   float buckle = max(abs(k.x) * 0.8 + abs(k.y), max(abs(k.x), abs(k.y)) * 1.3) - 0.105;
@@ -501,7 +508,7 @@ vec4 paintBody(Body b, float lit) {
   float d = b.skin + 0.03 - notch * 0.6;
   c = mix(c, uInk, black);
   float shine = 0.007 + 0.011 * smoothstep(-0.2, 0.7, level);
-  c = mix(c, level > 0.25 ? uPaper : uAccent, cover(abs(d + shine) - shine) * step(0.2, grain(vec2(b.lap * 34.0, 5.0)) + 0.1));
+  c = mix(c, level > 0.25 ? uPaper : uBase, cover(abs(d + shine) - shine) * step(0.2, grain(vec2(b.lap * 34.0, 5.0)) + 0.1));
   return ink(c, cover(d));
 }
 
@@ -599,7 +606,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
   float spark = length((e.q - vec2(-0.03, -0.38 * e.extent.y)) * vec2(1.0, 0.8)) - 0.036;
   float low = length((e.q - vec2(0.03, 0.45 * e.extent.y)) * vec2(1.0, 0.8)) - 0.018;
   vec3 c = mix(uFelt, uPaper, max(cover(spark), cover(low)) * opened(e));
-  return over(ink(c, cover(grown)) * e.alpha, under);
+  return lay(c, cover(grown) * e.alpha, under);
 }
 
 // A bolt with straight sides.
@@ -633,14 +640,14 @@ vec4 paintBody(Body b, float lit) {
   float angle = atan(r.y, r.x);
   float streak = max(curve - 0.045, max(angle + 1.95, -2.62 - angle) * 0.9);
   streak = min(streak, max(curve - 0.045, max(angle + 1.72, -1.84 - angle) * 0.9));
-  c = mix(c, uGlow, cover(streak));
+  c = blend(c, uGlow, cover(streak), 0.5);
 
   // A sprayed sign beside the belly.
   float mark = bolt(turned(-0.2) * (q - vec2(0.53, 0.5)), 0.2);
-  c = mix(c, uInk, cover(mark - 0.03));
-  c = mix(c, uGlow, cover(mark));
+  c = blend(c, uInk, cover(mark - 0.03), 0.5);
+  c = blend(c, uGlow, cover(mark), 0.5);
   float heavy = 0.036 + 0.018 * smoothstep(0.3, -0.7, form);
-  return ink(mix(c, uInk, cover(-b.skin - heavy)), cover(b.skin - 0.012));
+  return ink(blend(c, uInk, cover(-b.skin - heavy), 0.5), cover(b.skin - 0.012));
 }
 
 // Headphones follow the outline of any body.
@@ -652,25 +659,25 @@ vec4 drawFront(vec4 under) {
   vec2 ear = rim(vec2(0.0, level), vec2(side, 0.0));
   float band = max(abs(d - 0.052) - 0.042, p.y - level);
   vec3 c = mix(uAccent, uAccent * vec3(0.7, 0.72, 0.86), cut(-(d - 0.045)));
-  vec4 paint = over(ink(c, cover(band)), over(ink(uInk, cover(band - 0.03)), under));
+  vec4 paint = lay(c, cover(band), lay(uInk, cover(band - 0.03), under));
 
   // Cups with a pad on the inner side. They press a little on every beat.
   vec2 q = (p - ear) * vec2(side, 1.0) - vec2(0.06 + 0.02 * beat(), 0.0);
   float pad = box(q + vec2(0.085, 0.0), vec2(0.062, 0.235), 0.055);
   float cup = box(q - vec2(0.03, 0.0), vec2(0.09, 0.2), 0.08);
-  paint = over(ink(uInk, cover(min(pad, cup) - 0.032)), paint);
-  paint = over(ink(uInk * 1.9, cover(pad)), paint);
-  paint = over(ink(uInk, cover(cup - 0.026)), paint);
+  paint = lay(uInk, cover(min(pad, cup) - 0.032), paint);
+  paint = lay(uInk * 1.9, cover(pad), paint);
+  paint = lay(uInk, cover(cup - 0.026), paint);
   c = mix(uAccent, uAccent * vec3(0.7, 0.72, 0.86), cut(q.y * 0.9 + q.x * 0.8 - 0.08));
   c = mix(c, uPaper, cover(box(q - vec2(0.035, -0.115), vec2(0.03, 0.028), 0.02)));
-  c = mix(c, uGlow, cover(box(q - vec2(0.045, 0.045), vec2(0.022, 0.075), 0.02)));
-  return over(ink(c, cover(cup)), paint);
+  c = blend(c, uGlow, cover(box(q - vec2(0.045, 0.045), vec2(0.022, 0.075), 0.02)), 0.5);
+  return lay(c, cover(cup), paint);
 }
 
 vec4 paintWire(Wire w, vec3 n, float lit) {
   vec3 c = mix(uBase * vec3(0.76, 0.62, 0.7), uBase, cut(lit - 0.12));
   c = mix(c, uPaper, cut(lit - 0.9));
-  return over(ink(c, cover(w.d)), ink(uInk, cover(w.d - 0.032)));
+  return lay(c, cover(w.d), ink(uInk, cover(w.d - 0.032)));
 }
 
 vec4 drawBack() {
@@ -678,17 +685,17 @@ vec4 drawBack() {
   vec2 v = (vAt - vec2(0.0, -0.34)) / jump;
   float point = floor((atan(v.y, v.x) / TAU + 0.5) * 16.0);
   float d = spike(v, 16.0, 1.12, mix(1.52, 1.12, 0.45 * hash(vec2(point, 3.0))));
-  vec4 paint = over(ink(uGlow, cover(d)), ink(uInk, cover(d - 0.034)));
+  vec4 paint = lay(uGlow, cover(d), ink(uInk, cover(d - 0.034)));
 
   // Dots gather below, and lines run toward the points.
   float tone = smoothstep(-0.5, 0.9, vAt.y) * 0.62;
-  paint = over(ink(uBase, dots(vAt, 0.085, tone) * cover(d + 0.03)), paint);
+  paint = lay(uBase, dots(vAt, 0.085, tone) * cover(d + 0.03), paint);
   float turn = atan(v.y, v.x) / TAU * 48.0;
   float i = floor(turn);
   float from = 0.92 + 0.3 * hash(vec2(i, 8.0)) - 0.12 * beat() + 0.5 * step(abs(v.x), -0.36 * v.y);
   float wide = 0.34 * hash(vec2(i, 2.0)) * smoothstep(from, from + 0.42, length(v));
   float ray = (abs(fract(turn) - 0.5) - wide) * length(v) * TAU / 48.0;
-  paint = over(ink(uInk, cover(ray) * step(from, length(v)) * cover(d + 0.02)), paint);
+  paint = lay(uInk, cover(ray) * step(from, length(v)) * cover(d + 0.02), paint);
 
   // Sound leaves the cups on both sides.
   vec2 s = vec2(abs(vAt.x), vAt.y - uFace.x - 0.02);
@@ -696,7 +703,7 @@ vec4 drawBack() {
   for (int k = 0; k < 2; k++) {
     float far = 0.3 + 0.12 * float(k) + 0.04 * beat();
     float arc = max(abs(length(s - vec2(0.93, 0.0)) - far) - 0.02 - 0.012 * beat(), abs(s.y) - 0.62 * (s.x - 0.93));
-    paint = over(ink(uAccent, cover(arc)), over(ink(uInk, cover(arc - 0.026)), paint));
+    paint = lay(uAccent, cover(arc), lay(uInk, cover(arc - 0.026), paint));
   }
 
   return paint;

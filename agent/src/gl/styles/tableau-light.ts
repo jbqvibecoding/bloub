@@ -16,7 +16,7 @@ float knife(vec2 d, float order, vec2 size, out float thick) {
 // The colors of the place. Houses stand on the left, masts are lost in the fog on the right.
 vec3 view(vec2 v) {
   float low = smoothstep(-1.7, 0.4, v.y);
-  vec3 c = mix(uAccent * 0.86, uPaper, 0.35 + 0.5 * low);
+  vec3 c = mix(uAccent * 0.94, uPaper, 0.5 + 0.42 * low);
   c = mix(c, uPaper, 0.4 * smoothstep(0.9, 0.0, length(v - vec2(0.75, -0.55))));
 
   // Far houses are hardly darker than the air.
@@ -165,7 +165,7 @@ vec4 paintBody(Body b, float lit) {
 
   // Tar on the side of the shade, laid on in one pull.
   float dark = smoothstep(-0.1, 0.7, dot(b.n.xy, vec2(0.6, 0.65)));
-  c = mix(c, uInk * 0.86, cover(-ragged - 0.03 - 0.035 * dark, 0.008) * (0.55 + 0.45 * dark));
+  c = mix(c, uInk * 0.86, cover(-ragged - 0.034 - 0.034 * dark, 0.008) * (0.82 + 0.18 * dark));
   return ink(clamp(c, 0.0, 1.0), cover(ragged));
 }
 
@@ -214,7 +214,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 
 vec4 paintBody(Body b, float lit) {
   // A silhouette shows nothing of what is inside it.
-  vec3 c = uChosen > 0.5 ? uBase * 0.42 : uInk;
+  vec3 c = uChosen > 0.5 ? uBase * 0.3 : uInk;
   return ink(c + 0.012 * film(vAt), cover(b.skin, 0.006));
 }
 
@@ -484,12 +484,16 @@ float speckle(vec2 v) {
   return hash(floor(v * min(uPx, 170.0)) + 5.0) - 0.5;
 }
 
+// A color with more light in it. Warm ones turn to cream, and cold ones to white.
+vec3 pale(vec3 c, float t) {
+  return mix(c, mix(vec3(1.0), uPaper, step(c.b, c.r)), t);
+}
+
 // One color with its light and its shade. Speckles break the borders between them.
 vec3 sprayed(vec3 c, float light, float noise) {
   float t = light + 0.5 * noise;
-  vec3 dark = mix(c * 0.5, uInk, 0.42);
-  c = mix(dark, c, smoothstep(-0.2, 0.32, t));
-  return mix(c, mix(c, uPaper, 0.68), smoothstep(0.66, 1.02, t));
+  c = mix(c * 0.4, c, smoothstep(-0.2, 0.32, t));
+  return mix(c, pale(c, 0.66), smoothstep(0.66, 1.02, t));
 }
 
 // The dark window of the cockpit. It follows the eyes a little.
@@ -501,7 +505,8 @@ float visor(vec2 q) {
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
   // Lights on the board of the ship.
-  under.rgb += uFelt * 0.3 * exp(-max(e.far, 0.0) * 13.0) * e.alpha * under.a;
+  float glass = visor(b.at - vec2(0.0, uFace.x));
+  under.rgb *= 1.0 + 1.1 * exp(-max(e.far, 0.0) * 13.0) * e.alpha * cover(glass);
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = mix(uFelt, uFeltShade, 0.75 * smoothstep(-0.2, 1.1, u.y + 0.5 * speckle(vAt)));
   return over(ink(c, cover(e.d - 0.004)) * e.alpha, under);
@@ -519,20 +524,20 @@ vec4 paintBody(Body b, float lit) {
   vec3 local = uBase;
   local = cap < 0.0 ? uAccent : local;
   local = belt < 0.0 ? uGlow : local;
-  local = q.y + bow > 0.78 ? mix(uInk, uGlow, 0.22) : local;
+  local = q.y + bow > 0.78 ? uInk * 1.5 : local;
   float slant = q.x * 0.8 + q.y;
   float stripes = max(abs(mod(slant, 0.12) - 0.06) - 0.031, max(abs(slant - 0.66) - 0.18, max(q.y + bow - 0.45, -0.42 - q.y)));
   local = stripes < 0.0 && q.x > 0.0 ? uAccent : local;
   vec3 c = sprayed(local, light, noise);
-  float pale = min(abs(cap) - 0.02, min(abs(belt) - 0.014, abs(q.y + bow - 0.78) - 0.006));
-  c = mix(c, sprayed(uPaper, light - 0.1, noise), cover(pale));
+  float thin = min(abs(cap) - 0.02, min(abs(belt) - 0.014, abs(q.y + bow - 0.78) - 0.006));
+  c = mix(c, sprayed(uPaper, light - 0.1, noise), cover(thin));
 
   // Joints of the hull and a row of portholes on the belt.
   float joint = min(abs(abs(b.at.x) - 0.5 - 0.1 * b.at.y) - 0.004, abs(q.y + bow + 0.5) - 0.004);
   c = mix(c, c * 0.62, cover(joint, 0.004) * step(0.0, belt) * step(0.0, visor(q)));
   vec2 p = vec2((fract(b.at.x / 0.27) - 0.5) * 0.27, q.y + bow - 0.6);
   float port = length(p) - 0.062;
-  c = mix(c, uInk, cover(port));
+  c = blend(c, uInk, cover(port), 0.5);
   c = mix(c, mix(uPaper, uBase, 0.45 * step(0.0, p.y + 0.4 * p.x)), cover(port + 0.02));
 
   // A window with a pale frame.
@@ -541,13 +546,13 @@ vec4 paintBody(Body b, float lit) {
   c = mix(c, sprayed(uPaper, dot(b.n, normalize(vec3(-0.4, -0.8, 0.4))) - 0.1 + 6.0 * (glass - 0.02), noise), cover(glass - 0.045));
   vec2 g = q - 0.55 * gaze();
   float shine = max(abs(g.x + 0.62 * g.y + 0.42) - 0.045, glass + 0.045);
-  vec3 dark = mix(uInk * 0.72, mix(uInk, uGlow, 0.4), smoothstep(0.1, -0.5, g.y + 0.2 * noise));
-  dark = mix(dark, uGlow, 0.45 * cover(shine));
+  vec3 dark = uInk * mix(0.72, 1.7, smoothstep(0.1, -0.5, g.y + 0.2 * noise));
+  dark = mix(dark, uGlow * 0.72, 0.9 * cover(shine));
   c = mix(c, dark, cover(glass));
 
   // Haze lights the far side.
   float edge = smoothstep(0.55, 0.1, b.z) * smoothstep(0.1, 0.8, b.n.x) + 0.3 * noise;
-  c = blend(c, mix(uGlow, uPaper, 0.35), 0.75 * smoothstep(0.35, 0.75, edge), 0.1);
+  c = blend(c, pale(uGlow, 0.35), 0.75 * smoothstep(0.35, 0.75, edge), 0.3);
   return ink(clamp(c, 0.0, 1.0), cover(b.skin));
 }
 
@@ -567,7 +572,7 @@ vec4 drawFront(vec4 under) {
 vec4 paintWire(Wire w, vec3 n, float lit) {
   float noise = speckle(vAt);
   vec3 c = sprayed(uBase, lit + 0.1, noise);
-  return over(ink(c, cover(w.d)), ink(uInk, cover(w.d - 0.026)));
+  return lay(c, cover(w.d), ink(uInk, cover(w.d - 0.026)));
 }
 
 // A plant like a ball on a stick. Those far away take on the color of the mist.
@@ -578,8 +583,8 @@ vec4 plant(vec4 under, vec2 at, float size, float mist, float noise) {
   q.x -= sway;
   float ball = length(q) - size;
   float light = dot(q / size, vec2(-0.55, -0.65)) + 0.1;
-  vec3 local = mist > 0.0 ? mix(uGlow * 0.86, uPaper, mist) : uAccent;
-  vec3 band = mist > 0.0 ? mix(uGlow, uPaper, mist + 0.25) : uCoat;
+  vec3 local = mist > 0.0 ? pale(uGlow * 0.86, mist) : uAccent;
+  vec3 band = mist > 0.0 ? pale(uGlow, mist + 0.25) : uCoat;
   under = over(ink(local * 0.62, cover(stem)), under);
   under = over(ink(sprayed(local, light, noise), cover(ball)), under);
   float ring = ellipse(q - vec2(0.0, 0.25 * size), vec2(1.3, 0.24) * size);
@@ -628,7 +633,7 @@ vec4 drawBack() {
   // Storms run around the planet in wide belts.
   float turn = r.y / max(0.35 + 0.65 * depth, 0.2) + 0.05 * sin(r.x * 5.0 + uTime * 0.05) + 0.1 * fbm(vec2(r.x * 1.6 - uTime * 0.02, r.y * 5.0));
   float belt = sin(turn * 11.0);
-  vec3 c = mix(uGlow, uPaper, 0.34 * smoothstep(0.15, 0.6, belt));
+  vec3 c = pale(uGlow, 0.36 * smoothstep(0.15, 0.6, belt));
   c = mix(c, uGlow * 0.7, smoothstep(-0.3, -0.8, belt));
   float spot = ellipse(r - vec2(-0.5, -0.36), vec2(0.17, 0.085));
   c = mix(c, uAccent, cover(spot, 0.01));
@@ -645,7 +650,7 @@ vec4 drawBack() {
   // Colored mist lies over the ground and swallows whatever stands far away.
   float cloud = 0.1 * grain(vec2(vAt.x * 3.0 + uTime * 0.05, 2.0)) + 0.04 * sin(vAt.x * 7.0);
   float mist = smoothstep(0.12, 0.62, vAt.y - cloud + 0.16 * noise) * smoothstep(1.46, 1.2, abs(vAt.x) + 0.24 * noise);
-  paint = over(ink(mix(uGlow, uPaper, 0.42 - 0.3 * smoothstep(0.4, 0.9, vAt.y)), mist * step(vAt.y, 1.0)), paint);
+  paint = over(ink(pale(uGlow, 0.42 - 0.3 * smoothstep(0.4, 0.9, vAt.y)), mist * step(vAt.y, 1.0)), paint);
 
   for (int i = 0; i < 6; i++) {
     paint = plant(paint, growing(i).xy, growing(i).z, growing(i).w, noise);
@@ -658,8 +663,9 @@ vec4 drawBack() {
 }
 
 vec4 drawShadow(vec2 q) {
+  // It falls on the red ground, so it is a darker red.
   float d = 1.0 - length(q) + 0.35 * speckle(vAt);
-  return ink(uInk, smoothstep(0.1, 0.5, d)) * 1.5;
+  return ink(uAccent * 0.3, smoothstep(0.1, 0.5, d) * cover(vAt.y - 0.985)) * 1.5;
 }
 `
 

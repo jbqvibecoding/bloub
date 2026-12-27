@@ -330,7 +330,11 @@ void main() {
 #if defined(MONO)
   // Two colors only. The pattern of the dots makes the tones.
   if (thin) {
-    paint = vec4(here.a > SHADED + 0.015 ? uPaper : uInk, 1.0);
+    paint = vec4(uPaper, 1.0);
+
+#ifndef LOGBOOK
+    paint.rgb = here.a > SHADED + 0.015 ? uPaper : uInk;
+#endif
   } else if (full > 0.5) {
     float l = clamp((luma(here.rgb) - 0.46) * 1.9 + 0.5, 0.0, 1.0);
     l = luma(here.rgb) < 0.12 ? 0.0 : l;
@@ -514,10 +518,8 @@ void main() {
     vec4 left = texelFetch(uPicture, clamp(ivec2(floor(place - vec2(0.45, 0.0))), ivec2(0), last), 0);
     vec4 right = texelFetch(uPicture, clamp(ivec2(floor(place + vec2(0.45, 0.0))), ivec2(0), last), 0);
     float own = luma(paint.rgb);
-    float pink = smoothstep(0.12, 0.4, luma(left.rgb) - own);
-    float blue = smoothstep(0.12, 0.4, luma(right.rgb) - own);
-    paint = mix(paint, vec4(uAccent, 1.0), pink * 0.62 * step(0.5, left.a));
-    paint = mix(paint, vec4(uGlow, 1.0), blue * 0.62 * step(0.5, right.a));
+    paint = left.a > 0.5 && luma(left.rgb) - own > 0.24 ? vec4(uAccent * 0.62, 1.0) : paint;
+    paint = right.a > 0.5 && luma(right.rgb) - own > 0.24 ? vec4(uGlow * 0.62, 1.0) : paint;
   }
 
   paint.rgb *= 1.0 - 0.24 * step(fract(place.y), 0.5) * step(3.0, uCellSize);

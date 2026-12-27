@@ -1874,6 +1874,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#1c1419',
       pom: '#e0242a',
     },
+    darkEyes: 0,
     inks: {
       ink: '#1c1419',
       paper: '#f2ead9',
@@ -1909,6 +1910,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#141112',
       pom: '#b82924',
     },
+    darkEyes: 0,
     inks: {
       ink: '#141112',
       paper: '#d4c2a3',
@@ -1932,8 +1934,9 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     flat: {
       body: 'ink',
       opening: 'paper',
-      line: 'accent',
+      line: 'coat',
       width: 0.05,
+      sheet: 'ink',
     },
   },
   // A foggy harbor in slabs of oil paint, where only lamps are warm.
@@ -2012,6 +2015,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#00e8ff',
       pom: '#ff2a85',
     },
+    darkEyes: 1,
     inks: {
       ink: '#0a0713',
       paper: '#7b3fe4',
@@ -2051,6 +2055,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#e2e2e2',
       pom: '#0a0a0a',
     },
+    darkEyes: 1,
     inks: {
       ink: '#0a0a0a',
       paper: '#e2e2e2',
@@ -2194,6 +2199,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#efefe2',
       pom: '#efefe2',
     },
+    darkEyes: 1,
     inks: {
       ink: '#1c1e1b',
       paper: '#efefe2',
@@ -2238,6 +2244,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       eyes: '#fbe6b8',
       pom: '#e8ae4c',
     },
+    darkEyes: 1,
     inks: {
       ink: '#261e19',
       paper: '#fbe6b8',
@@ -2299,6 +2306,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     margin: 0.04,
     flat: {
       body: 'paper',
+      wire: 'coat',
       line: 'ink',
       width: 0.06,
     },
@@ -2371,6 +2379,7 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       line: 'accent',
       width: 0.07,
       opening: 'paper',
+      sheet: 'paper',
     },
   },
 }
