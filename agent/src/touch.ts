@@ -1,4 +1,4 @@
-import { TAU, radiusAtAngle } from '@meowsora/bloub-core/internal'
+import { TAU, clamp, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { frameFull } from './flat.js'
 import type { Figure } from './figure.js'
 
@@ -80,7 +80,7 @@ function touchArea(figure: Figure): TouchArea {
       (cos * radius - frame.x) / frame.size,
       (sin * radius + center - frame.y) / frame.size,
     ]) {
-      outline.push(Math.round(share * 1000) / 1000)
+      outline.push(clamp(Math.round(share * 1000) / 1000))
     }
 
     return radius

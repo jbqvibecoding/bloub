@@ -199,5 +199,14 @@ describe('touches', () => {
     // The first point is on the right, and the next ones follow below it.
     expect(xs[0]).toBe(Math.max(...xs))
     expect(ys[6]).toBeGreaterThan(ys[0]!)
+
+    // Nothing takes clicks outside of the drawing.
+    for (const artStyle of ART_STYLE_IDS) {
+      for (const shape of SHAPE_IDS) {
+        const shares = touchArea(createFigure(shape, 'fur', artStyle)).outline
+        expect(Math.min(...shares), `${artStyle} ${shape}`).toBeGreaterThanOrEqual(0)
+        expect(Math.max(...shares), `${artStyle} ${shape}`).toBeLessThanOrEqual(1)
+      }
+    }
   })
 })
