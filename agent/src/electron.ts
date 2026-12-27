@@ -109,6 +109,12 @@ class AgentCompanion {
     this.window.setIgnoreMouseEvents(true)
     this.window.on('closed', () => this.#rest())
 
+    if (process.platform === 'win32') {
+      // The default level puts the window right behind the taskbar. When a full-screen app has sent
+      // the taskbar to the back, the companion would go there as well and never return.
+      this.window.setAlwaysOnTop(true, 'pop-up-menu')
+    }
+
     const { webContents } = this.window
     webContents.ipc.on('agent-avatar', (_event, message: AvatarMessage) => this.#receive(message))
     webContents.on('render-process-gone', () => {

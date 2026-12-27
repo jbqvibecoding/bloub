@@ -18,6 +18,7 @@ interface FakeWindow {
   bounds: { x: number; y: number; width: number; height: number }
   visible: boolean
   solid: boolean
+  level: string | null
   sent: { type: string; [key: string]: unknown }[]
   receive: (event: null, message: AvatarMessage) => void
   crash: () => void
@@ -36,6 +37,7 @@ vi.mock('electron', () => {
         bounds: { x, y, width, height },
         visible: false,
         solid: true,
+        level: options.alwaysOnTop ? 'floating' : null,
         sent: [],
         receive: () => {},
         crash: () => {},
@@ -63,6 +65,10 @@ vi.mock('electron', () => {
 
     setIgnoreMouseEvents(ignore: boolean) {
       this.fake.solid = !ignore
+    }
+
+    setAlwaysOnTop(flag: boolean, level = 'floating') {
+      this.fake.level = flag ? level : null
     }
 
     getBounds() {
@@ -174,6 +180,22 @@ it('appears in a corner once the avatar is drawn, with everything that changed m
   ])
   companion.destroy()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('stays on top, on Windows also in front of the taskbar', () => {
+  const platform = vi.spyOn(process, 'platform', 'get')
+
+  for (const [name, level] of [
+    ['darwin', 'floating'],
+    ['win32', 'pop-up-menu'],
+  ] as const) {
+    platform.mockReturnValue(name)
+    const { companion, fake } = open()
+    expect(fake.level).toBe(level)
+    companion.destroy()
+  }
+
+  platform.mockRestore()
 })
 
 it('takes the pointer only over the character and follows it with the eyes', () => {
