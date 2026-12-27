@@ -135,6 +135,14 @@ public enum AgentArtStyle: String, CaseIterable, Sendable {
   case rubble
   /// A dark city behind thin arcs of gold, with a glowing blade.
   case filigree
+  /// Battered yellow plates with thick outlines, scratches and hatching.
+  case scrapyard
+  /// A bone-white animal in a red cloth, between paper trees and candles.
+  case altar
+  /// A woodcut with solid black shadows and empty sockets, lit by a torch.
+  case crypt
+  /// Hard cel shading with headphones, dots and a burst that follows the beat.
+  case backbeat
   /// Nearly black pixels between two neon lights, on a worn videotape.
   case videotape
   /// Leafy blocks at night, in the light of a torch that fades block by block.
@@ -143,4 +151,10 @@ public enum AgentArtStyle: String, CaseIterable, Sendable {
   case logbook
   /// Coarse pixels on a stone bridge, sharp between blurred flowers and lights.
   case bokeh
+  /// Brush lines and a blue wash on rice paper, with flowers and petals.
+  case ricepaper
+  /// A flat figure with a halo on a page of parchment with a border of vines.
+  case marginalia
+  /// Black, white and red scraps with torn edges, none of them straight.
+  case heist
 }

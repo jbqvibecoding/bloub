@@ -205,6 +205,18 @@ public enum AgentArtStyle
     /// <summary>A dark city behind thin arcs of gold, with a glowing blade.</summary>
     Filigree,
 
+    /// <summary>Battered yellow plates with thick outlines, scratches and hatching.</summary>
+    Scrapyard,
+
+    /// <summary>A bone-white animal in a red cloth, between paper trees and candles.</summary>
+    Altar,
+
+    /// <summary>A woodcut with solid black shadows and empty sockets, lit by a torch.</summary>
+    Crypt,
+
+    /// <summary>Hard cel shading with headphones, dots and a burst that follows the beat.</summary>
+    Backbeat,
+
     /// <summary>Nearly black pixels between two neon lights, on a worn videotape.</summary>
     Videotape,
 
@@ -216,4 +228,13 @@ public enum AgentArtStyle
 
     /// <summary>Coarse pixels on a stone bridge, sharp between blurred flowers and lights.</summary>
     Bokeh,
+
+    /// <summary>Brush lines and a blue wash on rice paper, with flowers and petals.</summary>
+    Ricepaper,
+
+    /// <summary>A flat figure with a halo on a page of parchment with a border of vines.</summary>
+    Marginalia,
+
+    /// <summary>Black, white and red scraps with torn edges, none of them straight.</summary>
+    Heist,
 }

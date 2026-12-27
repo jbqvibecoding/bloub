@@ -135,6 +135,14 @@ type AgentArtStyle =
   | 'rubble'
   /** A dark city behind thin arcs of gold, with a glowing blade. */
   | 'filigree'
+  /** Battered yellow plates with thick outlines, scratches and hatching. */
+  | 'scrapyard'
+  /** A bone-white animal in a red cloth, between paper trees and candles. */
+  | 'altar'
+  /** A woodcut with solid black shadows and empty sockets, lit by a torch. */
+  | 'crypt'
+  /** Hard cel shading with headphones, dots and a burst that follows the beat. */
+  | 'backbeat'
   /** Nearly black pixels between two neon lights, on a worn videotape. */
   | 'videotape'
   /** Leafy blocks at night, in the light of a torch that fades block by block. */
@@ -143,6 +151,12 @@ type AgentArtStyle =
   | 'logbook'
   /** Coarse pixels on a stone bridge, sharp between blurred flowers and lights. */
   | 'bokeh'
+  /** Brush lines and a blue wash on rice paper, with flowers and petals. */
+  | 'ricepaper'
+  /** A flat figure with a halo on a page of parchment with a border of vines. */
+  | 'marginalia'
+  /** Black, white and red scraps with torn edges, none of them straight. */
+  | 'heist'
 
 interface ArtStyle {
   /** English name. */
@@ -487,6 +501,26 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     group: 'more',
     keywords: ['Transistor', 'art deco', 'cyberpunk', 'gold', 'night'],
   },
+  scrapyard: {
+    label: 'Scrapyard comic',
+    group: 'more',
+    keywords: ['Borderlands 3', 'thick outlines', 'hatching', 'desert', 'cel shading'],
+  },
+  altar: {
+    label: 'Candlelit paper altar',
+    group: 'more',
+    keywords: ['Cult of the Lamb', 'cute', 'dark', 'paper', 'runes'],
+  },
+  crypt: {
+    label: 'Torchlit woodcut',
+    group: 'more',
+    keywords: ['Darkest Dungeon', 'gothic', 'etching', 'ink', 'horror'],
+  },
+  backbeat: {
+    label: 'Backbeat cartoon',
+    group: 'more',
+    keywords: ['Hi-Fi RUSH', 'cel shading', 'halftone', 'graffiti', 'music'],
+  },
   videotape: {
     label: 'Neon videotape pixels',
     group: 'more',
@@ -506,6 +540,21 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     label: 'Shallow-focus pixels',
     group: 'more',
     keywords: ['Octopath Traveler II', 'HD-2D', 'depth of field', 'pixel art', 'lantern'],
+  },
+  ricepaper: {
+    label: 'Rice paper brush',
+    group: 'more',
+    keywords: ['Okami', 'ink wash', 'Japanese', 'calligraphy', 'petals'],
+  },
+  marginalia: {
+    label: 'Gilded manuscript page',
+    group: 'more',
+    keywords: ['Pentiment', 'medieval', 'woodcut', 'illumination', 'parchment'],
+  },
+  heist: {
+    label: 'Cut-out heist poster',
+    group: 'more',
+    keywords: ['Persona 5 Royal', 'pop art', 'manga', 'collage', 'stylish'],
   },
 }
 

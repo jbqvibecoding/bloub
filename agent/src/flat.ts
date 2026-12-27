@@ -4,7 +4,7 @@ import { blendRamp, difference, mixRgb, parseHex, toHex, toLch } from './ramp.js
 import { EXPOSURE, WIRE_POINTS, deform } from './pose.js'
 import type { Point } from '@meowsora/bloub-core/internal'
 import type { Figure } from './figure.js'
-import type { FlatColor, InkName } from './looks.js'
+import type { FlatColor, InkName, Opening } from './looks.js'
 import type { Ramp, Rgb } from './ramp.js'
 import type { EyePose, Pose, WirePose } from './pose.js'
 
@@ -73,18 +73,27 @@ const CURLS = 27
 
 const EYE_POINTS = 40
 
-/** Corners of an opening in a shell, as shares of its size. */
-const OPENING = [
-  [-0.62, 0.66],
-  [-1, -0.36],
-  [-0.46, -0.66],
-  [0.06, -1],
-  [0.6, -0.68],
-  [1, 0.12],
-  [0.68, 0.4],
-  [0.7, 0.98],
-  [0.08, 0.66],
-] as const
+/** Corners of an opening around the eyes, as shares of its size. */
+const OPENINGS: Readonly<Record<Opening, readonly (readonly [number, number])[]>> = {
+  broken: [
+    [-0.62, 0.66],
+    [-1, -0.36],
+    [-0.46, -0.66],
+    [0.06, -1],
+    [0.6, -0.68],
+    [1, 0.12],
+    [0.68, 0.4],
+    [0.7, 0.98],
+    [0.08, 0.66],
+  ],
+  round: Array.from({ length: 20 }, (_, i) => {
+    const angle = (i / 20) * Math.PI * 2
+    const x = Math.cos(angle)
+    const y = Math.sin(angle)
+
+    return [Math.sign(x) * Math.sqrt(Math.abs(x)), Math.sign(y) * Math.sqrt(Math.abs(y))]
+  }),
+}
 
 /** Width of the paper that shows around a dark drawing, in body units. */
 const SHEET = 0.05
@@ -256,11 +265,11 @@ function drawGloss(pose: Pose): FlatShape[] {
   })
 }
 
-/** Broken opening around the eyes. It follows them, but not all the way. */
-function openingPath({ body, eyes: [left, right], figure: { face } }: Pose): string {
+/** Opening around the eyes. It follows them, but not all the way. */
+function openingPath({ body, eyes: [left, right], figure: { face } }: Pose, form: Opening): string {
   const x = (left.x + right.x) * 0.3
   const y = lerp(face.y, (left.y + right.y) / 2, 0.6)
-  const corners = OPENING.map(([u, v]) => {
+  const corners = OPENINGS[form].map(([u, v]) => {
     const [px, py] = deform(body, x + u * face.width * 0.74, y + v * face.eyes * 0.52)
 
     return `${r2(px * UNIT)} ${r2(py * UNIT)}`
@@ -485,7 +494,7 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
 
   if (inside) {
     shapes.push({
-      d: openingPath(pose),
+      d: openingPath(pose, style.form ?? 'broken'),
       color: toHex(inside),
       alpha: 1,
     })

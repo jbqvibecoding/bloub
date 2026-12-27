@@ -10,12 +10,17 @@ type InkName = 'ink' | 'paper' | 'accent' | 'glow'
 /** Color of a flat drawing: an ink, the coat or its light shade. */
 type FlatColor = InkName | 'coat' | 'tip'
 
+/** Outline of an opening around the eyes. */
+type Opening = 'broken' | 'round'
+
 /** What remains of a style in the flat drawing, which serves small sizes and devices without WebGL 2. */
 interface FlatLook {
   /** Fill of the body. Defaults to a gradient of the coat. */
   body?: FlatColor
-  /** What shows through a broken opening around the eyes. */
+  /** What shows through an opening around the eyes. */
   opening?: FlatColor
+  /** Outline of that opening. Defaults to a broken one. */
+  form?: Opening
   /** Color of the antenna while it shows no state. Defaults to the coat. */
   wire?: FlatColor
   /** Color of a line around the body and the antenna. */
@@ -1827,6 +1832,143 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
       sheet: 'ink',
     },
   },
+  // Battered yellow plates with thick outlines, before red mesas.
+  scrapyard: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#f2b705',
+      eyes: '#199ec7',
+      pom: '#d92b3a',
+    },
+    inks: {
+      ink: '#161412',
+      paper: '#fff3cf',
+      accent: '#d92b3a',
+      glow: '#199ec7',
+    },
+    signals: {
+      coat: '#f2b705',
+      live: '#199ec7',
+      notify: '#d92b3a',
+      asking: '#f2b705',
+      failed: '#d92b3a',
+      success: '#199ec7',
+    },
+    settings: {
+      SCRAPYARD: 1,
+    },
+    back: true,
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.09,
+    },
+  },
+  // A small animal in a red cloth, between paper trees and candles.
+  altar: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#e0242a',
+      eyes: '#1c1419',
+      pom: '#e0242a',
+    },
+    inks: {
+      ink: '#1c1419',
+      paper: '#f2ead9',
+      accent: '#6e355e',
+      glow: '#e0242a',
+    },
+    signals: {
+      coat: '#f2ead9',
+      live: '#f2ead9',
+      notify: '#e0242a',
+      asking: '#f2ead9',
+      failed: '#e0242a',
+      success: '#f2ead9',
+    },
+    settings: {
+      ALTAR: 1,
+    },
+    back: true,
+    margin: 0.12,
+    flat: {
+      line: 'ink',
+      width: 0.08,
+      opening: 'paper',
+      form: 'round',
+    },
+  },
+  // A woodcut in bone, rust and solid black, lit by a torch.
+  crypt: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#6e4735',
+      eyes: '#141112',
+      pom: '#b82924',
+    },
+    inks: {
+      ink: '#141112',
+      paper: '#d4c2a3',
+      accent: '#6e4735',
+      glow: '#b82924',
+    },
+    signals: {
+      coat: '#8f6650',
+      live: '#d4c2a3',
+      notify: '#b82924',
+      asking: '#d4c2a3',
+      failed: '#b82924',
+      success: '#d4c2a3',
+    },
+    settings: {
+      CRYPT: 1,
+    },
+    back: true,
+    reach: 0.2,
+    margin: 0.04,
+    flat: {
+      body: 'ink',
+      opening: 'paper',
+      line: 'accent',
+      width: 0.05,
+    },
+  },
+  // Two hard tones with headphones, before a burst that follows the beat.
+  backbeat: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#ff5a1f',
+      eyes: '#191333',
+      pom: '#00d8ff',
+    },
+    inks: {
+      ink: '#191333',
+      paper: '#fffbe6',
+      accent: '#00d8ff',
+      glow: '#ffd426',
+    },
+    signals: {
+      coat: '#ff5a1f',
+      live: '#00d8ff',
+      notify: '#ff5a1f',
+      asking: '#ff5a1f',
+      failed: '#ff5a1f',
+      success: '#00d8ff',
+    },
+    settings: {
+      BACKBEAT: 1,
+    },
+    back: true,
+    margin: 0.12,
+    flat: {
+      line: 'ink',
+      width: 0.07,
+    },
+  },
   // Nearly black pixels between two neon lights, on a worn videotape.
   videotape: {
     engine: 'pixel',
@@ -1983,9 +2125,116 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     flat: {
       line: 'ink',
       width: 0.06,
+      opening: 'ink',
+      form: 'round',
+    },
+  },
+  // Brush lines and a blue wash on a round sheet of rice paper.
+  ricepaper: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#2e9be6',
+      eyes: '#1a1712',
+      pom: '#2e9be6',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#1a1712',
+      paper: '#e8dfc8',
+      accent: '#6d5b43',
+      glow: '#2e9be6',
+    },
+    signals: {
+      coat: '#6d5b43',
+      live: '#2e9be6',
+      notify: '#2e9be6',
+      asking: '#2e9be6',
+      failed: '#6d5b43',
+      success: '#2e9be6',
+    },
+    settings: {
+      RICEPAPER: 1,
+    },
+    back: true,
+    margin: 0.04,
+    flat: {
+      body: 'paper',
+      line: 'ink',
+      width: 0.06,
+    },
+  },
+  // A flat figure with a halo, on a page of parchment with a border of vines.
+  marginalia: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#b53226',
+      eyes: '#f3e7cc',
+      pom: '#c7963b',
+    },
+    inks: {
+      ink: '#2a1a12',
+      paper: '#e8d7b4',
+      accent: '#2f5382',
+      glow: '#c7963b',
+    },
+    signals: {
+      coat: '#c7963b',
+      live: '#2f5382',
+      notify: '#b53226',
+      asking: '#2f5382',
+      failed: '#b53226',
+      success: '#2f5382',
+    },
+    settings: {
+      MARGINALIA: 1,
+    },
+    back: true,
+    margin: 0.04,
+    flat: {
+      line: 'ink',
+      width: 0.05,
+      sheet: 'paper',
+    },
+  },
+  // Black, white and red scraps with torn edges.
+  heist: {
+    engine: 'tableau',
+    material: 'clay',
+    coat: {
+      color: '#0b0405',
+      eyes: '#0b0405',
+      pom: '#d71648',
+    },
+    darkEyes: 0,
+    inks: {
+      ink: '#0b0405',
+      paper: '#fefcf7',
+      accent: '#d71648',
+      glow: '#e9a1ac',
+    },
+    signals: {
+      coat: '#0b0405',
+      live: '#fefcf7',
+      notify: '#d71648',
+      asking: '#fefcf7',
+      failed: '#d71648',
+      success: '#fefcf7',
+    },
+    settings: {
+      HEIST: 1,
+    },
+    boil: 3,
+    back: true,
+    margin: 0.08,
+    flat: {
+      line: 'accent',
+      width: 0.07,
+      opening: 'paper',
     },
   },
 }
 
 export { LOOKS }
-export type { FlatColor, FlatLook, InkName, Look }
+export type { FlatColor, FlatLook, InkName, Look, Opening }

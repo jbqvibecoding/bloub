@@ -110,7 +110,7 @@ describe('createStylePicker', () => {
     )
     expect(
       [...root.querySelectorAll('.group')].map((group) => group.querySelectorAll('.card').length),
-    ).toEqual([40, 10, 19])
+    ).toEqual([40, 10, 26])
     expect(picker.artStyle).toBe('sumi')
     expect(chosen()).toEqual(['sumi'])
     expect(entries()).toEqual(['sumi'])
@@ -166,9 +166,9 @@ describe('createStylePicker', () => {
     find('8 bit')
     expect(shown()).toContain('cartridge')
     find('ink wash')
-    expect(shown()).toEqual(['sumi'])
+    expect(shown()).toEqual(['sumi', 'ricepaper'])
     find('wash ink')
-    expect(shown()).toEqual(['sumi'])
+    expect(shown()).toEqual(['sumi', 'ricepaper'])
 
     find('no such style')
     expect(shown()).toEqual([])
@@ -200,12 +200,14 @@ describe('createStylePicker', () => {
     expect(card('sumi').textContent).toBe('水墨写意')
     expect(card('knit').textContent).toBe('Knitted yarn')
 
-    for (const text of ['水墨', '大神', 'ink wash']) {
+    for (const text of ['水墨', '大神']) {
       find(text)
       expect(shown(), text).toEqual(['sumi'])
     }
 
     expect(status.textContent).toBe('找到 1 种')
+    find('ink wash')
+    expect(shown()).toEqual(['sumi', 'ricepaper'])
     find('没有')
     expect(status.textContent).toBe('No style found')
 
@@ -251,8 +253,8 @@ describe('createStylePicker', () => {
     expect(press('ArrowUp')).toBe('original')
     expect(press('ArrowUp')).toBe('original')
     expect(press('ArrowLeft')).toBe('original')
-    expect(press('End')).toBe('bokeh')
-    expect(press('ArrowRight')).toBe('bokeh')
+    expect(press('End')).toBe('heist')
+    expect(press('ArrowRight')).toBe('heist')
     expect(press('Home')).toBe('original')
     expect(press('a')).toBe('original')
 
@@ -284,7 +286,7 @@ describe('createStylePicker', () => {
     const { card } = look(picker)
     const sight = FakeObserver.latest
     const drawn = () => draw.mock.calls.map(([{ figure }]) => `${figure.shape} ${figure.artStyle}`)
-    expect(sight.observe).toHaveBeenCalledTimes(70)
+    expect(sight.observe).toHaveBeenCalledTimes(77)
     clock.tick(5)
     expect(draw).not.toHaveBeenCalled()
 

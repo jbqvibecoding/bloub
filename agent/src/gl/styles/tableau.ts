@@ -1,5 +1,6 @@
 import { DEPTH } from '../../body.js'
 import { ROOM, TOOLS } from './scene.js'
+import { ALTAR, BACKBEAT, CRYPT, HEIST, MARGINALIA, PEN, RICEPAPER, SCRAPYARD } from './tableau-ink.js'
 
 /** Dark marble with inlays of brass, lit by two wall lamps. */
 const MARBLE = `
@@ -1139,6 +1140,22 @@ ${CLOCKWORK}
 ${PUPPET}
 #elif defined(FILIGREE)
 ${FILIGREE}
+#elif defined(SCRAPYARD)
+${PEN}${SCRAPYARD}
+#elif defined(ALTAR)
+#define FRONT
+${PEN}${ALTAR}
+#elif defined(CRYPT)
+${PEN}${CRYPT}
+#elif defined(BACKBEAT)
+#define FRONT
+${PEN}${BACKBEAT}
+#elif defined(RICEPAPER)
+${PEN}${RICEPAPER}
+#elif defined(MARGINALIA)
+${PEN}${MARGINALIA}
+#elif defined(HEIST)
+${PEN}${HEIST}
 #endif
 
 vec4 drawBody() {
