@@ -344,7 +344,15 @@ vec4 drawBody() {
   float lift = max(b.skin, 0.0);
   float wind = grain(vec2(vAt.x * 3.0 - uTime * 1.1, vAt.y * 26.0));
   wind *= grain(vec2(vAt.x * 7.0 - uTime * 1.9, vAt.y * 60.0));
-  float lee = smoothstep(0.1, 0.8, b.n.x) * (1.0 - smoothstep(0.1, 0.42, lift));
+  float away = b.n.x;
+
+#ifdef DOODLE
+  // Between two limbs, the wind dies down bit by bit.
+  vec2 near = vec2(0.12, 0.0);
+  away = (lookUp(b.p + near).x - lookUp(b.p - near).x) / (near.x * 2.0);
+#endif
+
+  float lee = smoothstep(0.1, 0.8, away) * (1.0 - smoothstep(0.1, 0.42, lift));
   paint = over(paint, ink(uBase, smoothstep(0.22, 0.62, wind) * lee * 0.55 * space * (1.0 - height * 0.4)));
 #elif defined(SPIRIT)
   vec3 c = mix(uBase, uTip, smoothstep(-0.35, 0.5, lit));

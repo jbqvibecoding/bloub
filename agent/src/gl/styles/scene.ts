@@ -375,6 +375,22 @@ float fringe(float lap, float away, float side, out float slope) {
   return size * t * (0.55 + 0.45 * t);
 }
 
+#if defined(DOODLE) && (defined(NEON) || defined(DUNES))
+#define MINGLE
+// Light of several colors mixes on its way, the further from the body the more.
+void mingle(vec2 p, float away) {
+  vec3 sum = dBase;
+
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 2.4;
+    Meeting m = meet(p + away * sqrt((float(i) + 0.5) / 8.0) * vec2(cos(a), sin(a)), 25.0);
+    sum += mix(dyeShade(m.dye, 1), dyeShade(m.other, 1), m.t);
+  }
+
+  dBase = sum / 9.0;
+}
+#endif
+
 Body body(vec2 v) {
   Body b;
   b.p = undeform(v);
@@ -397,6 +413,12 @@ Body body(vec2 v) {
 
   if (uPart < 0.5) {
     dress(pieces);
+
+#ifdef MINGLE
+    if (form.x > 0.0) {
+      mingle(b.at - vec2(0.0, uCenter), form.x);
+    }
+#endif
   }
 #else
   b.at = b.p - uTurn * form.y * form.y * ${(1 / DEPTH).toFixed(4)};
