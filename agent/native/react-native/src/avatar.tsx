@@ -12,6 +12,8 @@ interface AgentAvatarProps {
   progress?: number | null
   /** Outline of the body. Defaults to `round`. */
   shape?: AgentShape
+  /** A drawing from `AgentDoodlePad` that becomes the body and replaces `shape`. */
+  doodle?: string | undefined
   /** What the character is made of. Defaults to `fur`. */
   material?: AgentMaterial
   /** How the character is drawn. Defaults to `original`. */
@@ -76,6 +78,7 @@ const AgentAvatar = forwardRef<AgentAvatarHandle, AgentAvatarProps>(function Age
     state = 'idle',
     progress = null,
     shape = 'round',
+    doodle,
     material = 'fur',
     artStyle = 'original',
     color = null,
@@ -128,6 +131,7 @@ const AgentAvatar = forwardRef<AgentAvatarHandle, AgentAvatarProps>(function Age
         <PageView
           ref={page}
           bridge="agentAvatar"
+          doodle={doodle}
           options={JSON.stringify({ state, progress, shape, material, artStyle, color })}
           textInteractionEnabled={false}
           importantForAccessibility="no-hide-descendants"

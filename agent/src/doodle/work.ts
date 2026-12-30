@@ -29,5 +29,13 @@ function continueWork<Result>(work: Work<Result>, milliseconds: number): { resul
   return null
 }
 
-export { continueWork, finish }
+/**
+ * Milliseconds for work in one frame. On a slow device, `seconds` without a frame pass. A quarter of them is
+ * hardly noticeable there, and the work ends much sooner.
+ */
+function budget(milliseconds: number, seconds: number): number {
+  return Math.max(milliseconds, seconds * 250)
+}
+
+export { budget, continueWork, finish }
 export type { Work }

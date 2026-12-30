@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * @param shape Outline of the body.
  * @param material What the character is made of.
  * @param artStyle How the character is drawn.
+ * @param doodle A drawing from [AgentDoodlePad] that becomes the body and replaces [shape].
  */
 @Composable
 fun AgentAvatar(
@@ -35,6 +36,7 @@ fun AgentAvatar(
     shape: AgentShape = AgentShape.ROUND,
     material: AgentMaterial = AgentMaterial.FUR,
     artStyle: AgentArtStyle = AgentArtStyle.ORIGINAL,
+    doodle: String? = null,
     onTap: (() -> Unit)? = null,
 ) {
     AndroidView(
@@ -48,6 +50,7 @@ fun AgentAvatar(
             view.state = state
             view.progress = progress
             view.shape = shape
+            view.doodle = doodle
             view.material = material
             view.artStyle = artStyle
             view.coat = coat

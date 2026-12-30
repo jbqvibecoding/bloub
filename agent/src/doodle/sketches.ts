@@ -1,5 +1,8 @@
 // The drawings come from sketches.js of claymation by Narinthon Yangngam (MIT). See THIRD_PARTY_NOTICES.md.
 
+import { boxOf } from './strokes.js'
+import type { Crayon } from './crayons.js'
+import type { Ink } from './raise.js'
 import type { Place } from './strokes.js'
 
 type SketchId =
@@ -18,6 +21,9 @@ type SketchId =
   | 'dinosaur'
   | 'snail'
   | 'turtle'
+
+/** Colors of the lines after the body. */
+const RAINBOW: readonly Crayon[] = ['tomato', 'mustard', 'leaf', 'sky', 'plum', 'pink']
 
 /**
  * Drawings made the way a hand makes them: a few loose lines in a box of 100 by 100 with y pointing
@@ -186,5 +192,23 @@ function drawSketch(id: SketchId): Place[][] {
   )
 }
 
-export { SKETCH_IDS, drawSketch }
+/** Lines of a drawing around the middle of the paper. The body takes the crayon, and the others follow it. */
+function inkSketch(id: SketchId, crayon: Crayon = 'main'): Ink[] {
+  const lines = drawSketch(id)
+  const [, bottom, , top] = boxOf(lines.flat())
+  const middle = (bottom + top) / 2
+  let hue = RAINBOW.indexOf(crayon)
+
+  return lines.map((line, i) => {
+    hue += i > 1 && lines.length > 3 ? 2 : 1
+
+    return {
+      points: line.map(([x, y]): Place => [x, y - middle]),
+      crayon: i > 0 ? RAINBOW[hue % RAINBOW.length]! : crayon,
+      width: 1,
+    }
+  })
+}
+
+export { SKETCH_IDS, drawSketch, inkSketch }
 export type { SketchId }

@@ -22,6 +22,7 @@ class AgentStylePicker extends StatelessWidget {
     this.artStyle = AgentArtStyle.original,
     this.onPick,
     this.shape = AgentShape.round,
+    this.doodle,
     this.material = AgentMaterial.fur,
     this.coat,
     this.showsPreview = true,
@@ -37,6 +38,9 @@ class AgentStylePicker extends StatelessWidget {
 
   /// Outline of the character in the pictures.
   final AgentShape shape;
+
+  /// A drawing from `AgentDoodlePad` that becomes the body and replaces [shape].
+  final String? doodle;
 
   /// What the character in the pictures is made of.
   final AgentMaterial material;
@@ -74,6 +78,7 @@ class AgentStylePicker extends StatelessWidget {
 
     return AgentPageView(
       bridge: 'agentStylePicker',
+      doodle: doodle,
       options: jsonEncode(options),
       acceptsText: true,
       onMessage: _receive,

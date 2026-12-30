@@ -33,6 +33,8 @@ interface AgentStylePickerProps {
   onPick?: (artStyle: AgentArtStyle) => void
   /** Outline of the character in the pictures. Defaults to `round`. */
   shape?: AgentShape
+  /** A drawing from `AgentDoodlePad` that becomes the body and replaces `shape`. */
+  doodle?: string | undefined
   /** What the character in the pictures is made of. Defaults to `fur`. */
   material?: AgentMaterial
   /**
@@ -67,6 +69,7 @@ function AgentStylePicker({
   artStyle = 'original',
   onPick,
   shape = 'round',
+  doodle,
   material = 'fur',
   color,
   preview = true,
@@ -95,6 +98,7 @@ function AgentStylePicker({
     <View style={[styles.picker, style]}>
       <PageView
         bridge="agentStylePicker"
+        doodle={doodle}
         options={JSON.stringify(options)}
         nestedScrollEnabled
         onMessage={receive}

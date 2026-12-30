@@ -77,6 +77,7 @@ public final class AgentAvatarView: AgentPageView {
     state: AgentState = .idle,
     progress: Double? = nil,
     shape: AgentShape = .round,
+    doodle: String? = nil,
     material: AgentMaterial = .fur,
     artStyle: AgentArtStyle = .original,
     color: String? = nil
@@ -86,6 +87,7 @@ public final class AgentAvatarView: AgentPageView {
     super.init(
       bridge: "agentAvatar",
       shape: shape,
+      doodle: doodle,
       material: material,
       artStyle: artStyle,
       color: color

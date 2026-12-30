@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * @param showsPreview Show the chosen style on a moving avatar above the list.
  * @param labels Texts in another language as JSON, such as `{"search": "Rechercher"}`.
  * @param darkTheme Suit a dark background. `null` follows the theme of the system.
+ * @param doodle A drawing from [AgentDoodlePad] that becomes the body and replaces [shape].
  */
 @Composable
 fun AgentStylePicker(
@@ -34,6 +35,7 @@ fun AgentStylePicker(
     showsPreview: Boolean = true,
     labels: String? = null,
     darkTheme: Boolean? = null,
+    doodle: String? = null,
 ) {
     AndroidView(
         factory = { context -> AgentStylePickerView(context) },
@@ -42,6 +44,7 @@ fun AgentStylePicker(
         update = { view ->
             view.artStyle = artStyle
             view.shape = shape
+            view.doodle = doodle
             view.material = material
             view.coat = coat
             view.showsPreview = showsPreview

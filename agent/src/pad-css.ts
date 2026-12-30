@@ -1,6 +1,7 @@
 /**
  * Style sheet of the drawing pad. Like the picker, it takes the font and the text color from the page and
- * mixes its own surfaces from gray. The paper stays light, because the crayons are made for it.
+ * mixes its own surfaces from gray. The paper and the tiles below the stickers stay light, because the
+ * crayons are made for that.
  */
 const PAD_CSS = `
 :host {
@@ -8,7 +9,7 @@ const PAD_CSS = `
   --paper: var(--agent-paper, #fbf8f1);
   --soft: rgba(127, 127, 127, 0.14);
   --line: rgba(127, 127, 127, 0.4);
-  --tile: var(--soft);
+  --tile: #eeebe3;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -667,7 +668,6 @@ input:focus-visible {
 @media (prefers-color-scheme: dark) {
   :host {
     --paper: var(--agent-paper, #ece7dc);
-    --tile: var(--paper);
   }
 }
 

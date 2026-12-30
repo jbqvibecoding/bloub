@@ -61,13 +61,19 @@ class PadTabs<Id extends PadIcon> {
     }
   }
 
+  /** Take one out of the row, or put it back. */
+  offer(id: Id, isOffered: boolean) {
+    this.#tabs[id].hidden = !isOffered
+  }
+
   focus() {
     this.#tabs[this.#chosen].focus()
   }
 
   #move = (event: KeyboardEvent) => {
-    const at = this.#ids.indexOf(this.#chosen)
-    const last = this.#ids.length - 1
+    const ids = this.#ids.filter((id) => !this.#tabs[id].hidden)
+    const at = ids.indexOf(this.#chosen)
+    const last = ids.length - 1
     const goals: Partial<Record<string, number>> = {
       ArrowLeft: at > 0 ? at - 1 : last,
       ArrowRight: at < last ? at + 1 : 0,
@@ -78,7 +84,7 @@ class PadTabs<Id extends PadIcon> {
 
     if (goal !== undefined) {
       event.preventDefault()
-      this.#onPick(this.#ids[goal]!)
+      this.#onPick(ids[goal]!)
       this.focus()
     }
   }

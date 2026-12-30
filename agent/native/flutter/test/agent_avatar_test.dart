@@ -117,8 +117,8 @@ void main() {
       page.html,
       contains(
         '<head><script>window.agentAvatarOptions = '
-        r'{"state":"working","progress":0.4,"shape":"round","material":"fur",'
-        r'"artStyle":"original","color":"<\/script>"}',
+        r'{...{"state":"working","progress":0.4,"shape":"round","material":"fur",'
+        r'"artStyle":"original","color":"<\/script>"}, doodle: null}',
       ),
     );
     expect(page.html, contains('window.agentAvatarHost'));
@@ -137,8 +137,8 @@ void main() {
 
     page.send('ready');
     expect(page.calls, [
-      'update({"state":"listening","progress":null,"shape":"round","material":"fur",'
-          '"artStyle":"original","color":null})',
+      'update({...{"state":"listening","progress":null,"shape":"round","material":"fur",'
+          '"artStyle":"original","color":null}, doodle: null})',
       'level(0.5)',
     ]);
     page.calls.clear();
@@ -194,8 +194,8 @@ void main() {
       page.html,
       contains(
         '<head><script>window.agentStylePickerOptions = '
-        '{"artStyle":"original","shape":"cloud","material":"fur","color":null,"preview":true,'
-        '"labels":{"search":"Rechercher"},"theme":"light"}',
+        '{...{"artStyle":"original","shape":"cloud","material":"fur","color":null,"preview":true,'
+        '"labels":{"search":"Rechercher"},"theme":"light"}, doodle: null}',
       ),
     );
     page.send('ready');
@@ -219,6 +219,38 @@ void main() {
     expect(platform.pages, hasLength(1));
   });
 
+  testWidgets('shows the drawing pad and passes on what people make', (tester) async {
+    final drawn = <String?>[];
+    final saved = <String>[];
+    final files = <AgentFile>[];
+    final page = await show(tester, AgentDoodlePad(doodle: 'first', onChanged: drawn.add));
+    const options =
+        '"material":"fur","artStyle":"original","color":null,"share":false,"save":false,"labels":null,'
+        '"theme":"light"';
+    expect(page.html, contains('window.agentDoodlePadOptions = {...{$options}, doodle: "first"}'));
+
+    // The drawing on the page is newer than the one that an app stores a moment later.
+    page.send('ready');
+    page.calls.clear();
+    page.send('change', {'doodle': 'second'});
+    await show(tester, AgentDoodlePad(doodle: 'first', coat: 'coral', onChanged: drawn.add));
+    await show(tester, AgentDoodlePad(doodle: 'second', coat: 'coral', onChanged: drawn.add));
+    expect(page.calls, ['update({${options.replaceFirst('null', '"coral"')}})']);
+    page.calls.clear();
+    await show(tester, AgentDoodlePad(coat: 'coral', onSave: saved.add, onFile: files.add));
+    expect(page.calls.first, contains('"share":true,"save":true'));
+    expect(page.calls.last, 'update({"doodle":null})');
+
+    page.send('change', {'doodle': null});
+    page.send('save', {'doodle': 'third'});
+    page.send('file', {'name': 'my-bot.png', 'mime': 'image/png', 'data': 'iVBORw=='});
+    expect(drawn, ['second']);
+    expect(saved, ['third']);
+    expect(files.single.name, 'my-bot.png');
+    expect(files.single.type, 'image/png');
+    expect(files.single.bytes, [137, 80, 78, 71]);
+  });
+
   testWidgets('leaves the movements of a finger to the page', (tester) async {
     final page = await show(tester, const AgentAvatar());
 
@@ -230,16 +262,17 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
 
   testWidgets('starts another page after the system ended the first', (tester) async {
-    const avatar = AgentAvatar(state: AgentState.thinking);
-    final first = await show(tester, avatar);
+    const pad = AgentDoodlePad(doodle: 'first');
+    final first = await show(tester, pad);
     first.send('ready');
+    first.send('change', {'doodle': 'second'});
     first.view.params.onWebContentProcessDidTerminate!(first.view.controllerFromPlatform(first));
     await tester.pump();
-    final second = await show(tester, avatar);
+    final second = await show(tester, pad);
     expect(platform.pages, hasLength(2));
     expect(first.isDisposed, isTrue);
-    expect(second.html, contains('"state":"thinking"'));
+    expect(second.html, contains('doodle: "second"'));
     second.send('ready');
-    expect(second.calls.first, startsWith('update('));
+    expect(second.calls.single, endsWith('doodle: "second"})'));
   });
 }

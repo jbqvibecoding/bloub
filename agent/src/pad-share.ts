@@ -1,6 +1,6 @@
-import { create } from './dom.js'
+import { create, refill } from './dom.js'
 import { renderPicture } from './export.js'
-import { renderFilm } from './film.js'
+import { canRenderFilm, renderFilm } from './film.js'
 import { PadTabs, createButton, nameButton } from './pad-buttons.js'
 import type { PictureOptions } from './export.js'
 import type { PadIcon } from './pad-icons.js'
@@ -73,6 +73,7 @@ class SharePage {
   #kind: Kind = 'picture'
   #files = new Map<Kind, File>()
   #job: AbortController | null = null
+  #isChecked = false
   #url = ''
 
   constructor({ onFile }: SharePageOptions) {
@@ -97,6 +98,11 @@ class SharePage {
     this.#isCalm = isCalm
     this.#files.clear()
     this.#pick(this.#kind)
+
+    if (!this.#isChecked) {
+      this.#isChecked = true
+      void this.#checkFilm()
+    }
   }
 
   /** Stop all work and forget the files. */
@@ -107,6 +113,11 @@ class SharePage {
     this.#kind = 'picture'
     this.#files.clear()
     this.#show(null)
+  }
+
+  /** Leave out the film where the browser cannot write one, such as WebKitGTK without its plugins. */
+  async #checkFilm() {
+    this.tabs.offer('film', await canRenderFilm())
   }
 
   #pick(kind: Kind) {
@@ -221,7 +232,7 @@ class SharePage {
   }
 
   #show(picture: HTMLElement | null) {
-    this.preview.replaceChildren(...(picture ? [picture] : []))
+    refill(this.preview, ...(picture ? [picture] : []))
 
     if (this.#url) {
       URL.revokeObjectURL(this.#url)

@@ -1,15 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { HostMessage } from './bridge.js'
 
-/** Argument that carries the first options, so the page starts in the right state. */
-const PREFIX = '--agent-avatar='
-
-const argument = process.argv.find((text) => text.startsWith(PREFIX)) ?? `${PREFIX}{}`
-
-contextBridge.exposeInMainWorld(
-  'agentAvatarOptions',
-  JSON.parse(decodeURIComponent(argument.slice(PREFIX.length))),
-)
+// The page starts in the right state. A command line would be too short for drawings.
+contextBridge.exposeInMainWorld('agentAvatarOptions', ipcRenderer.sendSync('agent-avatar-options'))
 contextBridge.exposeInMainWorld('agentAvatarHost', {
   postMessage: (message: string) => ipcRenderer.send('agent-avatar', JSON.parse(message)),
 })

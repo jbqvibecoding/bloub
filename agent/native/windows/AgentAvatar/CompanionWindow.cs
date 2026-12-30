@@ -39,6 +39,9 @@ public sealed class CompanionWindow : Window
     /// <param name="shape">Outline of the body.</param>
     /// <param name="material">What the character is made of.</param>
     /// <param name="artStyle">How the character is drawn.</param>
+    /// <param name="doodle">
+    /// A drawing from <see cref="AgentDoodlePadView"/> that becomes the body and replaces the shape.
+    /// </param>
     public CompanionWindow(
         AgentState state = AgentState.Idle,
         string? coat = null,
@@ -46,7 +49,8 @@ public sealed class CompanionWindow : Window
         string name = "companion",
         AgentShape shape = AgentShape.Round,
         AgentMaterial material = AgentMaterial.Fur,
-        AgentArtStyle artStyle = AgentArtStyle.Original)
+        AgentArtStyle artStyle = AgentArtStyle.Original,
+        string? doodle = null)
     {
         var app = Assembly.GetEntryAssembly()?.GetName().Name ?? "AgentAvatar";
         _positionFile = Path.Combine(
@@ -58,6 +62,7 @@ public sealed class CompanionWindow : Window
         {
             State = state,
             Shape = shape,
+            Doodle = doodle,
             Material = material,
             ArtStyle = artStyle,
             Coat = coat,

@@ -1,10 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, Tray, app, nativeImage, screen } from 'electron'
-import { resolveFigure } from './figure.js'
-import { frameFull } from './flat.js'
 import { STATES } from './states.js'
-import { touches } from './touch.js'
 import type { Menu, Point } from 'electron'
 import type { AvatarMessage, HostMessage, HostOptions } from './bridge.js'
 import type { Gesture } from './rig.js'
@@ -39,6 +36,22 @@ const MARGIN = 24
 
 const ASSETS = import.meta.dirname
 
+/** Whether a point lies inside an outline of pairs of x and y. */
+function surrounds(outline: readonly number[], x: number, y: number): boolean {
+  let isInside = false
+
+  for (let i = 0; i < outline.length; i += 2) {
+    const [ax, ay] = [outline.at(i - 2)!, outline.at(i - 1)!]
+    const [bx, by] = [outline[i]!, outline[i + 1]!]
+
+    if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) {
+      isInside = !isInside
+    }
+  }
+
+  return isInside
+}
+
 /**
  * Floats the avatar above other windows. People can drag it anywhere, and its place survives a
  * restart. The eyes follow the cursor across the whole screen, and clicks beside the body reach the
@@ -70,6 +83,9 @@ class AgentCompanion {
   #shown = false
   #timer: ReturnType<typeof setTimeout> | null = null
   #cursor: Point | null = null
+
+  /** Edge of the character in shares of the window. Empty until the page has loaded. */
+  #outline: readonly number[] = []
   #solid = false
 
   /** Where the character is held, measured from the corner of the window. */
@@ -103,7 +119,6 @@ class AgentCompanion {
         // Chromium shares the zoom level between local pages, so keep away from those of the app.
         partition: 'agent-avatar',
         preload: join(ASSETS, 'electron-preload.cjs'),
-        additionalArguments: [`--agent-avatar=${encodeURIComponent(JSON.stringify(options))}`],
       },
     })
     this.window.setIgnoreMouseEvents(true)
@@ -116,6 +131,9 @@ class AgentCompanion {
     }
 
     const { webContents } = this.window
+    webContents.ipc.on('agent-avatar-options', (event) => {
+      event.returnValue = this.#options
+    })
     webContents.ipc.on('agent-avatar', (_event, message: AvatarMessage) => this.#receive(message))
     webContents.on('render-process-gone', () => {
       this.#ready = false
@@ -215,6 +233,8 @@ class AgentCompanion {
       if (this.#shown) {
         this.#appear()
       }
+    } else if (message.type === 'outline') {
+      this.#outline = message.points
     } else if (message.type === 'press') {
       this.#grip = {
         x: message.x,
@@ -273,11 +293,7 @@ class AgentCompanion {
 
     // A press that slides off the body still belongs to the character.
     if (!this.#grip) {
-      const { shape, material, artStyle } = this.#options
-      const figure = resolveFigure(shape, material, artStyle)
-      const frame = frameFull(figure)
-      const scale = frame.size / this.#size
-      const solid = touches(figure, point.x * scale + frame.x, point.y * scale + frame.y)
+      const solid = surrounds(this.#outline, point.x / this.#size, point.y / this.#size)
 
       if (solid !== this.#solid) {
         this.#solid = solid

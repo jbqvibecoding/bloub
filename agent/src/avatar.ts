@@ -1,7 +1,7 @@
 import { clamp } from '@meowsora/bloub-core/internal'
 import { observeWidth, subscribeFrames } from '@meowsora/bloub-core/runtime'
 import { pickPalette } from './coats.js'
-import { continueWork } from './doodle/work.js'
+import { budget, continueWork } from './doodle/work.js'
 import { resolveFigure, resolveFigureSlowly } from './figure.js'
 import { frameFull } from './flat.js'
 import { copyPicture, opticsFor, paintPose, renderPose } from './picture.js'
@@ -133,6 +133,10 @@ function watchPointer() {
 class AgentAvatar {
   /** Canvas appended to the target. Attach click handlers here or on a surrounding button. */
   readonly canvas: HTMLCanvasElement
+
+  /** Called with the new `outline`. A drawing changes it only after some frames. */
+  onOutline: ((outline: readonly number[]) => void) | null = null
+
   #options: AgentAvatarOptions
   #context: CanvasRenderingContext2D
   #rig: Rig
@@ -371,11 +375,21 @@ class AgentAvatar {
 
   /** Go on with a new figure for some milliseconds. */
   #sculpt(milliseconds: number) {
-    const done = this.#work && continueWork(this.#work, milliseconds)
+    if (!this.#work) {
+      return
+    }
+
+    const done = continueWork(this.#work, milliseconds)
+    shared.control.skip()
 
     if (done) {
+      const before = this.#figure
       this.#figure = done.result
       this.#work = null
+
+      if (this.onOutline && this.#figure !== before) {
+        this.onOutline(this.outline)
+      }
     }
   }
 
@@ -493,7 +507,7 @@ class AgentAvatar {
 
     this.#time = ms
     this.#lively -= seconds
-    this.#sculpt(SLICE)
+    this.#sculpt(budget(SLICE, seconds))
     this.#dress()
 
     if (this.#stopPointer) {

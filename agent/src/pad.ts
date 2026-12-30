@@ -29,11 +29,11 @@ import {
 import { DARK, WASH, drawInk, drawRoll, pickWax } from './doodle/ink.js'
 import { sizeLimb } from './doodle/lumps.js'
 import { inkWidth } from './doodle/raise.js'
-import { SKETCH_IDS, drawSketch } from './doodle/sketches.js'
+import { SKETCH_IDS, inkSketch } from './doodle/sketches.js'
 import { paintStamp } from './doodle/stamps.js'
 import { LETTERS, STICKERS, STICKER_IDS } from './doodle/stickers.js'
 import { boxOf, simplify, sizeOf } from './doodle/strokes.js'
-import { continueWork, finish } from './doodle/work.js'
+import { budget, continueWork, finish } from './doodle/work.js'
 import { resolveFigure, sculptDoodle } from './figure.js'
 import { namePiece, readTexts } from './pad-labels.js'
 import { PadParts } from './pad-parts.js'
@@ -209,9 +209,6 @@ const GAZE = 0.5
 
 /** Points per second, and seconds between two lines, of a drawing that draws itself. */
 const SHOW = [180, 0.16] as const
-
-/** Colors of its further lines. */
-const RAINBOW: readonly Crayon[] = ['tomato', 'mustard', 'leaf', 'sky', 'plum', 'pink']
 
 /** Milliseconds in which an app may send back a drawing that it received before a newer one. */
 const ECHO = 3000
@@ -832,19 +829,7 @@ class Pad implements DoodlePad {
 
   /** Let a drawing draw itself. */
   #perform = () => {
-    const drawn = drawSketch(SKETCH_IDS[this.#sketch++ % SKETCH_IDS.length]!)
-    const [, bottom, , top] = boxOf(drawn.flat())
-    const middle = (bottom + top) / 2
-    let hue = RAINBOW.indexOf(this.#crayon)
-    const lines = drawn.map((line, i): Ink => {
-      hue += i > 1 && drawn.length > 3 ? 2 : 1
-
-      return {
-        points: line.map(([x, y]): Place => [x, y - middle]),
-        crayon: i > 0 ? RAINBOW[hue % RAINBOW.length]! : this.#crayon,
-        width: 1,
-      }
-    })
+    const lines = inkSketch(SKETCH_IDS[this.#sketch++ % SKETCH_IDS.length]!, this.#crayon)
     this.#endHand()
     this.#drawing.change({
       ...createSheet(),
@@ -1591,7 +1576,7 @@ class Pad implements DoodlePad {
 
     this.#time = ms
     this.#wait(seconds)
-    this.#sculpt()
+    this.#sculpt(seconds)
     this.#live(seconds)
     this.#draw()
     this.#schedule()
@@ -1657,14 +1642,14 @@ class Pad implements DoodlePad {
   }
 
   /** Go on with everything that takes long. */
-  #sculpt() {
+  #sculpt(seconds: number) {
     if (this.#drawing.isBusy) {
-      this.#next = this.#drawing.advance(SLICES[this.#hand ? 0 : 1])
+      this.#next = this.#drawing.advance(budget(SLICES[this.#hand ? 0 : 1], seconds))
       shared.control.skip()
     } else if (this.#ghost?.work) {
-      this.#sharpen(this.#ghost)
+      this.#sharpen(this.#ghost, budget(PICTURE_SLICE, seconds))
     } else if (!this.#next && !this.#hand) {
-      this.#paintTray()
+      this.#paintTray(budget(PICTURE_SLICE, seconds))
     }
 
     if (this.#next && this.#dress(this.#next)) {
@@ -1683,18 +1668,18 @@ class Pad implements DoodlePad {
   }
 
   /** Go on with the pictures of the stickers. The other tray gets them as long as there is time. */
-  #paintTray() {
+  #paintTray(milliseconds: number) {
     const [first] = this.#unpainted
     const tray = this.#isPainting() ? this.#findTray() : first
 
-    if (tray && !tray.paint(PICTURE_SLICE)) {
+    if (tray && !tray.paint(milliseconds)) {
       this.#unpainted = this.#unpainted.filter((other) => other !== tray)
     }
   }
 
   /** Go on with the picture of a sticker in the hand. */
-  #sharpen(ghost: Ghost) {
-    const done = ghost.work && continueWork(ghost.work, PICTURE_SLICE)
+  #sharpen(ghost: Ghost, milliseconds: number) {
+    const done = ghost.work && continueWork(ghost.work, milliseconds)
 
     if (done) {
       const { result } = done

@@ -12,6 +12,7 @@ import SwiftUI
 public struct AgentStylePicker: View {
   @Binding private var selection: AgentArtStyle
   private let shape: AgentShape
+  private let doodle: String?
   private let material: AgentMaterial
   private let color: String?
   private let showsPreview: Bool
@@ -20,6 +21,7 @@ public struct AgentStylePicker: View {
   /// - Parameters:
   ///   - selection: The chosen style.
   ///   - shape: Outline of the body.
+  ///   - doodle: A drawing from `AgentDoodlePad` that becomes the body and replaces `shape`.
   ///   - material: What the character is made of.
   ///   - color: Name of a preset coat or a color such as `#4f6bff`. `nil` shows the colors of each style.
   ///   - showsPreview: Show the chosen style on a moving avatar above the list.
@@ -27,6 +29,7 @@ public struct AgentStylePicker: View {
   public init(
     selection: Binding<AgentArtStyle>,
     shape: AgentShape = .round,
+    doodle: String? = nil,
     material: AgentMaterial = .fur,
     color: String? = nil,
     showsPreview: Bool = true,
@@ -34,6 +37,7 @@ public struct AgentStylePicker: View {
   ) {
     _selection = selection
     self.shape = shape
+    self.doodle = doodle
     self.material = material
     self.color = color
     self.showsPreview = showsPreview
@@ -44,6 +48,7 @@ public struct AgentStylePicker: View {
     PickerHost(
       selection: $selection,
       shape: shape,
+      doodle: doodle,
       material: material,
       color: color,
       showsPreview: showsPreview,
@@ -55,6 +60,7 @@ public struct AgentStylePicker: View {
 private struct PickerHost {
   @Binding var selection: AgentArtStyle
   let shape: AgentShape
+  let doodle: String?
   let material: AgentMaterial
   let color: String?
   let showsPreview: Bool
@@ -65,6 +71,7 @@ private struct PickerHost {
     let view = AgentStylePickerView(
       artStyle: selection,
       shape: shape,
+      doodle: doodle,
       material: material,
       color: color,
       showsPreview: showsPreview,
@@ -79,6 +86,7 @@ private struct PickerHost {
   func update(_ view: AgentStylePickerView) {
     view.artStyle = selection
     view.shape = shape
+    view.doodle = doodle
     view.material = material
     view.color = color
     view.showsPreview = showsPreview

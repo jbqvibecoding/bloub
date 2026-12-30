@@ -1,7 +1,9 @@
 import { AgentAvatar } from './avatar.js'
+import { createDoodlePad } from './pad.js'
 import { createStylePicker } from './picker.js'
 import { STATE_IDS } from './states.js'
 import type { AgentAvatarOptions } from './avatar.js'
+import type { DoodlePadOptions } from './pad.js'
 import type { StylePickerOptions } from './picker.js'
 import type { Gesture } from './rig.js'
 import type { AgentArtStyle } from './styles.js'
@@ -9,11 +11,20 @@ import type { AgentArtStyle } from './styles.js'
 /** Options a native app can send. They match `AgentAvatarOptions` without the target. */
 type HostOptions = Partial<Omit<AgentAvatarOptions, 'target'>>
 
-/** Options a native app can send to the list of art styles. */
-type HostPickerOptions = Partial<Omit<StylePickerOptions, 'target' | 'onPick'>> & {
+interface HostPanelOptions {
   /** Suit a light or a dark background. Follows the system when omitted. */
   theme?: 'light' | 'dark' | undefined
 }
+
+/** Options a native app can send to the list of art styles. */
+type HostPickerOptions = Partial<Omit<StylePickerOptions, 'target' | 'onPick'>> & HostPanelOptions
+
+/** Options a native app can send to the drawing pad. */
+type HostPadOptions = Partial<Omit<DoodlePadOptions, 'target' | 'onChange' | 'onSave' | 'onFile'>> &
+  HostPanelOptions & {
+    /** Show a button that sends a `save` message. */
+    save?: boolean | undefined
+  }
 
 /** Message from a native app or a parent frame. Distances are in CSS pixels. */
 type HostMessage =
@@ -34,8 +45,8 @@ type AvatarMessage =
   | { type: 'ready'; states: readonly string[] }
   /**
    * Edge of the area that reacts to clicks. It arrives before `ready` and after each change of shape,
-   * material or art style. The pairs of x and y run clockwise, from 0 at the top left of the avatar to
-   * 1 at the bottom right.
+   * drawing, material or art style. The pairs of x and y run clockwise, from 0 at the top left of the
+   * avatar to 1 at the bottom right.
    */
   | { type: 'outline'; points: readonly number[] }
   /** The character was pressed at this point, measured from the top left corner of the page. */
@@ -56,6 +67,17 @@ type PickerMessage =
   /** Someone chose another art style. */
   | { type: 'pick'; artStyle: AgentArtStyle }
 
+/** Message from the drawing pad to its host. */
+type PadMessage =
+  /** The pad is on screen and accepts messages. */
+  | { type: 'ready' }
+  /** The drawing changed. `null` stands for empty paper. */
+  | { type: 'change'; doodle: string | null }
+  /** Someone pressed the button that the option `save` adds. */
+  | { type: 'save'; doodle: string }
+  /** Someone wants to have a picture or a film. `data` is the file as Base64. */
+  | { type: 'file'; name: string; mime: string; data: string }
+
 interface AvatarBridge {
   update(options: HostOptions): void
   level(value: number | null): void
@@ -66,10 +88,14 @@ interface AvatarBridge {
   destroy(): void
 }
 
-interface PickerBridge {
-  update(options: HostPickerOptions): void
+interface PanelBridge<Options> {
+  update(options: Options): void
   destroy(): void
 }
+
+type PickerBridge = PanelBridge<HostPickerOptions>
+
+type PadBridge = PanelBridge<HostPadOptions>
 
 interface HostWindow extends Window {
   /** Set by a native app before the page loads. */
@@ -78,6 +104,9 @@ interface HostWindow extends Window {
   /** Set by a native app before the page loads to show the list of art styles instead. */
   agentStylePickerOptions?: HostPickerOptions
   agentStylePicker?: PickerBridge
+  /** Set by a native app before the page loads to show the drawing pad instead. */
+  agentDoodlePadOptions?: HostPadOptions
+  agentDoodlePad?: PadBridge
   webkit?: { messageHandlers?: { agentAvatar?: { postMessage(message: unknown): void } } }
   chrome?: {
     webview?: {
@@ -97,7 +126,7 @@ const GESTURES: ReadonlySet<unknown> = new Set(['hello', 'nod', 'shake'])
 
 /** Send a message through whichever channel the surrounding app provides. */
 function createSender(host: HostWindow) {
-  return (message: AvatarMessage | PickerMessage) => {
+  return (message: AvatarMessage | PickerMessage | PadMessage) => {
     if (host.webkit?.messageHandlers?.agentAvatar) {
       host.webkit.messageHandlers.agentAvatar.postMessage(message)
     } else if (host.agentAvatarHost) {
@@ -189,21 +218,16 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
   const { canvas } = avatar
   let press: { x: number; y: number; moved: boolean } | null = null
 
-  function sendOutline() {
+  function sendOutline(points: readonly number[]) {
     send({
       type: 'outline',
-      points: avatar.outline,
+      points,
     })
   }
 
   function apply(message: HostMessage | null) {
     if (message?.type === 'update') {
-      const { outline } = avatar
       avatar.update(message.options)
-
-      if (avatar.outline !== outline) {
-        sendOutline()
-      }
     } else if (message?.type === 'level') {
       avatar.level = message.value
     } else if (message?.type === 'play') {
@@ -305,7 +329,8 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
     },
   }
   host.agentAvatar = bridge
-  sendOutline()
+  avatar.onOutline = sendOutline
+  sendOutline(avatar.outline)
   send({
     type: 'ready',
     states: STATE_IDS,
@@ -314,37 +339,35 @@ function connectHost(target: Element, host: HostWindow = window): AvatarBridge {
   return bridge
 }
 
-/** Fill the page with the list of art styles and connect it to the app that shows the page. */
-function connectPicker(target: HTMLElement, host: HostWindow = window): PickerBridge {
-  const send = createSender(host)
+/** Take the theme out of the options of a panel. Apps can have one of their own, which the page cannot see. */
+function readTheme<Options extends HostPanelOptions>(
+  target: HTMLElement,
+  options: Options,
+): Omit<Options, 'theme'> {
+  const { theme, ...others } = readOptions(options) as Options
 
-  function read(options: object): Partial<StylePickerOptions> {
-    const { theme, ...others }: HostPickerOptions = readOptions(options)
-
-    // Apps can have a theme of their own, which the page cannot see.
-    if ('theme' in options) {
-      target.dataset['theme'] = theme ?? ''
-    }
-
-    return others
+  if ('theme' in options) {
+    target.dataset['theme'] = theme ?? ''
   }
 
-  const picker = createStylePicker({
-    ...read(host.agentStylePickerOptions ?? {}),
-    target,
-    onPick: (artStyle) => send({ type: 'pick', artStyle }),
-  })
+  return others
+}
 
+/** Pass the messages of an app on to a panel, and keep the menu of the browser away from it. */
+function connectPanel<Options extends object>(
+  host: HostWindow,
+  { update, destroy }: PanelBridge<Options>,
+): PanelBridge<Options> {
   function receive(event: MessageEvent) {
     const message = readMessage(event.data)
 
     if (message?.type === 'update') {
-      picker.update(read(message.options))
+      update(message.options as Options)
     }
   }
 
   function blockMenu(event: Event) {
-    // The browser's own menu only helps to paste into the search field.
+    // The menu only helps to paste into the search field.
     if (!(event.composedPath()[0] instanceof HTMLInputElement)) {
       event.preventDefault()
     }
@@ -354,30 +377,103 @@ function connectPicker(target: HTMLElement, host: HostWindow = window): PickerBr
   host.addEventListener('message', receive)
   host.chrome?.webview?.addEventListener('message', receive)
 
-  const bridge: PickerBridge = {
-    update: (options) => picker.update(read(options)),
+  return {
+    update,
     destroy() {
       host.removeEventListener('contextmenu', blockMenu)
       host.removeEventListener('message', receive)
       host.chrome?.webview?.removeEventListener('message', receive)
+      destroy()
+    },
+  }
+}
+
+/** Fill the page with the list of art styles and connect it to the app that shows the page. */
+function connectPicker(target: HTMLElement, host: HostWindow = window): PickerBridge {
+  const send = createSender(host)
+  const picker = createStylePicker({
+    ...readTheme(target, host.agentStylePickerOptions ?? {}),
+    target,
+    onPick: (artStyle) => send({ type: 'pick', artStyle }),
+  })
+  const bridge = connectPanel<HostPickerOptions>(host, {
+    update: (options) => picker.update(readTheme(target, options)),
+    destroy() {
       picker.destroy()
       delete host.agentStylePicker
     },
-  }
+  })
   host.agentStylePicker = bridge
   send({ type: 'ready' })
 
   return bridge
 }
 
-export { connectHost, connectPicker, readMessage }
+/** Read a file as Base64, because most apps only receive text. */
+function encodeFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const address = reader.result as string
+      resolve(address.slice(address.lastIndexOf(',') + 1))
+    }
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+/** Fill the page with the drawing pad and connect it to the app that shows the page. */
+function connectPad(target: HTMLElement, host: HostWindow = window): PadBridge {
+  const send = createSender(host)
+
+  function read(options: HostPadOptions): Partial<Omit<DoodlePadOptions, 'target'>> {
+    const { save, ...others } = readTheme(target, options)
+
+    return 'save' in options
+      ? {
+          ...others,
+          onSave: save ? (doodle) => send({ type: 'save', doodle }) : undefined,
+        }
+      : others
+  }
+
+  const pad = createDoodlePad({
+    ...read(host.agentDoodlePadOptions ?? {}),
+    target,
+    onChange: (doodle) => send({ type: 'change', doodle: doodle ?? null }),
+    async onFile(file) {
+      send({
+        type: 'file',
+        name: file.name,
+        mime: file.type,
+        data: await encodeFile(file),
+      })
+    },
+  })
+  const bridge = connectPanel<HostPadOptions>(host, {
+    update: (options) => pad.update(read(options)),
+    destroy() {
+      pad.destroy()
+      delete host.agentDoodlePad
+    },
+  })
+  host.agentDoodlePad = bridge
+  send({ type: 'ready' })
+
+  return bridge
+}
+
+export { connectHost, connectPad, connectPicker, readMessage }
 export type {
   AvatarBridge,
   AvatarMessage,
   HostMessage,
   HostOptions,
+  HostPadOptions,
   HostPickerOptions,
   HostWindow,
+  PadBridge,
+  PadMessage,
   PickerBridge,
   PickerMessage,
 }

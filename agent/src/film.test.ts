@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { raise } from './doodle/raise.js'
 import { encodeDoodle } from './doodle/recipe.js'
+import { canRenderFilm } from './film.js'
 import { renderFilm, renderPicture } from './index.js'
 import { line, ring } from '../../tests/helpers/drawing.js'
 import type { Ink } from './doodle/raise.js'
@@ -260,7 +261,13 @@ describe('renderFilm', () => {
 
   it('says so when the browser can do neither', async () => {
     vi.stubGlobal('VideoEncoder', undefined)
+    vi.stubGlobal('MediaRecorder', FakeRecorder)
+    expect(await canRenderFilm()).toBe(true)
     vi.stubGlobal('MediaRecorder', undefined)
+    stubEncoder()
+    expect(await canRenderFilm()).toBe(true)
+    vi.stubGlobal('VideoEncoder', undefined)
+    expect(await canRenderFilm()).toBe(false)
     await expect(renderFilm({ doodle, size: 64 })).rejects.toThrow('This browser cannot write films.')
   })
 })

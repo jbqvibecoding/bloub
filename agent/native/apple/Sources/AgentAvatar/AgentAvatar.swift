@@ -10,6 +10,7 @@ public struct AgentAvatar: View {
   private let state: AgentState
   private let progress: Double?
   private let shape: AgentShape
+  private let doodle: String?
   private let material: AgentMaterial
   private let artStyle: AgentArtStyle
   private let color: String?
@@ -21,6 +22,7 @@ public struct AgentAvatar: View {
   ///   - state: What the agent is doing.
   ///   - progress: Completed share of the task from 0 to 1 while `working`, if known.
   ///   - shape: Outline of the body.
+  ///   - doodle: A drawing from `AgentDoodlePad` that becomes the body and replaces `shape`.
   ///   - material: What the character is made of.
   ///   - artStyle: How the character is drawn.
   ///   - color: Name of a preset coat or a color such as `#4f6bff`. `nil` takes the colors of the art
@@ -32,6 +34,7 @@ public struct AgentAvatar: View {
     _ state: AgentState,
     progress: Double? = nil,
     shape: AgentShape = .round,
+    doodle: String? = nil,
     material: AgentMaterial = .fur,
     artStyle: AgentArtStyle = .original,
     color: String? = nil,
@@ -42,6 +45,7 @@ public struct AgentAvatar: View {
     self.state = state
     self.progress = progress
     self.shape = shape
+    self.doodle = doodle
     self.material = material
     self.artStyle = artStyle
     self.color = color
@@ -55,6 +59,7 @@ public struct AgentAvatar: View {
       state: state,
       progress: progress,
       shape: shape,
+      doodle: doodle,
       material: material,
       artStyle: artStyle,
       color: color,
@@ -99,6 +104,7 @@ private struct AvatarHost {
   let state: AgentState
   let progress: Double?
   let shape: AgentShape
+  let doodle: String?
   let material: AgentMaterial
   let artStyle: AgentArtStyle
   let color: String?
@@ -111,6 +117,7 @@ private struct AvatarHost {
       state: state,
       progress: progress,
       shape: shape,
+      doodle: doodle,
       material: material,
       artStyle: artStyle,
       color: color
@@ -125,6 +132,7 @@ private struct AvatarHost {
     view.state = state
     view.progress = progress
     view.shape = shape
+    view.doodle = doodle
     view.material = material
     view.artStyle = artStyle
     view.color = color

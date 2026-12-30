@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { connectHost, connectPicker, readMessage } from './bridge.js'
+import { connectHost, connectPad, connectPicker, readMessage } from './bridge.js'
+import { createDoodlePad } from './pad.js'
 import { manualClock } from '../../tests/helpers/clock.js'
 import type { HostWindow } from './bridge.js'
+
+vi.mock('./pad.js', () => ({
+  createDoodlePad: vi.fn(() => ({ update: vi.fn(), destroy: vi.fn() })),
+}))
 
 beforeEach(() => {
   manualClock()
@@ -22,10 +27,12 @@ afterEach(() => {
   const host = window as HostWindow
   host.agentAvatar?.destroy()
   host.agentStylePicker?.destroy()
+  host.agentDoodlePad?.destroy()
   delete host.webkit
   delete host.agentAvatarHost
   delete host.agentAvatarOptions
   delete host.agentStylePickerOptions
+  delete host.agentDoodlePadOptions
   document.body.replaceChildren()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -242,4 +249,43 @@ it('shows the list of art styles and reports each choice', () => {
   bridge.destroy()
   expect(host.agentStylePicker).toBeUndefined()
   expect(target.children).toHaveLength(0)
+})
+
+it('shows the drawing pad and passes on what people make', async () => {
+  const host = window as HostWindow
+  const postMessage = vi.fn()
+  host.agentAvatarHost = { postMessage }
+  host.agentDoodlePadOptions = JSON.parse('{"doodle":"bABC","artStyle":null,"theme":"dark","save":true}')
+  const target = document.createElement('div')
+  const bridge = connectPad(target, host)
+  const sent = () => postMessage.mock.calls.map(([message]) => JSON.parse(message))
+  const [options] = vi.mocked(createDoodlePad).mock.lastCall!
+  const { update, destroy } = vi.mocked(createDoodlePad).mock.results.at(-1)!.value
+  expect(options).toMatchObject({ target, doodle: 'bABC', artStyle: undefined })
+  expect(options).not.toHaveProperty('theme')
+  expect(target.dataset['theme']).toBe('dark')
+
+  options.onChange!('bDEF')
+  options.onSave!('bDEF')
+  options.onChange!(undefined)
+  options.onFile!(new File([new Uint8Array([0, 250, 3])], 'my-bot.mp4', { type: 'video/mp4' }))
+  await vi.waitFor(() => expect(sent()).toHaveLength(5))
+  expect(sent()).toEqual([
+    { type: 'ready' },
+    { type: 'change', doodle: 'bDEF' },
+    { type: 'save', doodle: 'bDEF' },
+    { type: 'change', doodle: null },
+    { type: 'file', name: 'my-bot.mp4', mime: 'video/mp4', data: 'APoD' },
+  ])
+
+  // Only messages about the button or the theme change them.
+  bridge.update(JSON.parse('{"doodle":null}'))
+  expect(update.mock.lastCall).toStrictEqual([{ doodle: undefined }])
+  window.dispatchEvent(new MessageEvent('message', { data: { type: 'update', options: { save: false } } }))
+  expect(update.mock.lastCall).toStrictEqual([{ onSave: undefined }])
+  expect(target.dataset['theme']).toBe('dark')
+
+  bridge.destroy()
+  expect(destroy).toHaveBeenCalledOnce()
+  expect(host.agentDoodlePad).toBeUndefined()
 })

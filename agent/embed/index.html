@@ -28,8 +28,9 @@
         margin: auto;
       }
 
-      /* The list of art styles fills the page, and the app provides the background. */
-      #styles {
+      /* The list of art styles and the drawing pad fill the page, and the app provides the background. */
+      #styles,
+      #pad {
         position: fixed;
         top: 0;
         right: 0;
@@ -50,17 +51,27 @@
         font: -apple-system-body;
       }
 
-      #styles[data-theme='dark'] {
-        color: #f2f2f7;
-        color-scheme: dark;
+      #pad {
+        padding-top: 8px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
       }
 
-      #styles[data-theme='light'] {
+      #styles[data-theme='dark'],
+      #pad[data-theme='dark'] {
+        color: #f2f2f7;
+        color-scheme: dark;
+        --agent-paper: #ece7dc;
+      }
+
+      #styles[data-theme='light'],
+      #pad[data-theme='light'] {
         color-scheme: light;
+        --agent-paper: #fbf8f1;
       }
 
       @media (prefers-color-scheme: dark) {
-        #styles:not([data-theme='light']) {
+        #styles:not([data-theme='light']),
+        #pad:not([data-theme='light']) {
           color: #f2f2f7;
         }
       }

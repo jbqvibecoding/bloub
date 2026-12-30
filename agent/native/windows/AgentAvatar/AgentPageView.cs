@@ -10,13 +10,16 @@ using Microsoft.Web.WebView2.Wpf;
 namespace AgentAvatar;
 
 /// <summary>
-/// What <see cref="AgentAvatarView"/> and <see cref="AgentStylePickerView"/> share: the look of the
-/// character, and a transparent web view that draws it.
+/// What <see cref="AgentAvatarView"/>, <see cref="AgentStylePickerView"/> and
+/// <see cref="AgentDoodlePadView"/> share: the look of the character, and a transparent web view that draws it.
 /// </summary>
 public abstract class AgentPageView : Decorator, IDisposable
 {
     public static readonly DependencyProperty ShapeProperty =
         Option<AgentPageView, AgentShape>(nameof(Shape), AgentShape.Round);
+
+    public static readonly DependencyProperty DoodleProperty =
+        Option<AgentPageView, string?>(nameof(Doodle), null);
 
     public static readonly DependencyProperty MaterialProperty =
         Option<AgentPageView, AgentMaterial>(nameof(Material), AgentMaterial.Fur);
@@ -27,19 +30,25 @@ public abstract class AgentPageView : Decorator, IDisposable
     public static readonly DependencyProperty CoatProperty =
         Option<AgentPageView, string?>(nameof(Coat), null);
 
+    /// <summary>Address of the page while <see cref="CoreWebView2.WebResourceRequested"/> answers for it.</summary>
+    private const string Address = "https://agent-avatar.invalid/";
+
     private readonly string _bridge;
-    private readonly bool _acceptsText;
+    private readonly bool _acceptsKeys;
+    private readonly bool _needsAddress;
     private WebView2CompositionControl? _web;
     private bool _isReady;
     private bool _isUpdateScheduled;
     private bool _isDisposed;
 
     /// <param name="bridge">Object of the page that takes its options. The page draws what belongs to it.</param>
-    /// <param name="acceptsText">Whether people type into the page.</param>
-    private protected AgentPageView(string bridge, bool acceptsText)
+    /// <param name="acceptsKeys">Whether people can use the page with the keyboard.</param>
+    /// <param name="needsAddress">Whether the page writes films, which browsers only allow at a secure address.</param>
+    private protected AgentPageView(string bridge, bool acceptsKeys, bool needsAddress = false)
     {
         _bridge = bridge;
-        _acceptsText = acceptsText;
+        _acceptsKeys = acceptsKeys;
+        _needsAddress = needsAddress;
         Loaded += OnLoaded;
     }
 
@@ -48,6 +57,16 @@ public abstract class AgentPageView : Decorator, IDisposable
     {
         get => (AgentShape)GetValue(ShapeProperty);
         set => SetValue(ShapeProperty, value);
+    }
+
+    /// <summary>
+    /// A drawing that becomes the body and replaces <see cref="Shape"/>, as the text that
+    /// <see cref="AgentDoodlePadView"/> gives. Any other text is ignored.
+    /// </summary>
+    public string? Doodle
+    {
+        get => (string?)GetValue(DoodleProperty);
+        set => SetValue(DoodleProperty, value);
     }
 
     /// <summary>What the character is made of.</summary>
@@ -80,10 +99,17 @@ public abstract class AgentPageView : Decorator, IDisposable
     /// </summary>
     public event EventHandler<Exception>? Unavailable;
 
+    /// <summary>
+    /// The drawing that the page has. It can be long, so it travels only when it is new. On the drawing pad an
+    /// old one would also undo a line that is still on its way here.
+    /// </summary>
+    private protected string? KnownDoodle { get; set; }
+
     /// <summary>Everything the page needs to draw.</summary>
     private protected virtual Dictionary<string, object?> Options => new()
     {
         ["shape"] = Shape.ToString().ToLowerInvariant(),
+        ["doodle"] = Doodle,
         ["material"] = Material.ToString().ToLowerInvariant(),
         ["artStyle"] = ArtStyle.ToString().ToLowerInvariant(),
         ["color"] = Coat,
@@ -122,8 +148,16 @@ public abstract class AgentPageView : Decorator, IDisposable
         _isUpdateScheduled = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
+            var options = Options;
+
+            if (Doodle == KnownDoodle)
+            {
+                options.Remove("doodle");
+            }
+
             _isUpdateScheduled = false;
-            SendOptions();
+            KnownDoodle = Doodle;
+            Send(new { type = "update", options });
         });
     }
 
@@ -135,8 +169,6 @@ public abstract class AgentPageView : Decorator, IDisposable
             _web?.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
         }
     }
-
-    private void SendOptions() => Send(new { type = "update", options = Options });
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -152,7 +184,7 @@ public abstract class AgentPageView : Decorator, IDisposable
         var web = new WebView2CompositionControl
         {
             DefaultBackgroundColor = System.Drawing.Color.Transparent,
-            Focusable = _acceptsText,
+            Focusable = _acceptsKeys,
         };
         _web?.Dispose();
         _web = web;
@@ -176,17 +208,24 @@ public abstract class AgentPageView : Decorator, IDisposable
 
             var core = web.CoreWebView2;
             core.Settings.AreDevToolsEnabled = false;
-            core.Settings.AreDefaultContextMenusEnabled = _acceptsText;
+            core.Settings.AreDefaultContextMenusEnabled = _acceptsKeys;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
             core.WebMessageReceived += (_, message) => Deliver(message.WebMessageAsJson);
             core.ProcessFailed += OnProcessFailed;
 
+            if (_needsAddress)
+            {
+                core.AddWebResourceRequestedFilter($"{Address}*", CoreWebView2WebResourceContext.All);
+                core.WebResourceRequested += (_, request) => request.Response =
+                    core.Environment.CreateWebResourceResponse(OpenPage(), 200, "OK", "Content-Type: text/html; charset=utf-8");
+            }
+
             // Start in the right state instead of changing to it after the first frame.
             var options = JsonSerializer.Serialize(Options);
             await core.AddScriptToExecuteOnDocumentCreatedAsync($"window.{_bridge}Options = {options}");
-            core.NavigateToString(ReadPage());
+            ShowPage(core);
         }
         catch (Exception error) when (!_isDisposed)
         {
@@ -206,10 +245,23 @@ public abstract class AgentPageView : Decorator, IDisposable
             // Every object of the old control is dead now.
             await StartAsync();
         }
-        else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+        else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited && _web is not null)
         {
             _isReady = false;
-            _web?.CoreWebView2.NavigateToString(ReadPage());
+            ShowPage(_web.CoreWebView2);
+        }
+    }
+
+    private void ShowPage(CoreWebView2 core)
+    {
+        if (_needsAddress)
+        {
+            core.Navigate(Address);
+        }
+        else
+        {
+            using var reader = new StreamReader(OpenPage());
+            core.NavigateToString(reader.ReadToEnd());
         }
     }
 
@@ -227,18 +279,14 @@ public abstract class AgentPageView : Decorator, IDisposable
         {
             // Repeat what changed while the page was loading.
             _isReady = true;
-            SendOptions();
+            KnownDoodle = Doodle;
+            Send(new { type = "update", options = Options });
         }
 
         Receive(type.GetString(), message.RootElement);
     }
 
-    private static string ReadPage()
-    {
-        using var stream = typeof(AgentPageView).Assembly.GetManifestResourceStream("agent-avatar.html")
+    private static Stream OpenPage() =>
+        typeof(AgentPageView).Assembly.GetManifestResourceStream("agent-avatar.html")
             ?? throw new FileNotFoundException("Run `pnpm build` in the agent folder to create agent-avatar.html.");
-        using var reader = new StreamReader(stream);
-
-        return reader.ReadToEnd();
-    }
 }

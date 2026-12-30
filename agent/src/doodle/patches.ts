@@ -84,7 +84,7 @@ function trace({ form, lap, loops, tints, pieces, dyes }: Relief): Patches {
 
           return lap[at * 4 + 2]!
         }),
-        length: loop.laps.at(-1)! - loop.laps[0]!,
+        length: loop.laps[loop.points.length]! - loop.laps[0]!,
       }
     }),
     ground,

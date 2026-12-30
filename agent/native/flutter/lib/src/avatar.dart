@@ -49,6 +49,7 @@ class AgentAvatar extends StatefulWidget {
     this.state = AgentState.idle,
     this.progress,
     this.shape = AgentShape.round,
+    this.doodle,
     this.material = AgentMaterial.fur,
     this.artStyle = AgentArtStyle.original,
     this.coat,
@@ -66,6 +67,9 @@ class AgentAvatar extends StatefulWidget {
 
   /// Outline of the body.
   final AgentShape shape;
+
+  /// A drawing from `AgentDoodlePad` that becomes the body and replaces [shape].
+  final String? doodle;
 
   /// What the character is made of.
   final AgentMaterial material;
@@ -165,6 +169,7 @@ class _AgentAvatarState extends State<AgentAvatar> {
               child: AgentPageView(
                 key: _page,
                 bridge: 'agentAvatar',
+                doodle: widget.doodle,
                 options: jsonEncode(options),
                 onMessage: _receive,
               ),

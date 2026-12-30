@@ -22,7 +22,7 @@ public sealed class AgentAvatarView : AgentPageView
     private double? _level;
 
     public AgentAvatarView()
-        : base("agentAvatar", acceptsText: false)
+        : base("agentAvatar", acceptsKeys: false)
     {
     }
 

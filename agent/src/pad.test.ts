@@ -4,7 +4,7 @@ import { raise } from './doodle/raise.js'
 import { decodeDoodle, encodeDoodle } from './doodle/recipe.js'
 import { createDoodlePad, defineAgentDoodlePad } from './index.js'
 import { renderPicture } from './export.js'
-import { renderFilm } from './film.js'
+import { canRenderFilm, renderFilm } from './film.js'
 import { manualClock } from '../../tests/helpers/clock.js'
 import { line, ring } from '../../tests/helpers/drawing.js'
 import type { DoodleEvent, DoodleFileEvent, DoodlePad, DoodlePadOptions } from './index.js'
@@ -18,6 +18,7 @@ vi.mock('./export.js', () => ({
 }))
 
 vi.mock('./film.js', () => ({
+  canRenderFilm: vi.fn(async () => true),
   renderFilm: vi.fn(async () => new Blob(['film'], { type: 'video/mp4' })),
 }))
 
@@ -418,6 +419,19 @@ describe('sharing', () => {
     expect(vi.mocked(renderFilm).mock.calls[1]![0].signal!.aborted).toBe(true)
     expect(paper.querySelector<HTMLElement>('.result')!.hidden).toBe(true)
     expect(button('Draw').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('leaves out the film where the browser cannot write one', async () => {
+    vi.mocked(canRenderFilm).mockResolvedValueOnce(false)
+    const { button } = mountBall()
+    const film = button('Short film')
+    expect(film.hidden).toBe(false)
+    button('Share').click()
+    await vi.waitFor(() => expect(film.hidden).toBe(true))
+
+    // The arrow keys go around it.
+    button('Picture').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    expect(button('No background').getAttribute('aria-selected')).toBe('true')
   })
 
   it('tries again when a picture did not work', async () => {

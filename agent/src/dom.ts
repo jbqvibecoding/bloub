@@ -11,6 +11,12 @@ function create<Tag extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** Give an element other children. `replaceChildren` came only with Chrome 86. */
+function refill(element: Element, ...children: Node[]) {
+  element.textContent = ''
+  element.append(...children)
+}
+
 /** Add a style sheet to a shadow root. */
 function addStyles(root: ShadowRoot, css: string) {
   try {
@@ -26,4 +32,4 @@ function addStyles(root: ShadowRoot, css: string) {
   }
 }
 
-export { addStyles, create }
+export { addStyles, create, refill }

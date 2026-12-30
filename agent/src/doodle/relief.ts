@@ -756,7 +756,8 @@ function* createReliefSlowly(
   const loops = traceLoops(levels)
   const segments = toSegments(loops)
   const { ends, laps } = segments
-  const length = loops.at(-1)?.laps.at(-1) ?? 0
+  const last = loops.at(-1)
+  const length = last?.laps[last.points.length] ?? 0
   yield
   const { nearest, distances } = yield* measureOutline(segments)
   const depths = yield* measurePieces(pieces)

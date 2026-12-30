@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AgentCompanion, AgentTray } from './electron.js'
+import { createFigure } from './figure.js'
+import { touchArea } from './touch.js'
 import type { AvatarMessage } from './bridge.js'
 
 const system = vi.hoisted(() => ({
@@ -13,6 +15,11 @@ const system = vi.hoisted(() => ({
   trays: [] as { image: string; tip: string }[],
 }))
 
+/** A message from the page to a companion that waits for an answer. */
+interface Question {
+  returnValue?: unknown
+}
+
 interface FakeWindow {
   options: Record<string, unknown>
   bounds: { x: number; y: number; width: number; height: number }
@@ -21,6 +28,7 @@ interface FakeWindow {
   level: string | null
   sent: { type: string; [key: string]: unknown }[]
   receive: (event: null, message: AvatarMessage) => void
+  ask: (event: Question) => void
   crash: () => void
   reloads: number
 }
@@ -40,6 +48,7 @@ vi.mock('electron', () => {
         level: options.alwaysOnTop ? 'floating' : null,
         sent: [],
         receive: () => {},
+        ask: () => {},
         crash: () => {},
         reloads: 0,
       }
@@ -47,7 +56,9 @@ vi.mock('electron', () => {
       system.windows.push(fake)
       this.webContents = {
         ipc: {
-          on: (_channel: string, listener: FakeWindow['receive']) => (fake.receive = listener),
+          on(channel: string, listener: never) {
+            fake[channel === 'agent-avatar' ? 'receive' : 'ask'] = listener
+          },
         },
         on: (_event: string, listener: () => void) => (fake.crash = listener),
         send: (_channel: string, message: FakeWindow['sent'][number]) => fake.sent.push(message),
@@ -146,6 +157,7 @@ function open(options: Partial<ConstructorParameters<typeof AgentCompanion>[0]> 
   const companion = new AgentCompanion({ size: 200, ...options })
   const fake = system.windows.at(-1)!
   companion.show()
+  fake.receive(null, { type: 'outline', points: touchArea(createFigure()).outline })
   fake.receive(null, { type: 'ready', states: [] })
   fake.sent.length = 0
 
@@ -170,6 +182,9 @@ it('appears in a corner once the avatar is drawn, with everything that changed m
   companion.update({ state: 'working', progress: 0.5 })
   expect(fake.visible).toBe(false)
   expect(fake.sent).toEqual([])
+  const question: Question = {}
+  fake.ask(question)
+  expect(question.returnValue).toEqual({ state: 'working', progress: 0.5 })
 
   fake.receive(null, { type: 'ready', states: [] })
   expect(fake.visible).toBe(true)
@@ -220,6 +235,8 @@ it('lets clicks through beside a character that its art style draws smaller', ()
   expect(fake.solid).toBe(true)
 
   companion.update({ artStyle: 'miniature' })
+  const { outline } = touchArea(createFigure('round', 'fur', 'miniature'))
+  fake.receive(null, { type: 'outline', points: outline })
   point(1216 + 171, 676 + 130)
   expect(fake.solid).toBe(false)
   point(1216 + 150, 676 + 110)

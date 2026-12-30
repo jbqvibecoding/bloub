@@ -178,7 +178,7 @@ function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
  * @example
  * const blob = await renderPicture({
  *   doodle: settings.doodle,
- *   artStyle: 'felt',
+ *   artStyle: 'patchwork',
  *   background: 'transparent',
  * })
  */

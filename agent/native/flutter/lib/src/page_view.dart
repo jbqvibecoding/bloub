@@ -12,6 +12,7 @@ class AgentPageView extends StatefulWidget {
   const AgentPageView({
     super.key,
     required this.bridge,
+    required this.doodle,
     required this.options,
     required this.onMessage,
     this.acceptsText = false,
@@ -20,7 +21,10 @@ class AgentPageView extends StatefulWidget {
   /// Object of the page that takes calls. The page draws what belongs to it.
   final String bridge;
 
-  /// Everything the page needs to draw, as JSON.
+  /// A drawing that becomes the body.
+  final String? doodle;
+
+  /// Everything else the page needs to draw, as JSON.
   final String options;
 
   /// Called for each message of the page.
@@ -52,7 +56,13 @@ window.agentAvatarHost = {
   InAppWebViewController? _web;
   bool _isReady = false;
 
-  /// Call the page with an argument in JSON. Nothing happens while it is loading.
+  /// What the page shows: the last drawing of the app or the last one made on the page.
+  late String? _doodle = widget.doodle;
+
+  /// All options as JavaScript.
+  String get _options => '{...${widget.options}, doodle: ${jsonEncode(_doodle)}}';
+
+  /// Call the page with an argument in JavaScript. Nothing happens while it is loading.
   void call(String function, String argument) {
     final web = _web;
 
@@ -67,6 +77,12 @@ window.agentAvatarHost = {
 
     if (widget.options != oldWidget.options) {
       call('update', widget.options);
+    }
+
+    // A drawing can be long, and people may go on with it meanwhile. It is news only when the app changes it.
+    if (widget.doodle != oldWidget.doodle && widget.doodle != _doodle) {
+      _doodle = widget.doodle;
+      call('update', jsonEncode({'doodle': _doodle}));
     }
   }
 
@@ -87,6 +103,10 @@ window.agentAvatarHost = {
       disallowOverScroll: true,
       allowsLinkPreview: false,
       isTextInteractionEnabled: widget.acceptsText,
+
+      // The drawing pad plays its films on its own.
+      allowsInlineMediaPlayback: true,
+      mediaPlaybackRequiresUserGesture: false,
 
       // The page is part of the app and loads nothing else.
       blockNetworkLoads: true,
@@ -127,7 +147,7 @@ window.agentAvatarHost = {
     }
 
     // Start in the right state instead of changing to it after the first frame.
-    final options = widget.options.replaceAll('</', r'<\/');
+    final options = _options.replaceAll('</', r'<\/');
     final script = 'window.${widget.bridge}Options = $options\n$_host';
     await web.loadData(
       data: page.replaceFirst('<head>', '<head><script>$script</script>'),
@@ -139,7 +159,9 @@ window.agentAvatarHost = {
     if (message['type'] == 'ready') {
       // Repeat what changed while the page was loading.
       _isReady = true;
-      call('update', widget.options);
+      call('update', _options);
+    } else if (message['type'] == 'change') {
+      _doodle = message['doodle'] as String?;
     }
 
     widget.onMessage(message);

@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { raise } from './doodle/raise.js'
+import { encodeDoodle } from './doodle/recipe.js'
 import {
   ART_STYLE_IDS,
   AgentAvatar,
@@ -11,6 +13,7 @@ import {
 import { readAttributes } from './element.js'
 import { shared } from './shared.js'
 import { manualClock } from '../../tests/helpers/clock.js'
+import { ring } from '../../tests/helpers/drawing.js'
 import type { AgentAvatarElement, AgentAvatarOptions } from './index.js'
 import type { Pose } from './pose.js'
 
@@ -162,6 +165,35 @@ describe('AgentAvatar', () => {
     expect(avatar.outline).toBe(other.outline)
     avatar.destroy()
     other.destroy()
+  })
+
+  it('becomes a drawing within some frames and tells its new outline', () => {
+    const clock = manualClock()
+    const avatar = mount()
+    const { outline } = avatar
+    avatar.onOutline = vi.fn()
+    avatar.update({ shape: 'ghost' })
+    expect(avatar.onOutline).toHaveBeenCalledExactlyOnceWith(avatar.outline)
+
+    const doodle = encodeDoodle(raise([{ points: ring(0, 0, 0.8), crayon: 'main', width: 1 }]))
+    avatar.update({ shape: undefined, doodle })
+    avatar.update({ shape: undefined, doodle, state: 'working' })
+    expect(avatar.outline).not.toBe(outline)
+    vi.mocked(avatar.onOutline).mockClear()
+    let frames = 0
+
+    while (vi.mocked(avatar.onOutline).mock.calls.length === 0 && frames < 500) {
+      frame(clock, ++frames * 50)
+    }
+
+    expect(avatar.onOutline).toHaveBeenCalledExactlyOnceWith(avatar.outline)
+    expect(avatar.outline).not.toEqual(outline)
+
+    // Any other text brings the shape back.
+    avatar.update({ doodle: 'no drawing' })
+    expect(avatar.outline).toBe(outline)
+    expect(avatar.onOutline).toHaveBeenCalledTimes(2)
+    avatar.destroy()
   })
 
   it('draws every art style without WebGL', () => {

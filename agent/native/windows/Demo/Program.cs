@@ -18,7 +18,7 @@ internal static class Program
         using var tray = new AgentTrayIcon();
         var menu = new ContextMenu();
         var trayMenu = new System.Windows.Forms.ContextMenuStrip();
-        Window? settings = null;
+        var windows = new Dictionary<string, Window>();
 
         void Choose(AgentState state)
         {
@@ -58,34 +58,56 @@ internal static class Program
             menu.Items.Add(list);
         }
 
-        void OpenSettings()
+        void Open(string title, Func<AgentPageView> create)
         {
-            if (settings is not null)
+            if (windows.TryGetValue(title, out var known))
             {
-                settings.Activate();
+                known.Activate();
                 return;
             }
 
+            var view = create();
+            var window = new Window
+            {
+                Title = title,
+                Content = view,
+                Width = 420,
+                Height = 700,
+            };
+            window.Closed += (_, _) =>
+            {
+                view.Dispose();
+                windows.Remove(title);
+            };
+            windows[title] = window;
+            window.Show();
+        }
+
+        AgentPageView CreatePicker()
+        {
             var picker = new AgentStylePickerView
             {
                 Shape = companion.Avatar.Shape,
+                Doodle = companion.Avatar.Doodle,
                 Material = companion.Avatar.Material,
                 ArtStyle = companion.Avatar.ArtStyle,
             };
             picker.Picked += (_, style) => companion.Avatar.ArtStyle = style;
-            settings = new Window
+
+            return picker;
+        }
+
+        AgentPageView CreatePad()
+        {
+            var pad = new AgentDoodlePadView
             {
-                Title = "Art style",
-                Content = picker,
-                Width = 420,
-                Height = 640,
+                Doodle = companion.Avatar.Doodle,
+                Material = companion.Avatar.Material,
+                ArtStyle = companion.Avatar.ArtStyle,
             };
-            settings.Closed += (_, _) =>
-            {
-                picker.Dispose();
-                settings = null;
-            };
-            settings.Show();
+            pad.DoodleChanged += (_, doodle) => companion.Avatar.Doodle = doodle;
+
+            return pad;
         }
 
         foreach (var state in Enum.GetValues<AgentState>())
@@ -95,7 +117,8 @@ internal static class Program
 
         AddChoices<AgentShape>("Shape", shape => companion.Avatar.Shape = shape);
         AddChoices<AgentMaterial>("Material", material => companion.Avatar.Material = material);
-        Add("Art style…", OpenSettings);
+        Add("Art style…", () => Open("Art style", CreatePicker));
+        Add("Draw your bot…", () => Open("Draw your bot", CreatePad));
         Add("Quit", app.Shutdown);
         companion.Menu = menu;
         companion.Avatar.Tapped += (_, _) => companion.Avatar.Play(AgentGesture.Hello);

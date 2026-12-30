@@ -7,14 +7,24 @@ import WebKit
   import AppKit
 #endif
 
-/// What `AgentAvatarView` and `AgentStylePickerView` share: the look of the character, and a transparent
-/// web view that draws it.
+/// What `AgentAvatarView`, `AgentStylePickerView` and `AgentDoodlePadView` share: the look of the
+/// character, and a transparent web view that draws it.
 @MainActor
 public class AgentPageView: WKWebView {
   /// Outline of the body.
   public var shape: AgentShape {
     didSet {
       if shape != oldValue {
+        setNeedsUpdate()
+      }
+    }
+  }
+
+  /// A drawing that becomes the body and replaces `shape`, as the text that `AgentDoodlePadView` gives.
+  /// Any other text is ignored.
+  public var doodle: String? {
+    didSet {
+      if doodle != knownDoodle {
         setNeedsUpdate()
       }
     }
@@ -50,23 +60,38 @@ public class AgentPageView: WKWebView {
 
   /// Object of the page that takes calls. The page draws what belongs to it.
   private let bridge: String
+
+  /// The drawing that the page has. It can be long, so it travels only when it is new. On the drawing pad
+  /// an old one would also undo a line that is still on its way here.
+  var knownDoodle: String?
+
   private var isReady = false
   private var isUpdateScheduled = false
 
   init(
     bridge: String,
     shape: AgentShape,
+    doodle: String?,
     material: AgentMaterial,
     artStyle: AgentArtStyle,
     color: String?
   ) {
     self.bridge = bridge
     self.shape = shape
+    self.doodle = doodle
     self.material = material
     self.artStyle = artStyle
     self.color = color
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
+
+    // The drawing pad plays its films inside the page.
+    configuration.mediaTypesRequiringUserActionForPlayback = []
+
+    #if canImport(UIKit)
+      configuration.allowsInlineMediaPlayback = true
+    #endif
+
     super.init(frame: CGRect(x: 0, y: 0, width: 120, height: 120), configuration: configuration)
 
     // The controller keeps its handlers alive, so give it one that does not hold the view.
@@ -97,6 +122,7 @@ public class AgentPageView: WKWebView {
   var options: [String: Any] {
     [
       "shape": shape.rawValue,
+      "doodle": doodle ?? NSNull(),
       "material": material.rawValue,
       "artStyle": artStyle.rawValue,
       "color": color ?? NSNull(),
@@ -118,8 +144,15 @@ public class AgentPageView: WKWebView {
         return
       }
 
+      var changes = self.options
+
+      if self.doodle == self.knownDoodle {
+        changes["doodle"] = nil
+      }
+
       self.isUpdateScheduled = false
-      self.send("update(options)", ["options": self.options])
+      self.knownDoodle = self.doodle
+      self.send("update(options)", ["options": changes])
     }
   }
 
@@ -172,6 +205,7 @@ public class AgentPageView: WKWebView {
     if type == "ready" {
       // Repeat what changed while the page was loading.
       isReady = true
+      knownDoodle = doodle
       send("update(options)", ["options": options])
     }
 

@@ -25,6 +25,7 @@
     public init(
       state: AgentState = .idle,
       shape: AgentShape = .round,
+      doodle: String? = nil,
       material: AgentMaterial = .fur,
       artStyle: AgentArtStyle = .original,
       color: String? = nil,
@@ -35,6 +36,7 @@
       avatar = AgentAvatarView(
         state: state,
         shape: shape,
+        doodle: doodle,
         material: material,
         artStyle: artStyle,
         color: color

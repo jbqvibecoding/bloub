@@ -18,8 +18,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * What [AgentAvatarView] and [AgentStylePickerView] share: the look of the character, and a transparent
- * web view that draws it.
+ * What [AgentAvatarView], [AgentStylePickerView] and [AgentDoodlePadView] share: the look of the character,
+ * and a transparent web view that draws it.
  */
 abstract class AgentPageView internal constructor(
     context: Context,
@@ -34,6 +34,19 @@ abstract class AgentPageView internal constructor(
         set(value) {
             if (field != value) {
                 field = value
+                scheduleUpdate()
+            }
+        }
+
+    /**
+     * A drawing that becomes the body and replaces [shape], as the text that [AgentDoodlePadView] gives. Any
+     * other text is ignored.
+     */
+    var doodle: String? = null
+        set(value) {
+            field = value
+
+            if (value != knownDoodle) {
                 scheduleUpdate()
             }
         }
@@ -68,7 +81,13 @@ abstract class AgentPageView internal constructor(
             }
         }
 
-    private val main = Handler(Looper.getMainLooper())
+    /**
+     * The drawing that the page has. It can be long, so it travels only when it is new. On the drawing pad an
+     * old one would also undo a line that is still on its way here.
+     */
+    internal var knownDoodle: String? = null
+
+    internal val main = Handler(Looper.getMainLooper())
     private val page by lazy { context.assets.open("agent-avatar.html").bufferedReader().use { it.readText() } }
     private var web: WebView? = null
     private var isReady = false
@@ -98,6 +117,7 @@ abstract class AgentPageView internal constructor(
     internal open fun options(): JSONObject =
         JSONObject()
             .put("shape", shape.name.lowercase())
+            .put("doodle", doodle ?: JSONObject.NULL)
             .put("material", material.name.lowercase())
             .put("artStyle", artStyle.name.lowercase())
             .put("color", coat ?: JSONObject.NULL)
@@ -136,6 +156,9 @@ abstract class AgentPageView internal constructor(
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
         view.settings.blockNetworkLoads = true
+
+        // The drawing pad plays its films on its own.
+        view.settings.mediaPlaybackRequiresUserGesture = false
         view.addJavascriptInterface(Host(), "agentAvatarHost")
         view.webViewClient = Client()
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -151,8 +174,15 @@ abstract class AgentPageView internal constructor(
         if (isReady && !isUpdateScheduled) {
             isUpdateScheduled = true
             main.post {
+                val changes = options()
+
+                if (doodle == knownDoodle) {
+                    changes.remove("doodle")
+                }
+
                 isUpdateScheduled = false
-                call("update", options().toString())
+                knownDoodle = doodle
+                call("update", changes.toString())
             }
         }
     }
@@ -180,6 +210,7 @@ abstract class AgentPageView internal constructor(
         if (type == "ready") {
             // Repeat what changed while the page was loading.
             isReady = web != null
+            knownDoodle = doodle
             call("update", options().toString())
         }
 

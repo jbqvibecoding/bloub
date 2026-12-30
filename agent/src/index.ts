@@ -13,7 +13,15 @@ export { STATE_IDS } from './states.js'
 export { ART_STYLES, ART_STYLE_IDS } from './styles.js'
 
 export type { AgentAvatarOptions, AvatarFinish } from './avatar.js'
-export type { AvatarMessage, HostMessage, HostOptions, HostPickerOptions, PickerMessage } from './bridge.js'
+export type {
+  AvatarMessage,
+  HostMessage,
+  HostOptions,
+  HostPadOptions,
+  HostPickerOptions,
+  PadMessage,
+  PickerMessage,
+} from './bridge.js'
 export type { Coat, CoatId } from './coats.js'
 export type { Crayon as AgentCrayon } from './doodle/crayons.js'
 export type { AgentSticker } from './doodle/stickers.js'

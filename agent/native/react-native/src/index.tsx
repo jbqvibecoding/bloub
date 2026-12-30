@@ -1,5 +1,7 @@
 export { AgentAvatar } from './avatar'
+export { AgentDoodlePad } from './doodle-pad'
 export { AgentStylePicker } from './style-picker'
 export type { AgentAvatarHandle, AgentAvatarProps } from './avatar'
+export type { AgentDoodlePadLabels, AgentDoodlePadProps, AgentFile } from './doodle-pad'
 export type { AgentStylePickerLabels, AgentStylePickerProps } from './style-picker'
 export type { AgentArtStyle, AgentGesture, AgentMaterial, AgentShape, AgentState } from './types'

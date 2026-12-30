@@ -31,6 +31,9 @@ interface Trace extends Ink {
   end: number
 }
 
+/** Width and height in pixels, unless an app asks for another size. */
+const SIZE = 1080
+
 /** Frames per second. */
 const FPS = 24
 
@@ -343,6 +346,18 @@ async function findEncoder(size: number): Promise<VideoEncoderConfig | null> {
   return null
 }
 
+/** Find a kind of file that the browser can record. */
+function findRecording(): string | undefined {
+  return typeof MediaRecorder === 'undefined'
+    ? undefined
+    : RECORDINGS.find((mime) => MediaRecorder.isTypeSupported(mime))
+}
+
+/** Tell whether the browser can write films in any way. */
+async function canRenderFilm(): Promise<boolean> {
+  return findRecording() !== undefined || (await findEncoder(SIZE)) !== null
+}
+
 /** Write the film as MP4, frame by frame. A slow device takes longer, but the film stays the same. */
 async function encodeStory(
   story: Story,
@@ -419,10 +434,7 @@ async function recordStory(
   canvas: HTMLCanvasElement,
   onFrame: (frame: number) => void,
 ): Promise<Blob> {
-  const type =
-    typeof MediaRecorder === 'undefined'
-      ? undefined
-      : RECORDINGS.find((mime) => MediaRecorder.isTypeSupported(mime))
+  const type = findRecording()
 
   if (!type || typeof canvas.captureStream !== 'function') {
     throw new Error('This browser cannot write films.')
@@ -480,7 +492,7 @@ async function recordStory(
  * })
  */
 async function renderFilm(options: FilmOptions): Promise<Blob> {
-  const { doodle: text, size = 1080, background, onProgress, signal } = options
+  const { doodle: text, size = SIZE, background, onProgress, signal } = options
   const doodle = decodeDoodle(text)
 
   if (!doodle) {
@@ -529,5 +541,5 @@ async function renderFilm(options: FilmOptions): Promise<Blob> {
   }
 }
 
-export { renderFilm }
+export { canRenderFilm, renderFilm }
 export type { FilmOptions }

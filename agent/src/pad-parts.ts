@@ -1,4 +1,4 @@
-import { addStyles, create } from './dom.js'
+import { addStyles, create, refill } from './dom.js'
 import { CRAYON_IDS } from './doodle/crayons.js'
 import { PadTabs, createButton, createButtons, nameButton } from './pad-buttons.js'
 import { PAD_CSS } from './pad-css.js'
@@ -198,7 +198,7 @@ class PadParts {
   pick(tool: Tool) {
     this.#tabs.pick(tool)
     this.#panel.setAttribute('aria-label', this.#texts![tool])
-    this.#panel.replaceChildren(...this.#offers[tool])
+    refill(this.#panel, ...this.#offers[tool])
     this.paper.classList.toggle('hands', tool !== 'draw')
   }
 
