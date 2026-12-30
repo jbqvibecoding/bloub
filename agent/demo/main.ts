@@ -455,7 +455,11 @@ function setUpPad() {
     }
 
     // After a visit to the shapes, the last drawing is still on the paper.
-    pad ??= createDoodlePad({ target, labels: PAD_LABELS })
+    pad ??= createDoodlePad({
+      target,
+      labels: PAD_LABELS,
+      doodle: demo.doodle,
+    })
     stage.scrollIntoView({ block: 'nearest' })
     show({})
   })
