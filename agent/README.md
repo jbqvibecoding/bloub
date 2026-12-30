@@ -22,7 +22,7 @@ pnpm build
 pnpm --filter agent-avatar dev
 ```
 
-Open the URL printed by Vite. The demo shows every state, shape, material, color, art style and size, and plays a sample conversation.
+Open the URL printed by Vite. The demo shows every state, shape, material, color, art style and size, and plays a sample conversation. Press “Draw your own” to give all of it your drawing.
 
 The build creates `agent/dist/` and copies the avatar into each folder under `agent/native/`. Git ignores these files. Build again after cloning the repository or changing `agent/src/`.
 
@@ -317,6 +317,8 @@ The last 40 styles take their colors from practice palettes by [Game Design Map]
 
 People can draw their bot instead of picking a shape. An outline puffs up into a body, two dots become its eyes, and a line that leaves the body becomes an arm or a leg. The bot then has the same states, gestures, materials and art styles as every other shape.
 
+<img src="./docs/doodles.webp" width="768" alt="Two drawings with a few crayon lines, a whale and a penguin. Next to each are five bots that they turned into: in fur, hand-thumbed clay, watercolor, patchwork and neon, and in claymation, comic ink, voxels, knitted yarn and a gilded city at night." />
+
 ```js
 import { AgentAvatar, createDoodlePad } from 'agent-avatar'
 
@@ -342,7 +344,9 @@ createDoodlePad({
 - `onChange` runs after each change, with `undefined` once the paper is empty. `onSave` adds a button to the pad.
 - Give the target a height, such as `560px`. On a pad that is wider than high, the tools move beside the paper.
 - `material`, `artStyle` and `color` change the bot on the paper. The first crayon draws in the color of the bot, and the other eight keep theirs in every art style, as far as its palette allows.
-- The pad takes the font and the text color from your page, and follows its light or dark mode. Set the CSS variable `--agent-accent` to the color of buttons.
+- The pad takes the font and the text color from your page, and follows its light or dark mode. Set the CSS variables `--agent-accent` and `--agent-paper` to the colors of buttons and of the paper.
+
+<img src="./docs/doodle-pad.jpg" width="360" alt="The drawing pad: a clay penguin with colored arms and legs on paper, a row of crayons, a row of stickers, and tabs to draw, shape, and add stickers or letters." />
 
 The pad has four tools:
 
@@ -364,14 +368,14 @@ Your code can make the same files without the pad:
 ```js
 import { renderFilm, renderPicture } from 'agent-avatar'
 
-const picture = await renderPicture({ doodle, artStyle: 'felt', background: 'transparent' })
+const picture = await renderPicture({ doodle, artStyle: 'patchwork', background: 'transparent' })
 const film = await renderFilm({
   doodle,
   onProgress: (share) => console.log(`${Math.round(share * 100)} %`),
 })
 ```
 
-Both are square with 1080 pixels on each side, unless you pass another `size`. Pictures are PNG files. Films are MP4 files with H.264 where the browser can write them, which needs a page on `https` or `localhost`. Other browsers record the film while it plays, some of them as WebM. The `type` of the result tells which one it is.
+Both are square with 1080 pixels on each side, unless you pass another `size`. Pictures are PNG files. Films are MP4 files with H.264 where the browser can write them, which needs a page on `https` or `localhost`. Other browsers record the film while it plays, some of them as WebM. The `type` of the result tells which one it is. Where a browser can do neither, such as WebKitGTK without its video plugins, the pad offers no film and `renderFilm` rejects.
 
 A strict content security policy has to allow `blob:` in `img-src` and `media-src`.
 
@@ -389,6 +393,33 @@ As HTML, the pad is an element. It sends `draw` after each change, `save` when s
   })
 </script>
 ```
+
+### Native apps
+
+Every native package has the same pad. Give it a height, and keep it out of scrolling pages, which take lines for swipes.
+
+| Package       | Code                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------- |
+| SwiftUI       | `AgentDoodlePad(doodle: $doodle)`                                                      |
+| AppKit, UIKit | `AgentDoodlePadView(doodle: doodle)` with `onChange`                                   |
+| WPF           | `<agent:AgentDoodlePadView Doodle="{Binding Doodle}" />`                               |
+| Compose       | `AgentDoodlePad(doodle, onChange = { doodle = it })`                                   |
+| Android views | `AgentDoodlePadView(context)` with `onChange`                                          |
+| React Native  | `<AgentDoodlePad doodle={doodle} onChange={setDoodle} />`                              |
+| Flutter       | `AgentDoodlePad(doodle: doodle, onChanged: (value) => setState(() => doodle = value))` |
+
+Store the text, and pass it as `doodle` to the avatar, the companion and the list of art styles. In SwiftUI, `@AppStorage("doodle") private var doodle: String?` does both. `onSave`, which WPF calls `Saved`, adds a button for apps that store a drawing only when people ask for it.
+
+What the button “Share” does depends on the system:
+
+| System  | A finished picture or film                                                                                                                                                                                                                                        |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS     | Opens the share sheet. It can save to the photo library once your Info.plist explains why in `NSPhotoLibraryAddUsageDescription`.                                                                                                                                 |
+| macOS   | Opens the share menu, which ends with “Save…”. A sandboxed app shows that entry only with the entitlement `com.apple.security.files.user-selected.read-write`.                                                                                                    |
+| Android | Goes into the photo library, and the share sheet opens. This needs Android 10, so older versions show no button without `onFile`. Android also has the text `saved`, “Saved to your photos”, which `labels` can translate like those [below](#translate-the-pad). |
+| Windows | Asks where to save the file.                                                                                                                                                                                                                                      |
+
+`onFile` hands the file to your app instead. In WPF, handle `FileReady` and set `Handled`. React Native and Flutter bring no share sheet of their own, so their button appears with `onFile`. Their sections show how to share the file from there.
 
 ### Translate the pad
 
@@ -629,6 +660,7 @@ final class AgentPresence {
 Run `swift run Demo` in `agent/native/apple` on a Mac to try both.
 
 - A sandboxed Mac app needs the **Outgoing Connections (Client)** capability. WebKit requires it even for local pages.
+- In a sheet, add `.interactiveDismissDisabled()` to the [drawing pad](#native-apps), or a line down closes the sheet. UIKit calls this `isModalInPresentation`.
 - WebKit has no public switch for a transparent web view on macOS, so the package sets the `drawsBackground` key of `WKWebView`. Keep this in mind for the Mac App Store.
 
 ## Windows
@@ -683,7 +715,7 @@ sealed class AgentPresence : IDisposable
 
 Run `dotnet run --project Demo` in `agent/native/windows` to try both.
 
-The avatar needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes. Handle `Unavailable` to show a still image without it. The companion counts as a window, so close it when the app should quit after its last window. Call `Dispose` on an avatar or a list of art styles when its own window closes, which ends its web process.
+The avatar needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes. Handle `Unavailable` to show a still image without it. The companion counts as a window, so close it when the app should quit after its last window. Call `Dispose` on an avatar, a list of art styles or a drawing pad when its own window closes, which ends its web process.
 
 ## Android
 
@@ -729,7 +761,7 @@ fun AgentHeader(
 }
 ```
 
-Set `controller.level` to the loudness of the sound. Without Compose, copy the folders, leave out `AgentAvatar.kt` and `AgentStylePicker.kt`, and use `AgentAvatarView` and `AgentStylePickerView`. Call `destroy()` on them when the screen goes away.
+Set `controller.level` to the loudness of the sound. Without Compose, copy the folders, leave out `AgentAvatar.kt`, `AgentStylePicker.kt` and `AgentDoodlePad.kt`, and use `AgentAvatarView`, `AgentStylePickerView` and `AgentDoodlePadView`. Call `destroy()` on them when the screen goes away.
 
 The avatar needs Android System WebView 85 or later. The view stays empty in older ones, which some phones never update.
 
@@ -762,6 +794,7 @@ function showState(state, progress = null) {
 }
 ```
 
+- For a [drawing](#draw-your-own), show the pad in one of your windows, send its text to the main process and call `companion.update({ doodle })`. Clicks beside the drawn body reach the window behind.
 - Keep `agent-avatar` external when you bundle the main process. It loads its page and images from its own folder.
 - The companion counts as a window. Call `companion.destroy()` if the app should quit after its last window, because `window-all-closed` waits for it.
 - Apps cannot place windows on Wayland, so the desktop decides where the companion opens there.
@@ -877,6 +910,23 @@ await follow()
 
 Emit `agent` with new options from anywhere in the app, for example `emit('agent', { state: 'working', progress: 0.4 })`.
 
+The [drawing pad](#draw-your-own) works in your windows as on any page, but not every web view saves files. Pass this function as `onFile`, and allow `dialog:allow-save` and `fs:allow-write-file` in a capability file.
+
+```ts
+import { save } from '@tauri-apps/plugin-dialog'
+import { writeFile } from '@tauri-apps/plugin-fs'
+
+async function saveFile(file: File) {
+  const path = await save({ defaultPath: file.name })
+
+  if (path) {
+    await writeFile(path, new Uint8Array(await file.arrayBuffer()))
+  }
+}
+
+export { saveFile }
+```
+
 ## React Native
 
 Build the repository, then pack `agent/native/react-native` and install the file together with [`react-native-webview`](https://github.com/react-native-webview/react-native-webview).
@@ -914,6 +964,33 @@ export { AgentHeader }
 ```
 
 Send the loudness of the sound with `avatar.current?.setLevel(level)`.
+
+The [drawing pad](#native-apps) hands finished pictures and films to `onFile`. This example shares them with [`expo-file-system`](https://docs.expo.dev/versions/latest/sdk/filesystem/) and [`expo-sharing`](https://docs.expo.dev/versions/latest/sdk/sharing/).
+
+```tsx
+import { AgentDoodlePad } from 'agent-avatar-react-native'
+import { File, Paths } from 'expo-file-system'
+import { shareAsync } from 'expo-sharing'
+import type { AgentFile } from 'agent-avatar-react-native'
+
+interface DrawingScreenProps {
+  doodle: string | undefined
+  onChange: (doodle: string | undefined) => void
+}
+
+/** Write the file to the cache first, because the share sheet takes an address. */
+async function share({ name, data }: AgentFile) {
+  const file = new File(Paths.cache, name)
+  await file.write(data, { encoding: 'base64' })
+  await shareAsync(file.uri)
+}
+
+function DrawingScreen({ doodle, onChange }: DrawingScreenProps) {
+  return <AgentDoodlePad doodle={doodle} onChange={onChange} onFile={share} style={{ flex: 1 }} />
+}
+
+export { DrawingScreen }
+```
 
 ## Flutter
 
@@ -959,6 +1036,35 @@ class _AgentHeaderState extends State<AgentHeader> {
 
 Set `_controller.level` to the loudness of the sound. On macOS, add `com.apple.security.network.client` to both entitlement files. WebKit requires it even for local pages.
 
+The [drawing pad](#native-apps) hands finished pictures and films to `onFile`. This example shares them with [`share_plus`](https://pub.dev/packages/share_plus).
+
+```dart
+import 'package:agent_avatar/agent_avatar.dart';
+import 'package:flutter/widgets.dart';
+import 'package:share_plus/share_plus.dart';
+
+class DrawingScreen extends StatelessWidget {
+  const DrawingScreen({super.key, this.doodle, required this.onChanged});
+
+  final String? doodle;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return AgentDoodlePad(
+      doodle: doodle,
+      onChanged: onChanged,
+      onFile: (file) => SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(file.bytes, mimeType: file.type)],
+          fileNameOverrides: [file.name],
+        ),
+      ),
+    );
+  }
+}
+```
+
 ## Other toolkits
 
 Any toolkit with a web view can show `agent/dist/agent-avatar.html`. The file contains everything, loads nothing from the network and has a transparent background. The avatar stays square and centered in the view.
@@ -984,15 +1090,15 @@ The page then offers `window.agentAvatar`. WebView2 and parent frames can also p
 
 It reports `{ type }` messages through the first channel it finds: `webkit.messageHandlers.agentAvatar`, `agentAvatarHost.postMessage` with JSON text, `ReactNativeWebView`, `chrome.webview` or the parent frame.
 
-| Message   | Meaning                                                                                                                                                                                                                                                                      |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outline` | The body has the outline `points`, which are pairs of x and y from 0 at the top left to 1 at the bottom right of the square avatar. Use them to let clicks beside the body through. This message comes before `ready` and after each change of shape, material or art style. |
-| `ready`   | The avatar is on screen and accepts calls. Repeat what changed until then.                                                                                                                                                                                                   |
-| `press`   | Someone pressed the character at `x` and `y`.                                                                                                                                                                                                                                |
-| `tap`     | Someone clicked or tapped the character.                                                                                                                                                                                                                                     |
-| `drag`    | The press turned into a drag. A companion can move its window now.                                                                                                                                                                                                           |
-| `lift`    | The press ended.                                                                                                                                                                                                                                                             |
-| `menu`    | Someone clicked with the secondary button.                                                                                                                                                                                                                                   |
+| Message   | Meaning                                                                                                                                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline` | The body has the outline `points`, which are pairs of x and y from 0 at the top left to 1 at the bottom right of the square avatar. Use them to let clicks beside the body through. This message comes before `ready` and after each change of shape, drawing, material or art style. |
+| `ready`   | The avatar is on screen and accepts calls. Repeat what changed until then.                                                                                                                                                                                                            |
+| `press`   | Someone pressed the character at `x` and `y`.                                                                                                                                                                                                                                         |
+| `tap`     | Someone clicked or tapped the character.                                                                                                                                                                                                                                              |
+| `drag`    | The press turned into a drag. A companion can move its window now.                                                                                                                                                                                                                    |
+| `lift`    | The press ended.                                                                                                                                                                                                                                                                      |
+| `menu`    | Someone clicked with the secondary button.                                                                                                                                                                                                                                            |
 
 Listen for the end of the web process, which the system may stop when memory runs out, and load the page again.
 
@@ -1005,6 +1111,25 @@ The same file shows the [list of art styles](#let-people-choose) if you set `age
 ```
 
 Change its options with `agentStylePicker.update(options)` or the message `{ type: 'update', options }`. The list reports `ready`, and `{ type: 'pick', artStyle }` after each choice.
+
+`agentDoodlePadOptions` shows the [drawing pad](#draw-your-own). `save: true` adds the button to save, and `share: false` hides the one for pictures and films.
+
+```html
+<script>
+  window.agentDoodlePadOptions = { artStyle: 'claymation', save: true, theme: 'dark' }
+</script>
+```
+
+Change its options with `agentDoodlePad.update(options)` or the same message as for the list. Leave `doodle` out unless your app has another drawing, because people may be drawing at that moment.
+
+| Message  | Meaning                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| `ready`  | The pad is on screen and accepts calls.                                                                |
+| `change` | The drawing changed. `doodle` is its text, or `null` for empty paper.                                  |
+| `save`   | Someone pressed the button to save `doodle`.                                                           |
+| `file`   | A picture or a film is finished. It has a `name`, a `mime` type and the file as Base64 text in `data`. |
+
+For films, give the page an address that starts with `https` or `file`, which lets it write MP4 files, and let the web view play videos inline and without a tap.
 
 ## Icons
 
@@ -1023,9 +1148,10 @@ To match another look, pass its color, shape and material, or its art style. Thi
 ```sh
 pnpm --filter agent-avatar icons coral --shape ghost --material clay
 pnpm --filter agent-avatar icons --shape cloud --art-style neon
+pnpm --filter agent-avatar icons --doodle "$(cat my-bot.txt)" --material clay
 ```
 
-App icons show the face up close, so they leave out the shape. Icons for menu bars, trays and status bars are flat drawings without a texture.
+App icons show the face up close, so they leave out the shape. With the text of a [drawing](#draw-your-own), they show the whole bot on a light background. Icons for menu bars, trays and status bars are flat drawings without a texture.
 
 ## Performance and accessibility
 
@@ -1034,6 +1160,7 @@ App icons show the face up close, so they leave out the shape. Icons for menu ba
 - With the system’s reduced motion setting, each state shows a still pose and changes dissolve.
 - No state relies on color alone. Each has its own symbol or pose.
 - The list of art styles works with the keyboard and with screen readers. It draws each picture once, when it comes into view.
+- Turning a drawing into a body takes up to a quarter of a second of work, once per drawing. It is spread over many frames, so the page keeps moving. Drawing itself needs a pointer. For people who cannot use one, the pad offers “Draw one for me”, stickers and letters by keyboard.
 - The accessible name describes the state in English. Pass your own text to localize it: `ariaLabel` on the web, `label` in SwiftUI, Compose, React Native and Flutter, `accessibleName` in AppKit, UIKit and Android views, and `AutomationProperties.Name` in WPF. Menu bar and tray icons take a function or a table of labels.
 
 ## Test status
@@ -1042,13 +1169,14 @@ The avatar and the packages were developed on Linux. Check the native ones on re
 
 | Part                        | Tested                                                                                                                                                                                                                                    | Not tested                             |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Drawing and embed page      | Every state, shape, material, color and art style in Chromium 85, 88, 92 and current, Firefox 162 and WebKitGTK 2.52. The flat drawing also in WebKitGTK 2.34 and 2.36, which have no WebGL 2. All shaders built for Direct3D 11 in Wine. | Safari, phones, real graphics hardware |
+| Avatar and embed page       | Every state, shape, material, color and art style in Chromium 85, 88, 92 and current, Firefox 162 and WebKitGTK 2.52. The flat drawing also in WebKitGTK 2.34 and 2.36, which have no WebGL 2. All shaders built for Direct3D 11 in Wine. | Safari, phones, real graphics hardware |
+| Drawing pad                 | Lines, stickers, pulled arms and pictures in the same browsers, with a mouse, and in current Chromium also with fingers and the keyboard. Films as MP4 and as recordings in Chromium, and as recordings in Firefox.                       | Safari, phones, real fingers           |
 | Art style list              | Pictures, search and choice in Chromium 85 and current, Firefox 162, WebKitGTK 2.34 and 2.52, Electron and Tauri.                                                                                                                         | Safari, phones                         |
-| Electron companion and tray | Electron 30 and 45 on Linux, and the Windows build of Electron 30 in Wine, with a real pointer: dragging, clicks beside bodies of different shapes and art styles, menu, and recovery after a crash.                                      | macOS and a real Windows PC            |
+| Electron companion and tray | Electron 30 and 45 on Linux, and the Windows build of Electron 30 in Wine, with a real pointer: dragging, clicks beside bodies of different shapes and art styles, menu, and recovery after a crash. Drawings on Linux.                   | macOS and a real Windows PC            |
 | Tauri companion             | Tauri 2 on Linux with a real pointer: choosing an art style, dragging and clicks beside the body.                                                                                                                                         | macOS and Windows                      |
-| Swift package               | Type-checked in Swift 5 and 6 mode against hand-written declarations of Apple’s frameworks.                                                                                                                                               | Compiled with Xcode, run on a device   |
+| Swift package               | Type-checked in Swift 5 and 6 mode against hand-written declarations of Apple’s frameworks. Logic of the drawing pad run on Linux with stand-ins for them.                                                                                | Compiled with Xcode, run on a device   |
 | WPF package                 | Compiled against WPF and WebView2.                                                                                                                                                                                                        | Run on Windows                         |
-| Android views and Compose   | Compiled against Android 16 and Compose.                                                                                                                                                                                                  | Built with Gradle, run on a device     |
+| Android views and Compose   | Compiled against Android 16 and Compose. Logic of the drawing pad run with stand-ins for the web view and the photo library.                                                                                                              | Built with Gradle, run on a device     |
 | React Native                | Type-checked with the real packages. Logic run in a browser with a stand-in for the web view.                                                                                                                                             | Run on a device                        |
 | Flutter                     | Analyzed and tested as a widget with a stand-in for the web view.                                                                                                                                                                         | Run on a device                        |
 
@@ -1058,6 +1186,8 @@ The avatar and the packages were developed on Linux. Check the native ones on re
 - `src/shapes.ts` holds the outlines and places the face and the antenna. `src/materials.ts` describes how fibers grow and how each material moves. `src/coats.ts` holds the colors.
 - `src/styles.ts` names the art styles and lists their search words. `src/looks.ts` holds their colors and settings, and `src/gl/styles/` the shaders. `src/picker.ts` is the list to choose from.
 - `src/gl/` draws the materials. `src/flat.ts` draws the flat version and the outlines for icons.
+- `src/doodle/` turns a drawing into a body: `mend.ts` closes its lines, `raise.ts` decides what each of them is, `swell.ts` puffs the outline up, `face.ts` finds a place for the eyes, and `recipe.ts` packs all of it into a text.
+- `src/pad.ts` is the drawing pad, `src/export.ts` makes its pictures and `src/film.ts` its films.
 - `src/bridge.ts` connects the embed page in `embed/` with its host.
 
 After adding a state, a shape, a material or an art style, `src/states.test.ts` lists the native packages and icons that still need it. Redraw the overviews on this page with `pnpm --filter agent-avatar gallery`. The animation reuses the frame loop of `packages/core/`.
