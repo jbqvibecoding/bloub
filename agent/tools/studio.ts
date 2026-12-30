@@ -49,19 +49,31 @@ async function openStudio() {
     ) as Promise<Awaited<ReturnType<StudioPage[K]>>>
   }
 
-  /** Photograph the list of art styles as JPEG. */
-  async function photographPicker(artStyle: AgentArtStyle) {
-    await call('showPicker', 'picker', artStyle)
-
-    return page.locator('#picker').screenshot({
+  function photograph(id: string) {
+    return page.locator(`#${id}`).screenshot({
       type: 'jpeg',
       quality: 86,
     })
   }
 
+  /** Photograph the list of art styles as JPEG. */
+  async function photographPicker(artStyle: AgentArtStyle) {
+    await call('showPicker', 'picker', artStyle)
+
+    return photograph('picker')
+  }
+
+  /** Photograph the drawing pad with a drawing as JPEG. */
+  async function photographPad(doodle: string, artStyle: AgentArtStyle) {
+    await call('showPad', 'pad', doodle, artStyle)
+
+    return photograph('pad')
+  }
+
   return {
     call,
     photographPicker,
+    photographPad,
     [Symbol.asyncDispose]: () => browser.close(),
   }
 }

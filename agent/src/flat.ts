@@ -144,9 +144,11 @@ function frameFull({ look }: Figure): Framing {
  * Show the head peeking over the lower edge, for menu bars. Pair it with `optics.peek`. A body with
  * a wider head or a lower face shows more of itself.
  */
-function framePeek({ top, face, y: center, contour }: Figure): Framing {
+function framePeek({ top, face, y: center, contour, clay }: Figure): Framing {
   const x = face.drawn?.x ?? 0
-  const y = r2(top - 1.1)
+
+  // Symbols float above the highest part of a drawing.
+  const y = r2(top - (clay?.ridge ?? 0) - 1.1)
   const chin = face.y - face.height * 0.33 + 0.42
   let size = chin - y
 

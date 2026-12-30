@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { COATS, createPalette, pickPalette } from './coats.js'
+import { raise } from './doodle/raise.js'
+import { encodeDoodle } from './doodle/recipe.js'
+import { inkSketch } from './doodle/sketches.js'
 import { createFigure } from './figure.js'
 import { FULL, UNIT, drawFlat, flatSvg, frameFull, framePeek, paintPixels } from './flat.js'
 import { MATERIAL_IDS } from './materials.js'
@@ -106,6 +109,25 @@ it('fits the head and the eyes of every shape into a menu bar', () => {
     for (const point of figure.contour) {
       if (point.y + figure.y < y + size) {
         expect(Math.abs(point.x), shape).toBeLessThan(-x - 0.05)
+      }
+    }
+  }
+})
+
+it('keeps symbols in a menu bar, also above the ears of a drawing', () => {
+  const drawings = (['whale', 'rabbit', 'snail'] as const).map((id) => encodeDoodle(raise(inkSketch(id))))
+
+  for (const doodle of [undefined, ...drawings]) {
+    const figure = createFigure('round', 'fur', 'original', doodle)
+    const { y } = framePeek(figure)
+
+    for (const state of STATE_IDS) {
+      for (const { points, radius, alpha } of still(state, 1, figure).wires) {
+        const heights = points.filter((_, i) => i % 4 === 1)
+
+        if (alpha > 0.3) {
+          expect(Math.min(...heights) - radius, state).toBeGreaterThan(y)
+        }
       }
     }
   }

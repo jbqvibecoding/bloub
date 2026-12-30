@@ -40,7 +40,14 @@ const LAYER: Framing = { x: -1.08, y: -1.02, size: 2.16 }
 /** The whole character inside the safe zone of an Android launcher icon. */
 const SAFE: Framing = { x: -2.35, y: -2.7, size: 4.7 }
 
-// For example `pnpm icons coral --shape ghost --material clay --art-style comic`
+/** The whole character on its own. */
+const WHOLE_OPTICS = {
+  eyes: 1.1,
+  wires: 1.08,
+}
+
+// For example `pnpm icons coral --shape ghost --material clay --art-style comic`. The option `--doodle`
+// takes the text of a drawing instead of a shape.
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
@@ -55,6 +62,9 @@ const { positionals, values } = parseArgs({
     'art-style': {
       type: 'string',
       default: 'original',
+    },
+    doodle: {
+      type: 'string',
     },
   },
 })
@@ -108,13 +118,26 @@ function encodeIcns(images: readonly { type: string; png: Buffer }[]) {
 
 await using studio = await openStudio()
 const { states } = await studio.call('getConstants')
-const { look, full, peek, backdrop, night, tinted } = await studio.call(
+const { look, full, peek, drawn, backdrop, night, tinted } = await studio.call(
   'createLook',
   positionals[0],
   values.shape,
   values.material,
   values['art-style'],
+  values.doodle,
 )
+
+/** App icons show the face up close, or all of a drawing, because people know it by its shape. */
+const portrait: Partial<Still> = drawn
+  ? { framing: drawn, optics: WHOLE_OPTICS, shadow: true }
+  : { shape: FACE_SHAPE, framing: FACE, optics: FACE_OPTICS }
+
+/** Launchers cut off the outer sixth of a layer on each side. */
+const layer: Framing | null = drawn && {
+  x: drawn.x - drawn.size / 4,
+  y: drawn.y - drawn.size / 4,
+  size: drawn.size * 1.5,
+}
 
 async function draw(options: Omit<Still, keyof Look> & Partial<Look>) {
   const still: Still = { ...look, ...options }
@@ -176,28 +199,29 @@ for (const state of states) {
   )
 }
 
-// Adaptive launcher icon on Android. The launcher can shift the eyes against the coat.
-for (const part of ['coat', 'eyes'] as const) {
-  const name = part === 'coat' ? 'background' : 'foreground'
+// Adaptive launcher icon on Android. The launcher can shift the eyes against the coat, or a drawing against
+// its background.
+for (const name of ['background', 'foreground'] as const) {
+  const isBack = name === 'background'
   write(
     resolve(ANDROID, `drawable-nodpi/agent_launcher_${name}.webp`),
     await draw({
       state: 'idle',
-      shape: FACE_SHAPE,
-      framing: LAYER,
       optics: FACE_OPTICS,
       finish: 'material',
       size: 432,
-      part,
       type: 'image/webp',
-      ...(part === 'coat' && { background: backdrop }),
+      ...portrait,
+      framing: layer ?? LAYER,
+      part: drawn ? (isBack ? 'none' : undefined) : isBack ? 'coat' : 'eyes',
+      ...(isBack && { background: backdrop }),
     }),
   )
 }
 
 write(
   resolve(ANDROID, 'drawable/agent_launcher_monochrome.xml'),
-  await drawVector({ state: 'idle', framing: SAFE, optics: { eyes: 1.4, wires: 1.4 }, size: 108 }),
+  await drawVector({ state: 'idle', framing: layer ?? SAFE, optics: { eyes: 1.4, wires: 1.4 }, size: 108 }),
 )
 write(
   resolve(ANDROID, 'mipmap-anydpi-v26/agent_launcher.xml'),
@@ -215,12 +239,13 @@ write(
 function drawIcon(size: number, options: Partial<Still>) {
   return draw({
     state: 'idle',
-    shape: FACE_SHAPE,
     framing: FACE,
-    optics: size < 48 ? { eyes: 1.5, wires: 1 } : FACE_OPTICS,
+    optics: FACE_OPTICS,
     background: backdrop,
     finish: 'material',
     size,
+    ...portrait,
+    ...(size < 48 && { optics: { eyes: 1.5, wires: 1 } }),
     ...options,
   })
 }
@@ -298,7 +323,7 @@ for (const state of states) {
     await draw({
       state,
       framing: full,
-      optics: { eyes: 1.1, wires: 1.08 },
+      optics: WHOLE_OPTICS,
       finish: 'material',
       size: 256,
       shadow: true,

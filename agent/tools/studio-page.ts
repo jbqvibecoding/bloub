@@ -1,15 +1,25 @@
 import { COATS, createPalette, pickPalette, resolveCoat } from '../src/coats.js'
+import { PAINTS } from '../src/doodle/crayons.js'
+import { drawInk, pickWax } from '../src/doodle/ink.js'
+import { decodeDoodle } from '../src/doodle/recipe.js'
+import { inkSketch } from '../src/doodle/sketches.js'
+import { boxOf } from '../src/doodle/strokes.js'
 import { createFigure } from '../src/figure.js'
 import { UNIT, drawFlat, frameFull, framePeek, paintFlat } from '../src/flat.js'
 import { FurRenderer } from '../src/gl/renderer.js'
 import { MATERIAL_IDS, isAgentMaterial } from '../src/materials.js'
+import { createDoodlePad } from '../src/pad.js'
 import { createStylePicker } from '../src/picker.js'
 import { createRamp, fit, parseHex, toHex, toLch } from '../src/ramp.js'
 import { Rig } from '../src/rig.js'
 import { SHAPE_IDS, isAgentShape } from '../src/shapes.js'
+import { Drawing, createSheet } from '../src/sheet.js'
 import { STATE_IDS } from '../src/states.js'
 import { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle } from '../src/styles.js'
 import type { Coat } from '../src/coats.js'
+import type { SketchId } from '../src/doodle/sketches.js'
+import type { Place } from '../src/doodle/strokes.js'
+import type { Figure } from '../src/figure.js'
 import type { FlatShape, Framing } from '../src/flat.js'
 import type { Palette } from '../src/gl/renderer.js'
 import type { AgentMaterial } from '../src/materials.js'
@@ -24,6 +34,8 @@ interface Look {
   /** Defaults to the colors of the art style. */
   coat?: string | Coat | undefined
   shape: AgentShape
+  /** A drawing that replaces the shape. */
+  doodle?: string | undefined
   material: AgentMaterial
   artStyle: AgentArtStyle
 }
@@ -40,8 +52,8 @@ interface Still extends Look {
   shadow?: boolean
   /** Colors behind the character from top to bottom. */
   background?: readonly [string, string]
-  /** Draw only the eyes, or everything except them. */
-  part?: 'eyes' | 'coat'
+  /** Draw only the eyes, everything except them, or nothing but the background. */
+  part?: 'eyes' | 'coat' | 'none' | undefined
   /** Drop the colors for a tinted icon. */
   gray?: boolean
   /** Darken everything except the eyes. */
@@ -52,12 +64,16 @@ interface Still extends Look {
   type?: 'image/webp' | 'image/png' | 'pixels'
 }
 
-type VectorStill = Pick<Still, 'state' | 'shape' | 'material' | 'artStyle' | 'framing' | 'optics' | 'size'>
+type VectorStill = Pick<
+  Still,
+  'state' | 'shape' | 'doodle' | 'material' | 'artStyle' | 'framing' | 'optics' | 'size'
+>
 
-/** One picture of a sheet with the name below it. */
+/** One picture of a sheet with the name below it: the character, or the lines of an example. */
 interface Sample {
   name: string
   still: Still
+  sketch?: SketchId
 }
 
 /** Everything that the icons take from the look of the character. */
@@ -67,6 +83,8 @@ interface IconLook {
   full: Framing
   /** The head for menu bars and notification areas. */
   peek: Framing
+  /** All of a drawing with some room around it. App icons show it instead of a face. */
+  drawn: Framing | null
   /** Color between the fibers at the top and the bottom. */
   backdrop: readonly [string, string]
   /** What changes in the dark icon and in the tinted icon on iOS. */
@@ -83,7 +101,15 @@ interface StudioPage {
     artStyles: Readonly<Record<AgentArtStyle, ArtStyle>>
   }
   /** Check the names of a look and derive the colors of its icons. */
-  createLook(coat: string | undefined, shape: string, material: string, artStyle: string): IconLook
+  createLook(
+    coat: string | undefined,
+    shape: string,
+    material: string,
+    artStyle: string,
+    doodle?: string,
+  ): IconLook
+  /** Make a drawing from an example of the drawing pad. */
+  createDoodle(sketch: SketchId): string
   /** Return the image in Base64. */
   drawStill(still: Still): string
   /** Return an Android vector drawable. */
@@ -92,6 +118,8 @@ interface StudioPage {
   drawSheet(samples: readonly Sample[], columns: number): string
   /** Show the list of art styles in an element with this id, and wait for its pictures. */
   showPicker(id: string, artStyle: AgentArtStyle): Promise<void>
+  /** Show the drawing pad with its stickers in an element with this id, and wait for its pictures. */
+  showPad(id: string, doodle: string, artStyle: AgentArtStyle): Promise<void>
 }
 
 /** Fur needs several samples per pixel to stay smooth. */
@@ -100,6 +128,12 @@ const OVERSAMPLING = 2
 /** Height of a line with names in a sheet, relative to the pictures above it. */
 const CAPTION = 0.2
 
+/** Height of the antenna on a drawing, in body units. */
+const ANTENNA = 0.6
+
+/** Size of an app icon compared with the drawing on it. */
+const ROOM = 1.3
+
 /** Scale the lightness and the chroma of a color. */
 function shade(color: string, lightness: number, chroma: number) {
   const [l, c, h] = toLch(parseHex(color))
@@ -107,7 +141,33 @@ function shade(color: string, lightness: number, chroma: number) {
   return toHex(fit([l * lightness, c * chroma, h]))
 }
 
-function createLook(name: string | undefined, shape: string, material: string, artStyle: string): IconLook {
+/** Give a lightness and at most a chroma to a color. */
+function tint(color: string, lightness: number, most: number) {
+  const [, chroma, hue] = toLch(parseHex(color))
+
+  return toHex(fit([lightness, Math.min(chroma, most), hue]))
+}
+
+/** Frame a drawing without the room that symbols need above it. */
+function frameDrawing({ contour, y: center, top }: Figure): Framing {
+  const peak = top - ANTENNA
+  const [left, , right, bottom] = boxOf(contour.map(({ x, y }): Place => [x, y + center]))
+  const size = Math.max(right - left, bottom - peak) * ROOM
+
+  return {
+    x: (left + right - size) / 2,
+    y: (peak + bottom - size) / 2,
+    size,
+  }
+}
+
+function createLook(
+  name: string | undefined,
+  shape: string,
+  material: string,
+  artStyle: string,
+  doodle?: string,
+): IconLook {
   if (name !== undefined && name !== 'blue' && resolveCoat(name) === COATS.blue) {
     throw new Error(`${name} is neither a preset coat nor a color such as #4f6bff.`)
   }
@@ -124,19 +184,37 @@ function createLook(name: string | undefined, shape: string, material: string, a
     throw new Error(`${artStyle} is not an art style. Choose ${ART_STYLE_IDS.join(', ')}.`)
   }
 
-  const figure = createFigure(shape, material, artStyle)
+  if (doodle !== undefined && !decodeDoodle(doodle)) {
+    throw new Error('This is not a drawing. Pass the text that the drawing pad gives.')
+  }
+
+  const figure = createFigure(shape, material, artStyle, doodle)
   const coat = name === undefined && figure.look ? figure.look.coat : resolveCoat(name)
   const { color } = coat
+  const look = { coat: name, shape, doodle, material, artStyle }
+
+  if (doodle !== undefined) {
+    return {
+      look,
+      full: frameFull(figure),
+      peek: framePeek(figure),
+      drawn: figure.look?.zoom ? frameFull(figure) : frameDrawing(figure),
+      backdrop: [tint(color, 0.975, 0.02), tint(color, 0.9, 0.05)],
+      night: {
+        background: [tint(color, 0.38, 0.04), tint(color, 0.25, 0.03)],
+      },
+      tinted: {
+        gray: true,
+        background: [tint(color, 0.36, 0), tint(color, 0.22, 0)],
+      },
+    }
+  }
 
   return {
-    look: {
-      coat: name,
-      shape,
-      material,
-      artStyle,
-    },
+    look,
     full: frameFull(figure),
     peek: framePeek(figure),
+    drawn: null,
     backdrop: [shade(color, 0.92, 1), shade(color, 0.75, 0.93)],
     night: {
       background: [shade(color, 0.58, 0.69), shade(color, 0.44, 0.53)],
@@ -229,10 +307,10 @@ function tilePath(size: number) {
   return path
 }
 
-function createPose({ state, shape, material, artStyle, optics }: VectorStill) {
+function createPose({ state, shape, doodle, material, artStyle, optics }: VectorStill) {
   return new Rig({
     state,
-    figure: createFigure(shape, material, artStyle),
+    figure: createFigure(shape, material, artStyle, doodle),
     progress: state === 'working' ? 0.7 : null,
     level: null,
     look: null,
@@ -381,6 +459,10 @@ function paintStill(still: Still) {
     context.fillRect(0, 0, inner, inner)
   }
 
+  if (still.part === 'none') {
+    return shrink(canvas, size, opaque)
+  }
+
   if (dim) {
     context.filter = gray ? 'grayscale(1) brightness(0.72)' : 'brightness(0.72)'
     context.drawImage(drawCharacter({ ...still, part: 'coat' }, inner), 0, 0)
@@ -415,6 +497,35 @@ function drawStill(still: Still) {
   return encode(image, type)
 }
 
+function createDoodle(sketch: SketchId): string {
+  const drawing = new Drawing()
+  drawing.change({
+    ...createSheet(() => 0.5),
+    lines: inkSketch(sketch),
+  })
+
+  return drawing.settle()!.text
+}
+
+/** Draw the lines of an example, the way they stand on the drawing pad. */
+function paintSketch(sketch: SketchId, { coat, size }: Still) {
+  const { canvas, context } = createCanvas(size)
+  const lines = inkSketch(sketch)
+  const [left, bottom, right, top] = boxOf(lines.flatMap(({ points }) => points))
+  const scale = (size * 0.72) / Math.max(right - left, top - bottom)
+  const wax = pickWax(parseHex(resolveCoat(coat).color))
+
+  for (const { points, crayon, width } of lines) {
+    drawInk(context, { points, width }, crayon === 'main' ? wax : PAINTS[crayon], {
+      x: size / 2 - ((left + right) / 2) * scale,
+      y: size * 0.53 + ((bottom + top) / 2) * scale,
+      scale,
+    })
+  }
+
+  return canvas
+}
+
 function drawSheet(samples: readonly Sample[], columns: number) {
   const { size } = samples[0]!.still
   const height = Math.round(size * (1 + CAPTION))
@@ -428,10 +539,10 @@ function drawSheet(samples: readonly Sample[], columns: number) {
   // This gray is readable on light and dark pages.
   context.fillStyle = '#7b8194'
 
-  for (const [i, { name, still }] of samples.entries()) {
+  for (const [i, { name, still, sketch }] of samples.entries()) {
     const x = (i % columns) * size
     const y = Math.floor(i / columns) * height
-    context.drawImage(paintStill(still), x, y)
+    context.drawImage(sketch ? paintSketch(sketch, still) : paintStill(still), x, y)
     context.fillText(name, x + size / 2, y + size * 1.1)
   }
 
@@ -482,13 +593,19 @@ ${paths.join('\n')}
 `
 }
 
-async function showPicker(id: string, artStyle: AgentArtStyle) {
-  const target = document.createElement('div')
-  target.id = id
-  target.style.cssText =
+/** Add an element to the page that looks like a part of an app. */
+function createPanel(id: string) {
+  const panel = document.createElement('div')
+  panel.id = id
+  panel.style.cssText =
     'width: 420px; height: 640px; padding: 20px; background: #fff; color: #171b38; font: 16px system-ui, sans-serif'
-  document.body.append(target)
-  const { element } = createStylePicker({ target, artStyle })
+  document.body.append(panel)
+
+  return panel
+}
+
+async function showPicker(id: string, artStyle: AgentArtStyle) {
+  const { element } = createStylePicker({ target: createPanel(id), artStyle })
   const root = element.shadowRoot!
   const list = root.querySelector('.list')!.getBoundingClientRect()
 
@@ -506,6 +623,23 @@ async function showPicker(id: string, artStyle: AgentArtStyle) {
   await Promise.all(root.getAnimations().map(({ finished }) => finished))
 }
 
+async function showPad(id: string, doodle: string, artStyle: AgentArtStyle) {
+  const { element } = createDoodlePad({
+    target: createPanel(id),
+    doodle,
+    artStyle,
+    motion: 'reduced',
+  })
+  const root = element.shadowRoot!
+  const tabs = [...root.querySelectorAll<HTMLElement>('[role=tab]')]
+  tabs.find(({ textContent }) => textContent === 'Stickers')!.click()
+
+  // The bot comes first, then the pictures of the stickers.
+  while (root.querySelector('[data-id=eye]:not(.drawn)')) {
+    await new Promise(requestAnimationFrame)
+  }
+}
+
 const page: StudioPage = {
   getConstants: () => ({
     states: STATE_IDS,
@@ -514,10 +648,12 @@ const page: StudioPage = {
     artStyles: ART_STYLES,
   }),
   createLook,
+  createDoodle,
   drawStill,
   drawVector,
   drawSheet,
   showPicker,
+  showPad,
 }
 Object.assign(window, page)
 
