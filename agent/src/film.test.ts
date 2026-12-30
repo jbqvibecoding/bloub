@@ -195,10 +195,10 @@ describe('renderFilm', () => {
     expect(config).toMatchObject({ codec: 'avc1.4d0028', width: 66, height: 66, framerate: 24 })
     expect(state).toBe('closed')
 
-    // About five seconds, and a frame every two seconds that does not depend on others.
+    // About five seconds. The empty paper and a frame every two seconds after it do not depend on others.
     expect(frames.length).toBeGreaterThan(4.5 * 24)
     expect(frames.length).toBeLessThan(7 * 24)
-    expect(frames.flatMap(({ isKey }, i) => (isKey ? [i] : [])).slice(0, 3)).toEqual([0, 48, 96])
+    expect(frames.flatMap(({ isKey }, i) => (isKey ? [i] : [])).slice(0, 4)).toEqual([0, 14, 62, 110])
     expect(frames[24]!.timestamp).toBe(1e6)
     expect(shares).toHaveLength(frames.length)
     expect(shares.at(-1)).toBe(1)

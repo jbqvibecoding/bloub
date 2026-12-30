@@ -70,6 +70,9 @@ const COVER = 0.35
 /** Seconds in which it leaves the paper, and in which lines give way to clay. */
 const FADE = 0.2
 
+/** The first frame with empty paper. If it built on the frames before, traces of the bot would stay on it. */
+const BLANK = Math.ceil((COVER + FADE) * FPS)
+
 /** Seconds for all lines together, at least and at most, and seconds for each unit of their length. */
 const LINES = [1.8, 2.8, 0.3] as const
 
@@ -402,7 +405,7 @@ async function encodeStory(
         duration: Math.round(1e6 / FPS),
       })
       encoder.encode(frame, {
-        keyFrame: i % KEY === 0,
+        keyFrame: i === 0 || (i >= BLANK && (i - BLANK) % KEY === 0),
       })
       frame.close()
       onFrame(i)
