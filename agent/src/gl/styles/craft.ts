@@ -303,13 +303,13 @@ vec4 drawBody() {
   float first = body(vAt - fall * 0.35).d;
   paint = over(ink(uInk, cover(first, 0.02) * 0.24), paint);
   paint = over(ink(sheet(uDeep, b.p), cover(b.d)), paint);
-  float insets[3] = float[3](0.13, 0.3, 0.5);
 
   for (int i = 0; i < 3; i++) {
     float k = float(i);
+    float inset = i == 0 ? 0.13 : i == 1 ? 0.3 : 0.5;
     vec3 c = i == 0 ? mix(uDeep, uBase, 0.55) : i == 1 ? uBase : mix(uBase, uTip, 0.62);
-    float edge = layer(b.at, insets[i], k + 1.0);
-    float shade = layer(b.at - fall, insets[i], k + 1.0);
+    float edge = layer(b.at, inset, k + 1.0);
+    float shade = layer(b.at - fall, inset, k + 1.0);
     paint.rgb = mix(paint.rgb, uInk, cover(shade, 0.03) * 0.34 * cover(b.d));
     float on = cover(edge) * cover(b.d);
     paint = over(ink(sheet(c, b.p + k), on), paint);
@@ -384,11 +384,23 @@ vec4 drawBody() {
   float pick = p.id;
 
   // Five cloths, each with a second color for its print.
-  vec3 cloths[5] = vec3[5](uBase, uTip, uAccent, uGlow, mix(uBase, uDeep, 0.55));
-  vec3 prints[5] = vec3[5](mix(uBase, uPaper, 0.65), uAccent, uPaper, uBase, uTip);
-  int which = pick < 0.24 ? 0 : pick < 0.45 ? 1 : pick < 0.64 ? 2 : pick < 0.84 ? 3 : 4;
-  vec3 one = cloths[which];
-  vec3 two = prints[which];
+  vec3 one = mix(uBase, uDeep, 0.55);
+  vec3 two = uTip;
+
+  if (pick < 0.24) {
+    one = uBase;
+    two = mix(uBase, uPaper, 0.65);
+  } else if (pick < 0.45) {
+    one = uTip;
+    two = uAccent;
+  } else if (pick < 0.64) {
+    one = uAccent;
+    two = uPaper;
+  } else if (pick < 0.84) {
+    one = uGlow;
+    two = uBase;
+  }
+
   vec2 g = turned(pick * 5.0) * q;
   float print = 0.0;
   float kind = fract(pick * 13.7);

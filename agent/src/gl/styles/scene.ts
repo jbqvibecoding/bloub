@@ -468,6 +468,9 @@ void main() {
   if (color.a <= 0.002) {
     discard;
   }
+
+  // Highlights can be brighter than white. On a soft edge, some browsers show such pixels in black.
+  color.rgb = min(color.rgb, color.a);
 }
 `
 

@@ -106,18 +106,22 @@ vec4 ring(float r) {
   return vec4(at + way * cap * uWire.y * 0.86, way);
 }
 
+// Sides of the three faces that a rod shows.
+float edgeOf(int i) {
+  return i < 1 ? -1.0 : i < 2 ? -0.36 : i < 3 ? 0.44 : 1.0;
+}
+
 void main() {
   int quad = gl_VertexID / 6;
   float r = float(quad / 3);
   int face = quad % 3;
   vec2 c = cornerOf(gl_VertexID % 6);
-  float edges[4] = float[4](-1.0, -0.36, 0.44, 1.0);
-  float side = edges[face + int(c.x)];
+  float side = edgeOf(face + int(c.x));
   float at = r + c.y;
   vec4 here = ring(at);
   float width = uWire.y * (at < 0.5 || at > STEPS + 1.5 ? 0.5 : 1.0) * 1.08;
   vec2 across = vec2(-here.w, here.z);
-  float middle = (edges[face] + edges[face + 1]) * 0.62;
+  float middle = (edgeOf(face) + edgeOf(face + 1)) * 0.62;
   float tilt = r < 0.5 ? -0.55 : r > STEPS + 0.5 ? 0.55 : 0.0;
   vec4 mid = ring(r + 0.5);
   vec2 way = mid.zw;
@@ -536,7 +540,7 @@ void main() {
     c = mix(c, mix(tone, uTip, 0.72), top);
     float ring = abs(length(lid + vec2(0.004, 0.012)) - r * 0.86) - r * 0.07;
     c = mix(c, uPaper, clamp(0.5 - ring * squat * uPx, 0.0, 1.0) * step(q.x + lid.y, 0.0) * 0.7 * top);
-    color = vec4(clamp(c, 0.0, 1.0) * uDim * alpha, alpha);
+    color = vec4(min(clamp(c, 0.0, 1.0) * uDim, 1.0) * alpha, alpha);
     return;
   }
 

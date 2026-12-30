@@ -3,6 +3,7 @@ import { listPrograms } from './gl/styles/index.js'
 import { LOOKS } from './looks.js'
 import { parseHex, toLch } from './ramp.js'
 import { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle } from './styles.js'
+import type { Look } from './looks.js'
 import type { AgentArtStyle } from './styles.js'
 
 const recipes = Object.entries(LOOKS)
@@ -49,6 +50,11 @@ const PALETTES: Partial<Record<AgentArtStyle, readonly string[]>> = {
   penrose: ['#df6b74', '#4ba8b0', '#7e7bc7', '#e2e8ee'],
   glade: ['#38a2af', '#276e61', '#b8eae2', '#0b262a'],
   homestead: ['#e8ad32', '#4d8e34', '#8d3a19', '#b36f28'],
+}
+
+/** Every shader of a style, for shapes and for drawings. */
+function listSources(look: Look): string[] {
+  return [false, true].flatMap((isDrawing) => Object.values(listPrograms(look, isDrawing)).flat())
 }
 
 /** The bodies of all loops in a shader. */
@@ -150,7 +156,7 @@ describe('LOOKS', () => {
   })
 
   it.each(recipes)('uses every setting of %s in a shader', (_, look) => {
-    const sources = Object.values(listPrograms(look)).flat()
+    const sources = listSources(look)
 
     for (const [name, value] of Object.entries(look.settings ?? {})) {
       const used = sources.some((source) => {
@@ -167,7 +173,7 @@ describe('LOOKS', () => {
 
   it('writes shaders for WebGL 2 without gaps', () => {
     for (const [id, look] of recipes) {
-      for (const source of Object.values(listPrograms(look)).flat()) {
+      for (const source of listSources(look)) {
         expect(source.startsWith('#version 300 es\n'), id).toBe(true)
         expect(/undefined|NaN|\[object/.exec(source.replaceAll(/\/\/.*/g, '')), id).toBeNull()
       }
@@ -176,7 +182,7 @@ describe('LOOKS', () => {
 
   it('takes no derivatives in loops, where Direct3D may give wrong ones', () => {
     for (const [id, look] of recipes) {
-      const sources = Object.values(listPrograms(look)).flat()
+      const sources = listSources(look)
       expect(sources.flatMap(listLoops).length, id).toBeGreaterThan(0)
 
       for (const source of sources) {
@@ -189,11 +195,14 @@ describe('LOOKS', () => {
     }
   })
 
-  it('keeps arrays out of the constants of shaders', () => {
+  it('keeps arrays of their own out of shaders', () => {
+    const array = /^(?!uniform ).*\b(?:float|int|bool|[iu]?vec\d|mat\d) \w+\[.*/m
+
     for (const [id, look] of recipes) {
-      for (const source of Object.values(listPrograms(look)).flat()) {
-        // Chrome 85 draws holes when a shader indexes one.
-        expect(/^const \w+ \w+\[.*/m.exec(source)?.[0], id).toBeUndefined()
+      for (const source of listSources(look)) {
+        // Chrome 85 draws holes when a shader indexes one of its constants. Reading any other array
+        // can crash the software rendering of Chrome 85 to 92.
+        expect(array.exec(source)?.[0], id).toBeUndefined()
       }
     }
   })
