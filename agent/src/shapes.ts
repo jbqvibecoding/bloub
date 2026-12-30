@@ -1,5 +1,5 @@
 import { PROFILE_SAMPLES, SHAPE_BY_ID, TAU, lerp, radiusAtAngle } from '@meowsora/bloub-core/internal'
-import type { Relief } from './doodle/relief.js'
+import type { Mapping, Relief } from './doodle/relief.js'
 
 /** Outline of the body. */
 type AgentShape =
@@ -65,6 +65,8 @@ interface Face {
 /** What a drawing in clay has instead of a round outline. */
 interface Clay {
   relief: Relief
+  /** The place of the drawing that is the center of the body, and body units per unit of the paper. */
+  mapping: Mapping
   /** Place of the top of the head from side to side. */
   crown: number
   /** How far the highest point near the head rises above that. */

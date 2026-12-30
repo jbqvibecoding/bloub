@@ -1,7 +1,9 @@
+import { finish } from './work.js'
 import type { Paint } from './crayons.js'
 import type { Glimpse } from './lumps.js'
 import type { Mark } from './recipe.js'
 import type { Layer, Sculpture } from './sculpt.js'
+import type { Work } from './work.js'
 
 /** Color of a piece. */
 interface Dye {
@@ -99,6 +101,9 @@ const SEAM_REACH = 1.5
 /** Numbers that keep apart pieces of one dye. More of them would leave less room for the distances. */
 const PATCHES = 3
 
+/** Looks at a piece between two pauses. */
+const PAUSE = 4000
+
 /** Half of the stretch of the outline that decides whether a place is a bulge or a corner. */
 const BEND = 0.13
 
@@ -135,11 +140,12 @@ function createGlimpse(): Glimpse {
 }
 
 /** Look at every piece in every cell and keep the one in front. */
-function rasterize(layers: readonly Layer[], { x: middleX, y: middleY, scale }: Mapping): Grid {
+function* rasterize(layers: readonly Layer[], { x: middleX, y: middleY, scale }: Mapping): Work<Grid> {
   const pieces = new Uint8Array(CELLS)
   const front = new Float32Array(CELLS * 4)
   const levels = new Float32Array(CELLS).fill(-CELL * 4)
   const glimpse = createGlimpse()
+  let looks = 0
 
   for (const [i, { solid }] of layers.entries()) {
     const [left, bottom, right, top] = solid.bounds
@@ -150,6 +156,12 @@ function rasterize(layers: readonly Layer[], { x: middleX, y: middleY, scale }: 
 
     for (let row = firstRow; row <= lastRow; row++) {
       const y = middleY - toPlace(row) / scale
+      looks += max(0, lastColumn - firstColumn)
+
+      if (looks > PAUSE) {
+        looks = 0
+        yield
+      }
 
       for (let column = firstColumn; column <= lastColumn; column++) {
         const at = row * RELIEF_SIZE + column
@@ -208,7 +220,11 @@ function pressAt({ radius, depth, path }: Mark, x: number, y: number, z: number)
 }
 
 /** Press the prints of fingers into the front. */
-function pressMarks({ pieces, front }: Grid, marks: readonly Mark[], { x, y, scale }: Mapping) {
+function* pressMarks(
+  { pieces, front }: Grid,
+  marks: readonly Mark[],
+  { x, y, scale }: Mapping,
+): Work<void> {
   if (!marks.length) {
     return
   }
@@ -217,6 +233,7 @@ function pressMarks({ pieces, front }: Grid, marks: readonly Mark[], { x, y, sca
 
   for (const mark of marks) {
     const reach = mark.radius * 2.6
+    yield
 
     for (let at = 0; at < CELLS; at++) {
       if (pieces[at]) {
@@ -387,11 +404,11 @@ function toSegments(loops: readonly Loop[]): Segments {
  * Pass the closest of some things on from cell to cell. `nearest` holds the number of one for the cells
  * beside it and -1 elsewhere, and `measure` tells how far a cell is from a thing.
  */
-function spread(
+function* spread(
   nearest: Int32Array,
   measure: (column: number, row: number, thing: number) => number,
   isOpen: (from: number, to: number) => boolean,
-): Float32Array {
+): Work<Float32Array> {
   const distances = new Float32Array(CELLS).fill(Infinity)
 
   for (let at = 0; at < CELLS; at++) {
@@ -401,6 +418,8 @@ function spread(
   }
 
   for (const direction of [1, -1, 1, -1]) {
+    yield
+
     for (let step = 0; step < CELLS; step++) {
       const at = direction > 0 ? step : CELLS - 1 - step
       const column = at % RELIEF_SIZE
@@ -443,7 +462,10 @@ function projectOn(ends: Float64Array, segment: number, x: number, y: number) {
 }
 
 /** Find the closest segment for every cell. */
-function measureOutline({ ends, count }: Segments) {
+function* measureOutline({
+  ends,
+  count,
+}: Segments): Work<{ nearest: Int32Array; distances: Float32Array }> {
   const nearest = new Int32Array(CELLS).fill(-1)
 
   for (let i = 0; i < count; i++) {
@@ -465,13 +487,13 @@ function measureOutline({ ends, count }: Segments) {
     return hypot(x - ax - (ends[i * 4 + 2]! - ax) * share, y - ay - (ends[i * 4 + 3]! - ay) * share)
   }
 
-  const distances = spread(nearest, measure, () => true)
+  const distances = yield* spread(nearest, measure, () => true)
 
   return { nearest, distances }
 }
 
 /** Distance from every cell to the edge of its piece. */
-function measurePieces(pieces: Uint8Array): Float32Array {
+function* measurePieces(pieces: Uint8Array): Work<Float32Array> {
   const nearest = new Int32Array(CELLS).fill(-1)
 
   for (let at = 0; at < CELLS; at++) {
@@ -484,7 +506,7 @@ function measurePieces(pieces: Uint8Array): Float32Array {
     }
   }
 
-  return spread(
+  return yield* spread(
     nearest,
     (column, row, thing) =>
       (hypot(column - (thing % RELIEF_SIZE), row - floor(thing / RELIEF_SIZE)) - 0.5) * CELL,
@@ -718,20 +740,33 @@ function numberPatches({ pieces }: Grid, crossings: Relief['crossings'], numbers
 }
 
 /** Look at a drawing in clay from the front. */
-function createRelief({ layers, marks }: Sculpture, mapping: Mapping): Relief {
-  const grid = rasterize(layers, mapping)
+function createRelief(clay: Pick<Sculpture, 'layers' | 'marks'>, mapping: Mapping): Relief {
+  return finish(createReliefSlowly(clay, mapping))
+}
+
+/** Look at a drawing in clay from the front, with many pauses. */
+function* createReliefSlowly(
+  { layers, marks }: Pick<Sculpture, 'layers' | 'marks'>,
+  mapping: Mapping,
+): Work<Relief> {
+  const grid = yield* rasterize(layers, mapping)
   const { pieces, front, levels } = grid
-  pressMarks(grid, marks, mapping)
+  yield* pressMarks(grid, marks, mapping)
+  yield
   const loops = traceLoops(levels)
   const segments = toSegments(loops)
   const { ends, laps } = segments
   const length = loops.at(-1)?.laps.at(-1) ?? 0
-  const { nearest, distances } = measureOutline(segments)
-  const depths = measurePieces(pieces)
+  yield
+  const { nearest, distances } = yield* measureOutline(segments)
+  const depths = yield* measurePieces(pieces)
+  yield
   const girths = measureGirths(pieces, depths)
+  yield
   const { dyes, numbers } = listDyes(layers)
   const { seams, crossings } = measureSeams(layers, grid, mapping)
   const patches = numberPatches(grid, crossings, numbers)
+  yield
 
   /** The closest cell with clay beside a point of the outline. */
   function findClay({ x, y }: Spot) {
@@ -760,6 +795,7 @@ function createRelief({ layers, marks }: Sculpture, mapping: Mapping): Relief {
   const lap = new Float32Array(CELLS * 4)
   const tints = new Uint8Array(CELLS)
   let area = 0
+  yield
 
   for (let at = 0; at < CELLS; at++) {
     const segment = nearest[at]!
@@ -821,5 +857,16 @@ function createRelief({ layers, marks }: Sculpture, mapping: Mapping): Relief {
   }
 }
 
-export { CELL, PATCHES, RELIEF_REACH, RELIEF_SIZE, SEAM_REACH, createRelief, toCell, toPlace, traceLoops }
+export {
+  CELL,
+  PATCHES,
+  RELIEF_REACH,
+  RELIEF_SIZE,
+  SEAM_REACH,
+  createRelief,
+  createReliefSlowly,
+  toCell,
+  toPlace,
+  traceLoops,
+}
 export type { Dye, Loop, Mapping, Relief, Spot }

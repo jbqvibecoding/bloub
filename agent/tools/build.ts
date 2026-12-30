@@ -18,6 +18,9 @@ const embeds = [
 /** Credits and licenses that every copy of the code carries. */
 const notices = `/*!\n${readFileSync(resolve(root, 'THIRD_PARTY_NOTICES.md'), 'utf8').trim()}\n*/`
 
+/** Parts of the paths of the code that they are about. */
+const credited = ['/doodle/', '/mp4-muxer/']
+
 const shared = {
   platform: 'browser',
   resolve: {
@@ -43,7 +46,8 @@ async function buildModules() {
       format: 'es',
       minify: true,
       chunkFileNames: 'chunk-[hash].js',
-      postBanner: ({ moduleIds }) => (moduleIds.some((id) => id.includes('/doodle/')) ? notices : ''),
+      postBanner: ({ moduleIds }) =>
+        moduleIds.some((id) => credited.some((part) => id.includes(part))) ? notices : '',
     })
   } finally {
     await bundle.close()

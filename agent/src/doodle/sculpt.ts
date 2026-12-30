@@ -13,13 +13,15 @@ import {
 import { STICKERS } from './stickers.js'
 import { boxOf, isClosed, tidy } from './strokes.js'
 import { createSampler, drape, swell } from './swell.js'
+import { finish } from './work.js'
 import type { Paint } from './crayons.js'
-import type { FacePlan, Spot } from './face.js'
+import type { DrawnEye, FacePlan, Spot } from './face.js'
 import type { Limb, Lump, Solid } from './lumps.js'
 import type { Doodle, Mark, StickerStep } from './recipe.js'
 import type { StickerPart } from './stickers.js'
 import type { Box, Place } from './strokes.js'
 import type { Height } from './swell.js'
+import type { Work } from './work.js'
 
 /** Solid in one color. */
 interface Layer {
@@ -27,6 +29,8 @@ interface Layer {
   paint: Paint
   /** Brightness compared with the color. */
   tone: number
+  /** Number of the sticker that it belongs to, among those of the drawing. */
+  sticker?: number
 }
 
 /** A drawing after it became clay, in the space of the drawing with y pointing up. */
@@ -39,11 +43,13 @@ interface Sculpture {
   stickers: readonly StickerStep[]
   face: FacePlan
   /** Both eyes at rest, or the only one of a head that is seen from the side. */
-  eyes: readonly Spot[]
+  eyes: readonly DrawnEye[]
   /** Everything that can be seen. */
   layers: readonly Layer[]
   /** Box around all of it. */
   bounds: Box
+  /** Box around the clay without stickers. */
+  core: Box
   /** Height of the front of the clay without stickers, or 0 beside it. */
   top: Height
 }
@@ -206,6 +212,11 @@ function createGround(step: StickerStep, { x, y, size }: Copy, top: Height, eyes
   return gap ? (u: number, v: number) => plane(u, v) + gap : plane
 }
 
+/** Look at a part of a sticker in the space of the sticker. */
+function createSolid(part: StickerPart): Solid {
+  return 'field' in part ? createPartSolid(part) : createSwollenSolid(part)
+}
+
 /** Put a part of a sticker in its place on the drawing. */
 function placeSolid(solid: Solid, copy: Copy, turn: number, ground: Height | number): Solid {
   const { size, side } = copy
@@ -251,7 +262,12 @@ function placeSolid(solid: Solid, copy: Copy, turn: number, ground: Height | num
 }
 
 /** Turn the steps of a drawing into clay. */
-function sculpt({ seed, steps }: Doodle): Sculpture {
+function sculpt(doodle: Doodle): Sculpture {
+  return finish(sculptSlowly(doodle))
+}
+
+/** Turn the steps of a drawing into clay, with a pause after each of them. */
+function* sculptSlowly({ seed, steps }: Doodle): Work<Sculpture> {
   const lumps: Lump[] = []
   const limbs: Limb[] = []
   const marks: Mark[] = []
@@ -295,13 +311,15 @@ function sculpt({ seed, steps }: Doodle): Sculpture {
       case 'sticker':
         stickers.push(step)
     }
+
+    yield
   }
 
   const body = lumps[0]!
   const apart = [1.04, 1.04, 1.32, 1.6][pick(4, seed, 1)]!
   const face = planFace(body, lumps, stickers, apart)
   const visible = lumps.filter((lump) => !face.hidden.includes(lump))
-  const eyes: readonly Spot[] = face.eyes.length
+  const eyes: readonly DrawnEye[] = face.eyes.length
     ? face.eyes
     : [-1, 1].map((side) => ({
         x: face.x + side * face.r * face.apart,
@@ -334,6 +352,7 @@ function sculpt({ seed, steps }: Doodle): Sculpture {
     ),
     ...limbs.map((limb) => outline(limb.path, limb.radius)),
   ]
+  const core = surround(boxes)
   const sculpture = {
     body,
     lumps,
@@ -343,12 +362,14 @@ function sculpt({ seed, steps }: Doodle): Sculpture {
     face,
     eyes,
     layers,
-    bounds: surround(boxes),
+    bounds: core,
+    core,
     top,
   }
 
-  for (const step of stickers) {
+  for (const [number, step] of stickers.entries()) {
     const { how, lift = 0, paint, parts } = STICKERS[step.sticker]
+    yield
 
     if (!parts) {
       continue
@@ -356,7 +377,7 @@ function sculpt({ seed, steps }: Doodle): Sculpture {
 
     const solids = parts().map((part) => ({
       part,
-      solid: 'field' in part ? createPartSolid(part) : createSwollenSolid(part),
+      solid: createSolid(part),
     }))
 
     for (const copy of placeCopies(step, sculpture)) {
@@ -375,6 +396,7 @@ function sculpt({ seed, steps }: Doodle): Sculpture {
           solid: placed,
           paint: part.paint ?? step.crayon ?? paint,
           tone: part.tone ?? 1,
+          sticker: number,
         })
         boxes.push(shrink(placed.bounds, 'field' in part ? AIR * copy.size : 0))
       }
@@ -648,5 +670,5 @@ function placeShoes({ size }: StickerStep, { body, limbs, lumps }: Clay): Copy[]
   }))
 }
 
-export { findNearest, sculpt }
+export { createSolid, findNearest, sculpt, sculptSlowly }
 export type { Layer, Sculpture }

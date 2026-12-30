@@ -55,6 +55,8 @@ interface StickerShape {
   parts?: () => StickerPart[]
   /** Eyes as x, y and radius. */
   eyes?: readonly (readonly [number, number, number])[]
+  /** Rims as x, y and radius. An eye behind one does not look past it. */
+  rims?: readonly (readonly [number, number, number])[]
   /** Distance from the clay. */
   lift?: number
   /** Whether it bends as a whole instead of following every bump. */
@@ -450,6 +452,10 @@ const PIECES: Record<StickerId, StickerShape> = {
     isStiff: true,
     paint: 'plum',
     frame: [0, 1.12],
+    rims: [
+      [-0.265, 0, 0.205],
+      [0.265, 0, 0.205],
+    ],
     parts: () => [
       {
         field: blend(

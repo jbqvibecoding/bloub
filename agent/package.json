@@ -36,7 +36,8 @@
   },
   "devDependencies": {
     "@meowsora/bloub-core": "workspace:*",
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "mp4-muxer": "5.2.2"
   },
   "peerDependencies": {
     "electron": ">=30"

@@ -1,6 +1,6 @@
 # Agent avatar
 
-A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color, or redraw it in one of 91 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
+A small character that shows what your personal agent is doing. Give it one of 12 shapes or draw your own, pick one of 6 materials and any color, or redraw it in one of 91 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
 
 <p>
   <img src="./icons/stills/idle.png" width="140" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
@@ -10,7 +10,7 @@ A small character that shows what your personal agent is doing. Give it one of 1
   <img src="./icons/stills/success.png" width="140" alt="It smiles under a check mark." />
 </p>
 
-[States](#states) · [Shapes and materials](#shapes-and-materials) · [Art styles](#art-styles) · [Web](#web-apps) · [macOS and iOS](#macos-and-ios) · [Windows](#windows) · [Android](#android) · [Electron](#electron) · [Tauri](#tauri) · [React Native](#react-native) · [Flutter](#flutter) · [Other toolkits](#other-toolkits) · [Icons](#icons) · [Test status](#test-status)
+[States](#states) · [Shapes and materials](#shapes-and-materials) · [Art styles](#art-styles) · [Draw your own](#draw-your-own) · [Web](#web-apps) · [macOS and iOS](#macos-and-ios) · [Windows](#windows) · [Android](#android) · [Electron](#electron) · [Tauri](#tauri) · [React Native](#react-native) · [Flutter](#flutter) · [Other toolkits](#other-toolkits) · [Icons](#icons) · [Test status](#test-status)
 
 ## Build and try it
 
@@ -313,6 +313,132 @@ The last 40 styles take their colors from practice palettes by [Game Design Map]
 
 </details>
 
+## Draw your own
+
+People can draw their bot instead of picking a shape. An outline puffs up into a body, two dots become its eyes, and a line that leaves the body becomes an arm or a leg. The bot then has the same states, gestures, materials and art styles as every other shape.
+
+```js
+import { AgentAvatar, createDoodlePad } from 'agent-avatar'
+
+const doodle = localStorage.getItem('doodle') ?? undefined
+const avatar = new AgentAvatar({
+  target: document.getElementById('avatar'),
+  doodle,
+})
+
+createDoodlePad({
+  target: document.getElementById('pad'),
+  doodle,
+  onChange(drawing) {
+    avatar.update({ doodle: drawing })
+  },
+  onSave(drawing) {
+    localStorage.setItem('doodle', drawing)
+  },
+})
+```
+
+- A drawing is a text of up to 24,000 characters. Most need fewer than 2,000. Store it and pass it as `doodle` to the avatar, the companion and the list of art styles. It replaces `shape`.
+- `onChange` runs after each change, with `undefined` once the paper is empty. `onSave` adds a button to the pad.
+- Give the target a height, such as `560px`. On a pad that is wider than high, the tools move beside the paper.
+- `material`, `artStyle` and `color` change the bot on the paper. The first crayon draws in the color of the bot, and the other eight keep theirs in every art style, as far as its palette allows.
+- The pad takes the font and the text color from your page, and follows its light or dark mode. Set the CSS variable `--agent-accent` to the color of buttons.
+
+The pad has four tools:
+
+| Tool     | What people do                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Draw     | Draw lines, tap for dots. After a short rest, the drawing becomes a bot. More lines go on top of it. “Draw one for me” draws an example.  |
+| Shape    | Press to leave a dent, or pull from the edge for an arm, a leg or an ear.                                                                 |
+| Stickers | Tap one of 17 pieces, such as a hat or glasses, to put it where it belongs, or drag it to a place. Chosen pieces can grow, turn and move. |
+| Letters  | Tap or type a name. The letters make room for each other.                                                                                 |
+
+Undo takes back up to 80 changes. Everything works with a mouse, a finger or a pen. Buttons, stickers and letters also work with the keyboard: arrow keys move a chosen piece, and Backspace removes it.
+
+### Pictures and films
+
+The button “Share” makes a picture, a picture without a background, or a film of about six seconds in which the drawing draws itself, comes to life and says hello. Phones open their share sheet, and computers save the file. `onFile` hands the file to your app instead, and `share: false` hides the button.
+
+Your code can make the same files without the pad:
+
+```js
+import { renderFilm, renderPicture } from 'agent-avatar'
+
+const picture = await renderPicture({ doodle, artStyle: 'felt', background: 'transparent' })
+const film = await renderFilm({
+  doodle,
+  onProgress: (share) => console.log(`${Math.round(share * 100)} %`),
+})
+```
+
+Both are square with 1080 pixels on each side, unless you pass another `size`. Pictures are PNG files. Films are MP4 files with H.264 where the browser can write them, which needs a page on `https` or `localhost`. Other browsers record the film while it plays, some of them as WebM. The `type` of the result tells which one it is.
+
+A strict content security policy has to allow `blob:` in `img-src` and `media-src`.
+
+### HTML
+
+As HTML, the pad is an element. It sends `draw` after each change, `save` when someone presses the button that the attribute `save` adds, and `file` before it shares or saves a file. Call `preventDefault()` on that last event to handle the file yourself.
+
+```html
+<agent-doodle-pad save style="height: 560px"></agent-doodle-pad>
+<script type="module">
+  import 'agent-avatar/define'
+
+  document.querySelector('agent-doodle-pad').addEventListener('save', (event) => {
+    document.querySelector('agent-avatar').setAttribute('doodle', event.detail.doodle)
+  })
+</script>
+```
+
+### Translate the pad
+
+`labels` replaces the English texts of the pad, in the same way as those of the [list of art styles](#translate-the-list).
+
+```json
+{
+  "title": "Drawing pad",
+  "hint": "Draw anything. It comes to life as your bot.",
+  "surprise": "Draw one for me",
+  "undo": "Undo",
+  "clear": "Clear",
+  "share": "Share",
+  "picture": "Picture",
+  "cutout": "No background",
+  "film": "Short film",
+  "filming": "Making the film: {percent}%",
+  "send": "Save or share",
+  "failed": "That did not work. Try again",
+  "back": "Back to the drawing",
+  "save": "Save",
+  "draw": "Draw",
+  "knead": "Shape",
+  "stickers": "Stickers",
+  "letters": "Letters",
+  "press": "Press into the clay to leave a dent.",
+  "pull": "Start on the clay and pull past its edge for an arm, a leg or an ear.",
+  "thickness": "Line thickness",
+  "colors": "Colors",
+  "smaller": "Smaller",
+  "larger": "Larger",
+  "turn": "Turn",
+  "remove": "Remove",
+  "ready": "Your bot is ready",
+  "full": "Nothing more fits on this bot",
+  "crayons": {
+    "main": "Color of the bot"
+  },
+  "pieces": {
+    "tophat": "Top hat"
+  }
+}
+```
+
+`crayons` can also name `tomato`, `mustard`, `leaf`, `sky`, `plum`, `pink`, `bone` and `liquorice`, and `pieces` can name `eyes`, `glasses`, `nose`, `moustache`, `smile`, `ears`, `tophat`, `bow`, `star`, `heart`, `bunny`, `crown`, `tie`, `flower`, `shoes`, `party` and `eye`.
+
+### Where the pad comes from
+
+The rules that turn lines into clay, the stickers and the examples come from [claymation](https://github.com/jbqvibecoding/claymation) by Narinthon Yangngam, under the MIT license. The pad also opens links to drawings that were made there. See the [notices](./THIRD_PARTY_NOTICES.md).
+
 ## Options
 
 These names apply to the web package. The native packages use the same values.
@@ -322,6 +448,7 @@ These names apply to the web package. The native packages use the same values.
 | `state`       | `idle`     | What the agent is doing.                                                                                                                     |
 | `progress`    | None       | Completed share of the task from 0 to 1 while `working`.                                                                                     |
 | `shape`       | `round`    | `round`, `circle`, `squircle`, `hexagon`, `cushion`, `triangle`, `capsule`, `cloud`, `droplet`, `ghost`, `jellyfish` or `octopus`.           |
+| `doodle`      | None       | A [drawing](#draw-your-own) that replaces the shape.                                                                                         |
 | `material`    | `fur`      | `fur`, `plush`, `curly`, `velvet`, `clay` or `jelly`.                                                                                        |
 | `artStyle`    | `original` | One of the [art styles](#art-styles), such as `neon` or `sumi`.                                                                              |
 | `color`       | `blue`     | `blue`, `coral`, `green`, `violet`, `honey`, `cream`, `charcoal` or any color such as `#4f6bff`. Art styles use their own colors by default. |
@@ -381,10 +508,13 @@ import 'agent-avatar/define'
 import type {
   AgentArtStyle,
   AgentAvatarElement,
+  AgentDoodlePadElement,
   AgentMaterial,
   AgentShape,
   AgentState,
   AgentStylePickerElement,
+  DoodleEvent,
+  DoodleFileEvent,
   StylePickEvent,
 } from 'agent-avatar'
 import type { DetailedHTMLProps, HTMLAttributes } from 'react'
@@ -396,6 +526,7 @@ declare module 'react' {
         state?: AgentState
         progress?: number | undefined
         shape?: AgentShape
+        doodle?: string | undefined
         material?: AgentMaterial
         'art-style'?: AgentArtStyle
         color?: string
@@ -408,9 +539,24 @@ declare module 'react' {
       > & {
         'art-style'?: AgentArtStyle
         shape?: AgentShape
+        doodle?: string | undefined
         material?: AgentMaterial
         color?: string
         onpick?: (event: StylePickEvent) => void
+      }
+      'agent-doodle-pad': DetailedHTMLProps<
+        HTMLAttributes<AgentDoodlePadElement>,
+        AgentDoodlePadElement
+      > & {
+        doodle?: string | undefined
+        material?: AgentMaterial
+        'art-style'?: AgentArtStyle
+        color?: string
+        save?: boolean
+        share?: 'false'
+        ondraw?: (event: DoodleEvent) => void
+        onsave?: (event: DoodleEvent) => void
+        onfile?: (event: DoodleFileEvent) => void
       }
     }
   }

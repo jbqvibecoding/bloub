@@ -18,7 +18,7 @@ declare global {
   }
 }
 
-const ATTRIBUTES = ['art-style', 'shape', 'material', 'color', 'preview'] as const
+const ATTRIBUTES = ['art-style', 'shape', 'doodle', 'material', 'color', 'preview'] as const
 
 /** Translate HTML attributes. The picker replaces unknown names with the default. */
 function readAttributes(element: Element): Omit<StylePickerOptions, 'target'> {
@@ -27,6 +27,7 @@ function readAttributes(element: Element): Omit<StylePickerOptions, 'target'> {
   return {
     artStyle: read('art-style') as StylePickerOptions['artStyle'],
     shape: read('shape') as StylePickerOptions['shape'],
+    doodle: read('doodle'),
     material: read('material') as StylePickerOptions['material'],
     color: read('color'),
     preview: readFlag(element.getAttribute('preview')),

@@ -31,6 +31,8 @@ interface RigInput {
   look: Vector | null
   /** Finger position on the body in body units, or `null` when released. */
   press: Vector | null
+  /** Stand upright and hold the breath, so that a hand can work on the body. */
+  still?: boolean
   /** Show each state as a still pose. */
   reduced: boolean
   /** Enlarge the eyes and the antenna so they survive small sizes. */
@@ -203,6 +205,7 @@ class Rig {
   #breathPhase = 0
   #lift = 0
   #rise = 0
+  #still = new Spring(0, motion(0.16))
 
   // Face
   #yaw = new Spring(0, motion(0.24, 0.1))
@@ -458,6 +461,53 @@ class Rig {
     }
   }
 
+  /** Come up from the floor, with an antenna that still has to grow. */
+  arise() {
+    if (this.#input.reduced) {
+      return
+    }
+
+    this.#fold.value = 1
+    this.#fold.motion = UNFOLDING
+    this.#wireLength.value = 0
+    this.#pomRadius.value = 0
+    this.#crown()
+    this.#floatX.value = this.#floatX.target
+    this.#floatY.value = this.#floatY.target
+    this.#pomAnchor = this.#anchor()
+    this.#blinkAt = this.#time
+    this.#write()
+  }
+
+  /**
+   * Take on a figure that a hand made out of the present one. It takes its place at once, and all that has
+   * not changed stays where it is. `push` makes the body wobble.
+   */
+  reshape(figure: Figure, push = 1) {
+    if (figure === this.#figure && !this.#next) {
+      return
+    }
+
+    this.#wear(figure)
+    this.#input = { ...this.#input, figure }
+    this.#aim()
+
+    const face = [this.#faceY, this.#faceWidth, this.#faceHeight, this.#faceEyes]
+
+    for (const spring of [this.#top, this.#base, ...face, ...this.#places]) {
+      spring.value = spring.target
+      spring.velocity = 0
+    }
+
+    const [x] = deform(this.pose.body, this.#places[0]!.value, this.#top.value)
+    this.#floatX.shift(x - this.#crownX)
+    this.#crownX = x
+    this.#crownSpeed = 0
+    this.#squash.velocity -= 1.5 * push
+    this.#puff.velocity += 2.4 * push
+    this.#write()
+  }
+
   /** Brush the coat from one point to another, in body units. */
   brush(from: Vector, to: Vector) {
     const dx = to.x - from.x
@@ -500,7 +550,7 @@ class Rig {
     yield* this.#places
     yield* [this.#tilt, this.#sway, this.#width, this.#height, this.#dip, this.#squash, this.#breath]
     yield* [this.#yaw, this.#pitch, this.#roll, this.#turnX, this.#turnY, this.#joy]
-    yield* [this.#puff, this.#lay, this.#exposure, this.#lagX, this.#lagY, this.#press]
+    yield* [this.#puff, this.#lay, this.#exposure, this.#lagX, this.#lagY, this.#press, this.#still]
     yield* Object.values(this.#loops)
     yield* this.#angles
     yield* [this.#wireX, this.#wireY, this.#wireLength, this.#wireRadius, this.#attach]
@@ -771,6 +821,7 @@ class Rig {
     }
 
     this.#press.target = press ? 1 : 0
+    this.#still.target = this.#input.still ? 1 : 0
 
     if (press) {
       this.#pressX = press.x
@@ -971,21 +1022,25 @@ class Rig {
   #crown() {
     const { body } = this.pose
     const press = Math.max(0, this.#press.value)
-    const breath = this.#breath.value * Math.sin(this.#breathPhase)
+
+    // A hand that works on the body only leaves a dent.
+    const free = 1 - clamp(this.#still.value)
+    const push = press * free
+    const breath = this.#breath.value * Math.sin(this.#breathPhase) * free
     const stretch = 1 + this.#squash.value + breath + clamp(this.#rise * 0.03, -0.05, 0.07)
-    const pressed = 1 - 0.2 * press
+    const pressed = 1 - 0.2 * push
     const fold = this.#fold.value
     body.x = 0
     body.y = -this.#lift
-    body.roll = this.#tilt.value * 0.45 + this.#sway.value * 0.35 - this.#pressX * press * 0.05
-    body.lean = this.#tilt.value * 0.4 + this.#sway.value * 0.5 - this.#pressX * press * 0.04
-    body.bend = this.#sway.value * 0.12 + this.#turnX.value * 0.0006
+    body.roll = (this.#tilt.value * 0.45 + this.#sway.value * 0.35) * free - this.#pressX * push * 0.05
+    body.lean = (this.#tilt.value * 0.4 + this.#sway.value * 0.5) * free - this.#pressX * push * 0.04
+    body.bend = (this.#sway.value * 0.12 + this.#turnX.value * 0.0006) * free
     body.dip = this.#dip.value
     body.sx =
-      ((this.#width.value * (1 + 0.12 * press)) / Math.sqrt(Math.max(0.5, stretch))) * (1 + 0.1 * fold)
+      ((this.#width.value * (1 + 0.12 * push)) / Math.sqrt(Math.max(0.5, stretch))) * (1 + 0.1 * fold)
     body.sy = this.#height.value * stretch * pressed * (1 - FOLD * fold)
-    body.turnX = Math.sin(this.#turnX.value * DEGREE) * 0.3
-    body.turnY = -Math.sin(this.#turnY.value * DEGREE) * 0.24
+    body.turnX = Math.sin(this.#turnX.value * DEGREE) * 0.3 * free
+    body.turnY = -Math.sin(this.#turnY.value * DEGREE) * 0.24 * free
 
     const [crown, ridge] = this.#places as [Spring, Spring]
     const [x, y] = deform(body, crown.value, this.#top.value)

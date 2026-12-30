@@ -1,9 +1,14 @@
-import { createDoodleForm } from './doodle/form.js'
+import { shapeClay } from './doodle/form.js'
+import { decodeDoodle } from './doodle/recipe.js'
+import { sculptSlowly } from './doodle/sculpt.js'
+import { finish } from './doodle/work.js'
 import { RecentCache } from './gl/cache.js'
 import { LOOKS } from './looks.js'
 import { MATERIALS, isAgentMaterial } from './materials.js'
 import { FORMS, isAgentShape } from './shapes.js'
 import { isAgentArtStyle } from './styles.js'
+import type { Sculpture } from './doodle/sculpt.js'
+import type { Work } from './doodle/work.js'
 import type { Look } from './looks.js'
 import type { AgentMaterial, Material } from './materials.js'
 import type { AgentShape, Form } from './shapes.js'
@@ -25,10 +30,12 @@ type Figure = Readonly<Form> &
     readonly look: Look | null
   }
 
-/** What was made of one drawing. */
+/** What was made of one saved drawing. */
 interface Drawing {
+  /** The clay, or `null` when the text holds no drawing. */
+  clay?: Sculpture | null
   /** Forms by the extra radius of the material. They take much longer to make than figures. */
-  forms: Map<number, Form | null>
+  forms: Map<number, Form>
   figures: Map<string, Figure>
 }
 
@@ -46,19 +53,40 @@ function openDrawing(doodle: string): Drawing {
   }))
 }
 
-/** Make the form of a drawing for a material, or `null` when the text holds none. */
-function formDoodle(doodle: string, material: AgentMaterial): Form | null {
+/** Sculpt a saved drawing with some pauses. The result is `null` when the text holds none. */
+function* sculptDoodle(doodle: string): Work<Sculpture | null> {
+  const drawing = openDrawing(doodle)
+
+  if (drawing.clay === undefined) {
+    const recipe = decodeDoodle(doodle)
+    const clay = recipe && (yield* sculptSlowly(recipe))
+    drawing.clay = clay
+  }
+
+  return drawing.clay
+}
+
+/**
+ * Make the form of a drawing for a material, or `null` when the text holds none. This takes up to a
+ * quarter of a second, so it pauses many times.
+ */
+function* formDoodle(doodle: string, material: AgentMaterial): Work<Form | null> {
   const { forms } = openDrawing(doodle)
+  const clay = yield* sculptDoodle(doodle)
+
+  if (!clay) {
+    return null
+  }
 
   // Two sizes are enough, because every other one takes as long again.
   const swell = MATERIALS[material].swell > 0.04 ? BARE : 0
   const known = forms.get(swell)
 
-  if (known !== undefined) {
+  if (known) {
     return known
   }
 
-  const form = createDoodleForm(doodle, swell)
+  const form = yield* shapeClay(clay, swell)
   forms.set(swell, form)
 
   return form
@@ -74,9 +102,19 @@ function createFigure(
   artStyle: AgentArtStyle = 'original',
   doodle?: string,
 ): Figure {
+  return finish(createFigureSlowly(shape, material, artStyle, doodle))
+}
+
+/** Do the work of `createFigure`. A new drawing takes many pauses, and everything else none. */
+function* createFigureSlowly(
+  shape: AgentShape = 'round',
+  material: AgentMaterial = 'fur',
+  artStyle: AgentArtStyle = 'original',
+  doodle?: string,
+): Work<Figure> {
   const look = artStyle === 'original' ? null : LOOKS[artStyle]
   const made = look?.material ?? material
-  const drawn = doodle ? formDoodle(doodle, made) : null
+  const drawn = doodle ? yield* formDoodle(doodle, made) : null
   const known = drawn ? openDrawing(doodle!).figures : figures
   const key = `${shape} ${made} ${artStyle}`
   const same = known.get(key)
@@ -104,7 +142,17 @@ function createFigure(
 
 /** Read options that may hold anything. Unknown values give the default. */
 function resolveFigure(shape: unknown, material: unknown, artStyle: unknown, doodle?: unknown): Figure {
-  return createFigure(
+  return finish(resolveFigureSlowly(shape, material, artStyle, doodle))
+}
+
+/** Do the work of `resolveFigure`, with pauses for a new drawing. */
+function resolveFigureSlowly(
+  shape: unknown,
+  material: unknown,
+  artStyle: unknown,
+  doodle?: unknown,
+): Work<Figure> {
+  return createFigureSlowly(
     isAgentShape(shape) ? shape : undefined,
     isAgentMaterial(material) ? material : undefined,
     isAgentArtStyle(artStyle) ? artStyle : undefined,
@@ -112,5 +160,5 @@ function resolveFigure(shape: unknown, material: unknown, artStyle: unknown, doo
   )
 }
 
-export { createFigure, resolveFigure }
+export { createFigure, resolveFigure, resolveFigureSlowly, sculptDoodle }
 export type { Figure }

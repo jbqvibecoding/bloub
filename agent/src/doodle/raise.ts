@@ -163,6 +163,20 @@ function isHollow({ points }: Line) {
   return areaOf(points) < (right - left) * (top - bottom) * 0.5
 }
 
+/** Whether two closed lines are about as large and as high as each other, side by side, as ears are. */
+function isPair(a: Line, b: Line) {
+  const [left, bottom, right, top] = boxOf(a.points)
+  const [x0, y0, x1, y1] = boxOf(b.points)
+  const [size, other] = [sizeOf(a.points), sizeOf(b.points)]
+  const width = Math.min(right - left, x1 - x0)
+
+  return (
+    Math.max(size, other) < Math.min(size, other) * 1.5 &&
+    Math.abs(bottom + top - y0 - y1) < size + other &&
+    Math.abs(left + right - x0 - x1) / 2 > width * 0.9
+  )
+}
+
 /**
  * Pick the line that becomes the body and gets the face: the one under a head of hair, else the middle
  * of a flower, else the highest of the big closed shapes, else the longest line.
@@ -199,13 +213,16 @@ function findBody(lines: readonly Line[]) {
   const [, low, , high] = boxOf(bulk.points)
 
   // The tail of a fish is as high as the fish, but it is no head.
-  return heads
-    .filter((line) => {
-      const [, bottom, , top] = boxOf(line.points)
+  const tops = heads.filter((line) => {
+    const [, bottom, , top] = boxOf(line.points)
 
-      return line === bulk || (bottom + top) / 2 > low + (high - low) * 0.78
-    })
-    .reduce((best, line) => (boxOf(line.points)[3] > boxOf(best.points)[3] ? line : best))
+    return line !== bulk && (bottom + top) / 2 > low + (high - low) * 0.78
+  })
+
+  // Large ears are no heads either. The original takes the first one for the face.
+  return tops
+    .filter((line) => !tops.some((other) => other !== line && isPair(line, other)))
+    .reduce((best, line) => (boxOf(line.points)[3] > boxOf(best.points)[3] ? line : best), bulk)
 }
 
 /** Change colors that would not show. */

@@ -362,9 +362,9 @@ function join(points: readonly Place[], isClosed: boolean, lumps: readonly Lump[
   return points.map(([u, v]): Place => [u + dx, v + dy])
 }
 
-/** Pull a limb out of the body along a path. A second leg gets as thick as the first one. */
-function createLimb(path: readonly Place[], body: Lump, limbs: readonly Limb[]): Limb {
-  const [left, bottom, right, top] = body.bounds
+/** Radius of a limb. A longer one gets thinner, and a second leg is as thick as the first one. */
+function sizeLimb(path: readonly Place[], { bounds }: Lump, limbs: readonly Limb[]): number {
+  const [left, bottom, right, top] = bounds
   const size = Math.max(right - left, top - bottom)
 
   function isLeg(line: readonly Place[]) {
@@ -372,7 +372,13 @@ function createLimb(path: readonly Place[], body: Lump, limbs: readonly Limb[]):
   }
 
   const twin = isLeg(path) ? limbs.find((limb) => isLeg(limb.path)) : undefined
-  const radius = twin ? twin.radius : (size * 0.12) / Math.sqrt(1 + lengthOf(path) / size)
+
+  return twin ? twin.radius : (size * 0.12) / Math.sqrt(1 + lengthOf(path) / size)
+}
+
+/** Pull a limb out of the body along a path. A second leg gets as thick as the first one. */
+function createLimb(path: readonly Place[], body: Lump, limbs: readonly Limb[]): Limb {
+  const radius = sizeLimb(path, body, limbs)
   const tip = radius * 0.72
   const [x0, y0, x1, y1] = boxOf(path)
   const margin = radius * 1.5
@@ -508,5 +514,15 @@ function heightOf(lump: Lump, x: number, y: number) {
   return lump.kind === 'cushion' ? lump.surface(x, y) : heightAlong(lump.path, lump.radius, x, y)
 }
 
-export { LINE, createBodySolid, createCoil, createCushion, createLimb, heightAlong, heightOf, join }
+export {
+  LINE,
+  createBodySolid,
+  createCoil,
+  createCushion,
+  createLimb,
+  heightAlong,
+  heightOf,
+  join,
+  sizeLimb,
+}
 export type { Coil, Cushion, Glimpse, Limb, Lump, Solid }

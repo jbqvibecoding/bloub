@@ -252,6 +252,44 @@ describe('Rig', () => {
     expect(rig.pose.body.sy).toBeGreaterThan(0.95)
   })
 
+  it('comes up from the floor and grows its antenna', () => {
+    const rig = new Rig(input('idle'))
+    rig.arise()
+    expect(rig.pose.body.sy).toBeLessThan(0.7)
+    expect(rig.pose.wires[STALK]!.length).toBeLessThan(0.01)
+    run(rig, 1.5, input('idle'))
+    expect(rig.pose.body.sy).toBeCloseTo(1, 1)
+    expect(rig.pose.wires[STALK]!.length).toBeGreaterThan(0.3)
+
+    // A still pose has nothing to come up from.
+    const still = new Rig(input('idle', { reduced: true }))
+    still.arise()
+    expect(still.pose.body.sy).toBeCloseTo(1, 1)
+  })
+
+  it('takes on the work of a hand at once, with a wobble', () => {
+    const rig = new Rig(input('idle'))
+    run(rig, 1, input('idle'))
+    const figure = createFigure('triangle')
+    rig.reshape(figure)
+    expect(rig.pose.figure).toBe(figure)
+    expect(rig.pose.body.sy).toBeGreaterThan(0.9)
+    const heights: number[] = []
+    run(rig, 0.6, input('idle', { figure }), ({ body }) => heights.push(body.sy))
+    expect(Math.min(...heights)).toBeLessThan(0.98)
+    expect(heights.at(-1)).toBeCloseTo(1, 1)
+  })
+
+  it('holds still for a hand that works on it', () => {
+    const rig = new Rig(input('working'))
+    const work = input('working', { still: true, press: { x: 0.4, y: 0 }, look: { x: 1, y: 0 } })
+    run(rig, 1, work)
+    run(rig, 2, work, ({ body }) => {
+      expect(Math.abs(body.roll) + Math.abs(body.lean) + Math.abs(body.turnX)).toBeLessThan(0.01)
+      expect(Math.abs(body.sx - 1)).toBeLessThan(0.03)
+    })
+  })
+
   it('never jumps when states and looks change at any moment', () => {
     const rig = new Rig(input('idle'))
     let last = landmarks(rig.pose)

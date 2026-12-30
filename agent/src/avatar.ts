@@ -1,7 +1,8 @@
 import { clamp } from '@meowsora/bloub-core/internal'
 import { observeWidth, subscribeFrames } from '@meowsora/bloub-core/runtime'
 import { pickPalette } from './coats.js'
-import { resolveFigure } from './figure.js'
+import { continueWork } from './doodle/work.js'
+import { resolveFigure, resolveFigureSlowly } from './figure.js'
 import { frameFull } from './flat.js'
 import { copyPicture, opticsFor, paintPose, renderPose } from './picture.js'
 import { Rig } from './rig.js'
@@ -9,6 +10,7 @@ import { joinShared, shared } from './shared.js'
 import { STATES, isAgentState } from './states.js'
 import { reaches, touchArea, touches } from './touch.js'
 import type { Coat, CoatId } from './coats.js'
+import type { Work } from './doodle/work.js'
 import type { Figure } from './figure.js'
 import type { FurRenderer } from './gl/renderer.js'
 import type { Look } from './looks.js'
@@ -33,6 +35,11 @@ interface AgentAvatarOptions {
   progress?: number | null | undefined
   /** Outline of the body. Defaults to `round`. */
   shape?: AgentShape | undefined
+  /**
+   * A drawing that becomes the body and replaces `shape`, as the text that `createDoodlePad` gives. A
+   * link to a drawing made with claymation works as well. Any other text is ignored.
+   */
+  doodle?: string | undefined
   /**
    * What the character is made of. Defaults to `fur`. Art styles that are a material themselves, such
    * as `knit`, replace it.
@@ -82,6 +89,9 @@ const FADE = 0.16
 /** Seconds without pointer movement before the eyes wander again. */
 const BOREDOM = 3.5
 
+/** Milliseconds per frame for turning a drawing into a body. */
+const SLICE = 6
+
 const CALM: ReadonlySet<AgentState> = new Set(['idle', 'asking', 'notify', 'success', 'failed', 'asleep'])
 
 const pointer = {
@@ -128,6 +138,10 @@ class AgentAvatar {
   #rig: Rig
   /** The figure that the options ask for. The rig receives it once it can be drawn. */
   #figure: Figure
+  /** Makes the next figure while the avatar still shows this one. */
+  #work: Work<Figure> | null = null
+  /** What the latest figure was made from. */
+  #wish = ''
   #input: RigInput
   /** Colors by art style, because the body wears the old one for the first half of a change. */
   #palettes = new Map<Look | null, ReturnType<typeof pickPalette>>()
@@ -170,7 +184,7 @@ class AgentAvatar {
 
     this.#context = context
     this.#media = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
-    this.#figure = resolveFigure(options.shape, options.material, options.artStyle)
+    this.#figure = resolveFigure(options.shape, options.material, options.artStyle, options.doodle)
     this.#input = {
       figure: this.#figure,
       state: 'idle',
@@ -230,7 +244,8 @@ class AgentAvatar {
 
   /**
    * Edge of the area that reacts to clicks, as pairs of x and y. They run clockwise from 0 at the top
-   * left of the canvas to 1 at the bottom right. A new shape, material or art style gives a new array.
+   * left of the canvas to 1 at the bottom right. A new shape, drawing, material or art style gives a new
+   * array.
    */
   get outline(): readonly number[] {
     return touchArea(this.#figure).outline
@@ -319,9 +334,8 @@ class AgentAvatar {
   }
 
   #read() {
-    const { state, progress, shape, material, artStyle, size, motion = 'auto' } = this.#options
-    const { ariaLabel, interactive } = this.#options
-    this.#figure = resolveFigure(shape, material, artStyle)
+    const { state, progress, size, motion = 'auto', ariaLabel, interactive } = this.#options
+    this.#plan()
     this.#palettes.clear()
     this.#input.state = isAgentState(state) ? state : 'idle'
     this.#input.progress =
@@ -340,6 +354,28 @@ class AgentAvatar {
       this.canvas.setAttribute('aria-description', `${Math.round(this.#input.progress * 100)}%`)
     } else {
       this.canvas.removeAttribute('aria-description')
+    }
+  }
+
+  /** Make the figure that the options ask for. A new drawing takes some frames. */
+  #plan() {
+    const { shape, material, artStyle, doodle } = this.#options
+    const wish = JSON.stringify([shape, material, artStyle, doodle])
+
+    if (wish !== this.#wish) {
+      this.#wish = wish
+      this.#work = resolveFigureSlowly(shape, material, artStyle, doodle)
+      this.#sculpt(this.#rate > 0 ? 0 : Infinity)
+    }
+  }
+
+  /** Go on with a new figure for some milliseconds. */
+  #sculpt(milliseconds: number) {
+    const done = this.#work && continueWork(this.#work, milliseconds)
+
+    if (done) {
+      this.#figure = done.result
+      this.#work = null
     }
   }
 
@@ -457,6 +493,7 @@ class AgentAvatar {
 
     this.#time = ms
     this.#lively -= seconds
+    this.#sculpt(SLICE)
     this.#dress()
 
     if (this.#stopPointer) {

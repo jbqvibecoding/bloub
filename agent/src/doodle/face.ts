@@ -6,6 +6,7 @@ import { STICKERS } from './stickers.js'
 import { areaOf, boxOf } from './strokes.js'
 import type { Cushion, Lump } from './lumps.js'
 import type { StickerStep } from './recipe.js'
+import type { StickerShape } from './stickers.js'
 import type { Swell } from './swell.js'
 
 /** Round place on the clay. */
@@ -615,20 +616,32 @@ function readDrawnFace(first: Lump, lumps: readonly Lump[]): DrawnFace {
   }
 }
 
+/** Find round things that belong to a sticker on the paper. They are given as x, y and radius. */
+function placeSpots({ at, size, turn }: StickerStep, spots: StickerShape['eyes'] = []): Spot[] {
+  const cos = Math.cos(turn)
+  const sin = Math.sin(turn)
+
+  return spots.map(([x, y, r]) => ({
+    x: at[0] + (x * cos - y * sin) * size,
+    y: at[1] + (x * sin + y * cos) * size,
+    r: r * size,
+  }))
+}
+
 /** Read the eyes from the sticker box. */
 function readStickerEyes(stickers: readonly StickerStep[]) {
-  return stickers
-    .flatMap(({ sticker, at, size, turn }): Spot[] => {
-      const cos = Math.cos(turn)
-      const sin = Math.sin(turn)
+  return stickers.flatMap((step) => placeSpots(step, STICKERS[step.sticker].eyes)).sort((a, b) => a.x - b.x)
+}
 
-      return (STICKERS[sticker].eyes ?? []).map(([x, y, r]) => ({
-        x: at[0] + (x * cos - y * sin) * size,
-        y: at[1] + (x * sin + y * cos) * size,
-        r: r * size,
-      }))
-    })
-    .sort((a, b) => a.x - b.x)
+/** How far an eye can look before it leaves the rim of the glasses in front of it. */
+function measureRim(stickers: readonly StickerStep[], { x, y }: Spot) {
+  return min(
+    Infinity,
+    ...stickers
+      .flatMap((step) => placeSpots(step, STICKERS[step.sticker].rims))
+      .map((rim) => rim.r - hypot(rim.x - x, rim.y - y))
+      .filter((room) => room > 0),
+  )
 }
 
 /** Read the mouth from the sticker box that was put on last. */
@@ -830,5 +843,5 @@ function fitEyes(eyes: readonly DrawnEye[], usual: number): readonly DrawnEye[] 
   }))
 }
 
-export { findFace, planFace }
+export { findFace, measureRim, planFace }
 export type { DrawnEye, FacePlan, Spot }

@@ -1,12 +1,16 @@
 import { AgentAvatar } from './avatar.js'
 import { pickPalette } from './coats.js'
-import { resolveFigure } from './figure.js'
+import { addStyles, create } from './dom.js'
+import { continueWork, finish } from './doodle/work.js'
+import { resolveFigureSlowly } from './figure.js'
 import { PICKER_CSS } from './picker-css.js'
 import { copyPicture, opticsFor, paintPose, renderPose } from './picture.js'
 import { Rig } from './rig.js'
 import { joinShared, shared } from './shared.js'
 import { ART_STYLES, ART_STYLE_IDS, isAgentArtStyle } from './styles.js'
 import type { AgentAvatarOptions } from './avatar.js'
+import type { Work } from './doodle/work.js'
+import type { Figure } from './figure.js'
 import type { FurRenderer } from './gl/renderer.js'
 import type { AgentArtStyle } from './styles.js'
 
@@ -39,6 +43,8 @@ interface StylePickerOptions {
   artStyle?: AgentArtStyle | undefined
   /** Outline of the avatar in the pictures. Defaults to `round`. */
   shape?: AgentAvatarOptions['shape']
+  /** A saved drawing that replaces the shape in the pictures. */
+  doodle?: AgentAvatarOptions['doodle']
   /** What the avatar in the pictures is made of. Defaults to `fur`. */
   material?: AgentAvatarOptions['material']
   /** Color of the avatar in the pictures. Each style shows its own colors when omitted. */
@@ -112,6 +118,9 @@ const AHEAD = '240px 0px'
 /** Number of pictures whose shaders the browser builds at the same time. */
 const AT_ONCE = 6
 
+/** Milliseconds per frame for turning a drawing into a body. */
+const SLICE = 8
+
 /** Fill in the English texts. Labels can arrive from a native app as JSON, where `null` means none. */
 function readTexts(labels: StylePickerOptions['labels']): Texts {
   const texts = { ...LABELS }
@@ -129,18 +138,6 @@ function simplify(text: string) {
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '')
-}
-
-function create<Tag extends keyof HTMLElementTagNameMap>(
-  tag: Tag,
-  className: string,
-  ...children: Node[]
-): HTMLElementTagNameMap[Tag] {
-  const element = document.createElement(tag)
-  element.className = className
-  element.append(...children)
-
-  return element
 }
 
 /** Show a name that may wrap at its marks. Older versions of Safari know the element, but not the mark. */
@@ -192,20 +189,6 @@ function createGroup(id: Group['id'], cards: readonly Card[]): Group {
   element.setAttribute('aria-labelledby', id)
 
   return { id, element, heading, cards }
-}
-
-function addStyles(root: ShadowRoot) {
-  try {
-    // A strict content security policy forbids style elements, but not this.
-    const sheet = new CSSStyleSheet()
-    sheet.replaceSync(PICKER_CSS)
-    root.adoptedStyleSheets = [sheet]
-  } catch {
-    // Safari learned it with version 16.4.
-    const style = create('style', '')
-    style.textContent = PICKER_CSS
-    root.append(style)
-  }
 }
 
 /** Find the card that an arrow key leads to. `Home` and `End` lead to the first and the last one. */
@@ -266,6 +249,8 @@ class Picker implements StylePicker {
   /** Everything that all pictures depend on. */
   #look = ''
   #density = 1
+  /** Turns a drawing into the body of the next picture. */
+  #work: Work<Figure> | null = null
   #frame = 0
   #retry = 0
   #sight: IntersectionObserver | null = null
@@ -277,7 +262,7 @@ class Picker implements StylePicker {
     const root = this.element.attachShadow({ mode: 'open' })
     const pick = (group: string) => this.#cards.filter(({ id }) => ART_STYLES[id].group === group)
     this.#groups = GROUPS.map((group) => createGroup(group, pick(group)))
-    addStyles(root)
+    addStyles(root, PICKER_CSS)
     root.append(
       create('div', 'top', this.#bot, create('div', 'now', this.#title, this.#search)),
       this.#status,
@@ -390,8 +375,8 @@ class Picker implements StylePicker {
 
   /** Show the chosen style on the moving avatar. */
   #show() {
-    const { shape, material, color } = this.#options
-    const look = { shape, material, color, artStyle: this.#chosen }
+    const { shape, doodle, material, color } = this.#options
+    const look = { shape, doodle, material, color, artStyle: this.#chosen }
 
     if (this.#avatar) {
       this.#avatar.update(look)
@@ -533,10 +518,28 @@ class Picker implements StylePicker {
 
   /** Notice a new look of the avatar or another density of the screen. */
   #measure = () => {
-    const { shape, material, color } = this.#options
+    const { shape, doodle, material, color } = this.#options
     this.#density = Math.min(3, window.devicePixelRatio || 1)
-    this.#look = JSON.stringify([shape, material, color, this.#density])
+    this.#look = JSON.stringify([shape, doodle, material, color, this.#density])
     this.#schedule()
+  }
+
+  #figureOf(id: AgentArtStyle): Work<Figure> {
+    const { shape, doodle, material } = this.#options
+
+    return resolveFigureSlowly(shape, material, id, doodle)
+  }
+
+  /** Whether the body of a style still has to be made. A drawing takes some frames, and only once. */
+  #isBusy(id: AgentArtStyle) {
+    if (this.#work && !continueWork(this.#work, SLICE)) {
+      return true
+    }
+
+    const work = this.#figureOf(id)
+    this.#work = continueWork(work, SLICE) ? null : work
+
+    return this.#work !== null
   }
 
   #listWaiting() {
@@ -552,13 +555,17 @@ class Picker implements StylePicker {
   /** Draw one missing picture per frame, so the page stays responsive. */
   #drawNext = () => {
     this.#frame = 0
-    const { shape, material } = this.#options
     const renderer = shared.pool.get()
+    const next = this.#listWaiting().slice(0, AT_ONCE)
+
+    if (next.some(({ id }) => this.#isBusy(id))) {
+      this.#schedule()
+
+      return
+    }
 
     // Ask for several of them. The browser builds their shaders side by side in the background.
-    const [ready] = this.#listWaiting()
-      .slice(0, AT_ONCE)
-      .filter(({ id }) => renderer?.prepare(resolveFigure(shape, material, id)) ?? true)
+    const [ready] = next.filter(({ id }) => renderer?.prepare(finish(this.#figureOf(id))) ?? true)
 
     if (ready) {
       this.#draw(ready, renderer)
@@ -591,11 +598,11 @@ class Picker implements StylePicker {
   }
 
   #draw(card: Card, renderer: FurRenderer | null) {
-    const { shape, material, color } = this.#options
+    const { color } = this.#options
     const { canvas, size: displaySize } = card
     const context = canvas.getContext('2d')
     const size = Math.round(displaySize * this.#density)
-    const figure = resolveFigure(shape, material, card.id)
+    const figure = finish(this.#figureOf(card.id))
     const palette = pickPalette(figure.look, color)
     const { pose } = new Rig({
       figure,

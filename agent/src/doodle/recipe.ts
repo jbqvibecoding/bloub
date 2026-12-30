@@ -119,7 +119,8 @@ function findCrayon(color: number): Crayon | undefined {
 }
 
 /** Write a drawing as a short text for a setting, a database or a link. */
-function encodeDoodle({ seed, steps }: Doodle): string {
+function encodeDoodle({ seed, steps: all }: Doodle): string {
+  const steps = all.slice(0, MOST_STEPS)
   const bytes = [seed & 255, steps.length]
 
   function addPair(a: number, b: number) {

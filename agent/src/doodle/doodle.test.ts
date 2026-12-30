@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFigure, resolveFigure } from '../figure.js'
-import { SKIN_STRIDE, createSkin, growFur } from '../body.js'
+import { GROUND, SKIN_STRIDE, createSkin, growFur } from '../body.js'
 import { BASE, SHAPE_IDS } from '../shapes.js'
 import { touches } from '../touch.js'
 import { MOST_STEPS, decodeDoodle, encodeDoodle } from './recipe.js'
@@ -11,6 +11,7 @@ import { sculpt } from './sculpt.js'
 import { SKETCH_IDS, drawSketch } from './sketches.js'
 import { SAVED_STICKERS, STICKER_IDS } from './stickers.js'
 import { isClosed } from './strokes.js'
+import { line, ring } from '../../../tests/helpers/drawing.js'
 import type { Crayon } from './crayons.js'
 import type { Doodle, Step, StickerStep } from './recipe.js'
 import type { Ink } from './raise.js'
@@ -23,24 +24,6 @@ const SHARED_LINK =
 
 function ink(points: readonly Place[], crayon: Crayon = 'main', width = 1): Ink {
   return { points, crayon, width }
-}
-
-/** A circle, or a part of one. */
-function ring(x: number, y: number, radius: number, share = 1): Place[] {
-  return Array.from({ length: 49 }, (_, i) => {
-    const angle = (i / 48) * share * Math.PI * 2
-
-    return [x + Math.sin(angle) * radius, y + Math.cos(angle) * radius]
-  })
-}
-
-/** A line from place to place, as a steady hand draws it. */
-function line(...stops: Place[]): Place[] {
-  return stops.flatMap(([x, y], i) => {
-    const [u, v] = stops[i + 1] ?? [x, y]
-
-    return Array.from({ length: 10 }, (_, k): Place => [x + ((u - x) * k) / 10, y + ((v - y) * k) / 10])
-  })
 }
 
 function dot(x: number, y: number, crayon: Crayon = 'liquorice') {
@@ -238,8 +221,9 @@ describe('createDoodleForm', () => {
     const low = toPlace(Math.max(...rows)) + form.y
     const high = toPlace(Math.floor(Math.min(...rows))) + form.y
 
-    // It stands on the floor and is about as large as the others.
-    expect(Math.abs(low - BASE)).toBeLessThan(0.05)
+    // It stands on the floor, or with thin legs in the middle of its shadow, and is about as large as the others.
+    expect(low).toBeGreaterThan(BASE - 0.05)
+    expect(low).toBeLessThan(GROUND + 0.02)
     expect(low - high).toBeLessThan(1.86)
     expect(form.top).toBeGreaterThan(high - 0.02)
 

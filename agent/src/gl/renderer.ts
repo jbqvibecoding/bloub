@@ -268,6 +268,12 @@ class FurRenderer {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
 
+  /** Give back the memory of a large picture. The next one makes room for itself. */
+  shrink() {
+    this.canvas.width = 1
+    this.canvas.height = 1
+  }
+
   /** Release the graphics context. */
   dispose() {
     this.#gl.getExtension('WEBGL_lose_context')?.loseContext()

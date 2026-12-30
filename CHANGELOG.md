@@ -7,6 +7,7 @@
 - The repository now includes an [avatar for personal agents](./agent/README.md) with ten states, such as listening, working and asking for approval. Use it on the web or through the packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. Build it from the repository, because it is not published to npm.
 - The agent avatar comes in 12 [shapes](./agent/README.md#shapes-and-materials), such as a cloud, a ghost or an octopus, and in 6 materials: fur, plush, curls, velvet, clay and jelly. Combine them freely with any color. The icon command redraws the app, menu bar and tray icons in the same look.
 - `artStyle` redraws the agent avatar in one of 91 [art styles](./agent/README.md#art-styles). 80 of them are known from games and crafts, such as country pixels, a rubber hose cartoon or white test panels, and 11 are general techniques, such as voxels or watercolor. Every package includes a searchable list with pictures, so people can choose one in the settings of your app.
+- People can [draw their own agent avatar](./agent/README.md#draw-your-own). `createDoodlePad` and `<agent-doodle-pad>` turn lines into a body that has every state, material and art style. They can press and pull it like clay, add stickers and letters, and save it as a picture or a short film. The `doodle` option shows the drawing everywhere else.
 
 ### Framework compatibility
 

@@ -1,19 +1,26 @@
 import { eyePoses } from '@meowsora/bloub-core/internal'
-import { DEPTH } from '../body.js'
+import { DEPTH, GROUND } from '../body.js'
 import { BASE, GIRTH, SAMPLES } from '../shapes.js'
+import { measureRim } from './face.js'
 import { heightAlong, heightOf } from './lumps.js'
-import { decodeDoodle } from './recipe.js'
 import { resample } from './patches.js'
-import { CELL, RELIEF_SIZE, createRelief, toCell, toPlace } from './relief.js'
-import { sculpt } from './sculpt.js'
+import { decodeDoodle } from './recipe.js'
+import { CELL, RELIEF_SIZE, createReliefSlowly, toCell, toPlace } from './relief.js'
+import { sculptSlowly } from './sculpt.js'
+import { finish } from './work.js'
 import type { EyeChange, Face, Form } from '../shapes.js'
 import type { DrawnEye } from './face.js'
 import type { Loop, Mapping, Relief } from './relief.js'
 import type { Sculpture } from './sculpt.js'
+import type { Work } from './work.js'
 
 /** Largest size of a drawing, in body units. It is about that of the other bodies. */
 const WIDTH = 2.3
 const HEIGHT = 1.82
+
+/** Middle of the shadow, and the least that hair adds to the sole of a foot, in body units. */
+const SHADOW = GROUND + 0.015
+const SOLE = 0.03
 
 /** Radius of a circle that covers as much as an eye at rest, in body units. */
 const EYE = 0.151
@@ -196,15 +203,16 @@ function placeFace(clay: Sculpture, relief: Relief, { x, y, scale }: Mapping, ce
   const size = max(sizeEye(first, scale), sizeEye(last, scale))
   const turn = atan2(first.y - last.y, last.x - first.x)
 
-  // The eyes stay on their head, or inside of their white.
+  // The eyes stay on their head, inside of their white, and behind their glasses.
   let across = Infinity
   let along = Infinity
 
   for (const eye of [first, last] as const) {
-    const { white } = eye as DrawnEye
-    const [left, right, up, down] = white
-      ? [white, white, white, white]
-      : (measureHead(clay, eye).map((way) => way - 0.05 / scale) as [number, number, number, number])
+    const ring = min(eye.white ?? Infinity, measureRim(clay.stickers, eye))
+    const [left, right, up, down] =
+      ring < Infinity
+        ? [ring, ring, ring, ring]
+        : (measureHead(clay, eye).map((way) => way - 0.05 / scale) as [number, number, number, number])
     across = min(across, eye === first ? left : Infinity, eye === last ? right : Infinity)
     along = min(along, up, down)
   }
@@ -247,24 +255,28 @@ function placeFace(clay: Sculpture, relief: Relief, { x, y, scale }: Mapping, ce
 function createDoodleForm(text: string, swell = 0): Form | null {
   const doodle = decodeDoodle(text)
 
-  if (!doodle) {
-    return null
-  }
+  return doodle && finish(shapeClay(finish(sculptSlowly(doodle)), swell))
+}
 
-  const clay = sculpt(doodle)
+/** Turn a drawing in clay into the form of a body, with many pauses. */
+function* shapeClay(clay: Sculpture, swell = 0): Work<Form> {
   const [left, bottom, right, top] = clay.bounds
   const mapping: Mapping = {
     x: (left + right) / 2,
     y: (bottom + top) / 2,
     scale: min((WIDTH + swell * 2) / (right - left), (HEIGHT + swell * 2) / (top - bottom)),
   }
-  const y = BASE + swell - ((top - bottom) / 2) * mapping.scale
-  const relief = createRelief(clay, mapping)
+  const relief = yield* createReliefSlowly(clay, mapping)
+  yield
+  const { middle, half } = findFoot(relief.loops)
+
+  // The shadow of thin legs is narrow and low. They have to reach the middle of it, or they would float.
+  const reach = clamp((0.95 - half) / 0.4, 0, 1) * (SHADOW - BASE - max(swell, SOLE))
+  const y = BASE + swell - ((top - bottom) / 2) * mapping.scale + reach
   const face = placeFace(clay, relief, mapping, y)
   const crown = face.drawn!.x
   const head = findTop(relief, crown, face.y - y) ?? -HEIGHT / 2
   const ridge = max(0, head - findRidge(relief, crown))
-  const { middle, half } = findFoot(relief.loops)
   const eye = clay.eyes[0]!
   const spread = ((clay.eyes.at(-1)!.x - eye.x) / 2) * mapping.scale
   const cell =
@@ -283,6 +295,7 @@ function createDoodleForm(text: string, swell = 0): Form | null {
     refined: true,
     clay: {
       relief,
+      mapping,
       crown,
       ridge,
       isCrowded: ridge > TALL,
@@ -301,4 +314,4 @@ function createDoodleForm(text: string, swell = 0): Form | null {
   }
 }
 
-export { createDoodleForm }
+export { createDoodleForm, shapeClay }
