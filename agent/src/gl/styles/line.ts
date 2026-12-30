@@ -211,12 +211,12 @@ vec4 drawBody() {
 
   for (int i = 0; i < 2; i++) {
     Eye e = eye(b.p, i);
-    vec2 reach = max(e.extent, vec2(0.08, 0.13)) + vec2(0.13, 0.17);
+    vec2 reach = max(e.extent, vec2(0.08, 0.13) * SCALE) + vec2(0.13, 0.17) * SCALE;
     face = min(face, (length(e.q / reach) - 1.0) * min(reach.x, reach.y));
   }
 
-  vec2 cheek = (b.p - mid - vec2(0.0, 0.27)) / vec2(0.5, 0.21);
-  float low = (length(cheek) - 1.0) * 0.21;
+  vec2 cheek = (b.p - mid - vec2(0.0, 0.27) * SCALE) / (vec2(0.5, 0.21) * SCALE);
+  float low = (length(cheek) - 1.0) * 0.21 * SCALE.y;
   float h = clamp(0.5 + 0.5 * (low - face) / 0.09, 0.0, 1.0);
   face = mix(low, face, h) - 0.09 * h * (1.0 - h) + rough;
   fill = mix(uBase, uTip, 0.25 * cut(lit - 0.82));

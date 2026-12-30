@@ -160,6 +160,9 @@ public enum AgentArtStyle
     /// <summary>Clay with fingerprints, shot in twelve pictures per second.</summary>
     Claymation,
 
+    /// <summary>Clay pressed into shape by hand, with a shallow cup under every thumb.</summary>
+    Thumbprint,
+
     /// <summary>Black-edged pixels of paint that swirls under the lines of an old screen.</summary>
     Vortex,
 

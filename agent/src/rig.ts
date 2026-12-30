@@ -116,6 +116,22 @@ const WHIP: readonly Motion[] = Array.from({ length: WIRE_POINTS }, (_, i) => {
   return motion(lerp(0.34, 0.56, u), lerp(0.22, 0.42, u))
 })
 
+/**
+ * Where a drawing differs from the other bodies: the place of the top of the head, the height above it,
+ * the place of the foot, the slide of the face, and the changes of both eyes.
+ */
+function listPlaces({ clay, face: { drawn } }: Figure): number[] {
+  return [
+    clay?.crown ?? 0,
+    clay?.ridge ?? 0,
+    clay?.foot ?? 0,
+    drawn?.rise ?? 0,
+    ...(drawn
+      ? [drawn.left, drawn.right].flatMap(({ x, y, size, turn }) => [x, y, size, turn])
+      : [0, 0, 1, 0, 0, 0, 1, 0]),
+  ]
+}
+
 /** Rise and fall within the first part of each cycle. */
 function pulse(cycle: number, share: number) {
   const t = ((cycle % 1) + 1) % 1
@@ -173,6 +189,8 @@ class Rig {
   #faceWidth: Spring
   #faceHeight: Spring
   #faceEyes: Spring
+  /** Values of `listPlaces`. */
+  #places: readonly Spring[]
 
   // Body
   #tilt = new Spring(0, BODY)
@@ -273,6 +291,7 @@ class Rig {
     this.#faceWidth = new Spring(face.width, motion(0.3, 0.2))
     this.#faceHeight = new Spring(face.height, motion(0.3, 0.2))
     this.#faceEyes = new Spring(face.eyes, motion(0.3, 0.2))
+    this.#places = listPlaces(this.#figure).map((place) => new Spring(place, motion(0.3, 0.2)))
     const eyePose = () => ({
       x: 0,
       y: 0,
@@ -478,6 +497,7 @@ class Rig {
   *#springs(): Generator<Spring> {
     yield* [this.#fold, this.#top, this.#base]
     yield* [this.#faceY, this.#faceWidth, this.#faceHeight, this.#faceEyes]
+    yield* this.#places
     yield* [this.#tilt, this.#sway, this.#width, this.#height, this.#dip, this.#squash, this.#breath]
     yield* [this.#yaw, this.#pitch, this.#roll, this.#turnX, this.#turnY, this.#joy]
     yield* [this.#puff, this.#lay, this.#exposure, this.#lagX, this.#lagY, this.#press]
@@ -694,6 +714,7 @@ class Rig {
     const glyph = GLYPHS[drowsy ? 'idle' : state]
     const joy = this.#joy.value
     const { base, face, top } = this.#next ?? this.#figure
+    const places = listPlaces(this.#next ?? this.#figure)
 
     this.#fold.target = this.#next ? 1 : 0
     this.#top.target = Math.max(top, this.#figure.top)
@@ -702,6 +723,10 @@ class Rig {
     this.#faceWidth.target = face.width
     this.#faceHeight.target = face.height
     this.#faceEyes.target = face.eyes
+
+    for (const [i, place] of this.#places.entries()) {
+      place.target = places[i]!
+    }
 
     this.#tilt.target = rest.tilt * DEGREE
     this.#width.target = rest.width
@@ -962,7 +987,8 @@ class Rig {
     body.turnX = Math.sin(this.#turnX.value * DEGREE) * 0.3
     body.turnY = -Math.sin(this.#turnY.value * DEGREE) * 0.24
 
-    const [x, y] = deform(body, 0, this.#top.value)
+    const [crown, ridge] = this.#places as [Spring, Spring]
+    const [x, y] = deform(body, crown.value, this.#top.value)
     const speed = (x - this.#crownX) / STEP
     const pull = speed - this.#crownSpeed
 
@@ -981,15 +1007,16 @@ class Rig {
     this.#floatY.shift(this.#perch - perch)
     this.#perch = perch
 
-    // Symbols stay behind during a hop, which keeps them inside the canvas.
-    this.#floatY.target = y + this.#lift * 0.75
+    // Symbols stay behind during a hop, which keeps them inside the canvas. They float above the
+    // highest part of a drawing.
+    this.#floatY.target = y + this.#lift * 0.75 - ridge.value * body.sy
   }
 
   /** Root of the wire and the point it turns around, in view space. */
   #root(): Vector {
     const { wires } = this.#input.optics
     const attach = this.#attach.value
-    const [x, y] = deform(this.pose.body, 0, this.#top.value)
+    const [x, y] = deform(this.pose.body, this.#places[0]!.value, this.#top.value)
 
     return {
       x: lerp(this.#floatX.value, x, attach) + this.#wireX.value * lerp(wires, 1, attach),
@@ -1082,7 +1109,7 @@ class Rig {
     fur.pressY = this.#pressY
 
     const height = clamp(this.#lift / 0.5)
-    shadow.x = body.x + body.lean * 0.2
+    shadow.x = body.x + body.lean * 0.2 + this.#places[2]!.value * body.sx
     shadow.width = this.#base.value * body.sx * (1 - 0.3 * height)
     shadow.alpha = 0.36 * (1 - 0.6 * height)
   }
@@ -1096,22 +1123,28 @@ class Rig {
       roll: this.#roll.value,
     }
     const sockets = eyePoses(gaze, 1, 17)
-    const size = this.#faceEyes.value
+    const { turnX, turnY } = this.pose.body
+    const { drawn } = this.#figure.face
+    const rise = this.#places[3]!.value
 
     for (const [side, eye] of this.#eyes.entries()) {
       const pose = this.pose.eyes[side as 0 | 1]
       const socket = sockets[side as 0 | 1]
       const get = (key: EyeKey) => eye.get(key)!.value
+      const [shiftX, shiftY, share, turn] = this.#places
+        .slice(4 + side * 4, 8 + side * 4)
+        .map(({ value }) => value) as [number, number, number, number]
+      const size = this.#faceEyes.value * share
 
       // Blinking squashes the eye. Closed and smiling eyes are already thin and barely change.
       const lid = 1 - this.#blink
       const squeeze = clamp(press * 0.9)
       const open = (1 - 0.88 * lid) * (1 - 0.72 * squeeze)
-      const tilt = get('tilt') * DEGREE
+      const tilt = get('tilt') * DEGREE + turn
       const cos = Math.cos(tilt)
       const sin = Math.sin(tilt)
-      pose.x = socket.x * this.#faceWidth.value
-      pose.y = socket.y * this.#faceHeight.value + this.#faceY.value
+      pose.x = socket.x * this.#faceWidth.value + shiftX + turnX * rise
+      pose.y = socket.y * this.#faceHeight.value + this.#faceY.value + shiftY + turnY * rise
       pose.ax = socket.a * cos + socket.c * sin
       pose.ay = socket.b * cos + socket.d * sin
       pose.bx = socket.c * cos - socket.a * sin
@@ -1124,6 +1157,11 @@ class Rig {
       pose.lid = clamp(get('lid')) * open
       pose.slant = Math.tan(get('slant') * DEGREE)
       pose.alpha = 1
+    }
+
+    // Both eyes of a head that is seen from the side are the same one.
+    if (drawn?.isSingle) {
+      Object.assign(this.pose.eyes[1], this.pose.eyes[0])
     }
   }
 

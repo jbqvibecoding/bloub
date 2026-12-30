@@ -1294,6 +1294,26 @@ const LOOKS: Readonly<Record<Exclude<AgentArtStyle, 'original'>, Look>> = {
     boil: 6,
     fps: 12,
   },
+  // Clay pressed into shape by hand, with a shallow cup under every thumb.
+  thumbprint: {
+    engine: 'craft',
+    material: 'clay',
+    coat: {
+      color: '#2f9f97',
+      tips: '#8fd6c4',
+      eyes: '#f6f0e2',
+      pom: '#e9a32c',
+    },
+    darkEyes: 1,
+    inks: {
+      ink: '#17120f',
+      paper: '#f6f0e2',
+      accent: '#8fa65a',
+    },
+    settings: {
+      THUMBED: 1,
+    },
+  },
   // Black-edged pixels of paint that swirls under the lines of an old screen.
   vortex: {
     engine: 'pixel',

@@ -105,6 +105,8 @@ public enum AgentArtStyle: String, CaseIterable, Sendable {
   case papercut
   /// Clay with fingerprints, shot in twelve pictures per second.
   case claymation
+  /// Clay pressed into shape by hand, with a shallow cup under every thumb.
+  case thumbprint
   /// Black-edged pixels of paint that swirls under the lines of an old screen.
   case vortex
   /// Dark marble with stepped brass, amber lamps and water stains.

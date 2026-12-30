@@ -1,6 +1,8 @@
 import { TAU, clamp, createRng, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { DEPTH, surfaceAt } from '../body.js'
-import { spaceEvenly } from '../shapes.js'
+import { nameColumn, stackRelief } from '../doodle/columns.js'
+import { cutRelief } from '../doodle/facets.js'
+import { GIRTH, spaceEvenly } from '../shapes.js'
 import type { Figure } from '../figure.js'
 
 /**
@@ -11,6 +13,9 @@ const FACET_STRIDE = 12
 
 /** Numbers per block: center, chance, open sides, corner shading, place in the row and kind. */
 const BLOCK_STRIDE = 8
+
+/** Numbers that a drawing adds to each corner or block. The first one is the dye. */
+const DYE_STRIDE = 4
 
 /** What a facet belongs to. */
 const FACET_KINDS = {
@@ -44,12 +49,28 @@ type Point = readonly [number, number, number]
 
 type Triangle = [Point, Point, Point]
 
+/** Middle and size of the face compared with the one of the default body. */
+function findFace({ clay, face, y }: Figure) {
+  return clay
+    ? {
+        x: face.drawn!.x,
+        y: face.y,
+        size: Math.min(1, Math.max(0.35, face.eyes)),
+      }
+    : {
+        x: 0,
+        y,
+        size: 1,
+      }
+}
+
 /** Whether the middle of a facet lies in the hole around the face. */
-function isOpen({ y }: Figure, [width, height]: readonly [number, number], [a, b, c]: Triangle): boolean {
-  const right = (a[0] + b[0] + c[0]) / 3
+function isOpen(figure: Figure, [width, height]: readonly [number, number], [a, b, c]: Triangle): boolean {
+  const { x, y, size } = findFace(figure)
+  const right = (a[0] + b[0] + c[0]) / 3 - x
   const down = (a[1] + b[1] + c[1]) / 3 - y - 0.06
 
-  return Math.hypot(right / width, down / height) < 1
+  return Math.hypot(right / width, down / height) < size
 }
 
 /**
@@ -81,12 +102,13 @@ function findSeams(triangles: readonly Triangle[], kinds: readonly number[]): nu
 /** Loose pieces that fly away from the hole, in the colors of both sides of the shell. */
 function scatterSplinters(figure: Figure, [width, height]: readonly [number, number]) {
   const random = createRng(0x5b)
+  const middle = findFace(figure)
 
   return Array.from({ length: 13 }, (_, i) => {
     const angle = -2.7 + (i / 12) * 2.9 + (random() - 0.5) * 0.3
     const reach = 1.55 + random() * 0.75
-    const x = clamp(Math.cos(angle) * width * reach * 1.15, -1.3, 1.3)
-    const y = figure.y + Math.sin(angle) * height * reach * 1.5
+    const x = clamp(Math.cos(angle) * width * reach * 1.15 + middle.x, -1.3, 1.3)
+    const y = middle.y + Math.sin(angle) * height * reach * 1.5
     const size = 0.035 + random() * 0.05
     const turn = random() * TAU
     const corner = (k: number, share: number): Point => [
@@ -102,10 +124,9 @@ function scatterSplinters(figure: Figure, [width, height]: readonly [number, num
   })
 }
 
-/** Cut the front of a body into flat triangles. */
-function cutFacets(figure: Figure, options: FacetOptions): Float32Array {
-  const { corners, rings, jitter, even = false, opening } = options
-  const random = createRng(0xfa)
+/** Lay rings of triangles around the middle of a body with a round outline. */
+function cutRings(figure: Figure, options: FacetOptions, random: () => number): Triangle[] {
+  const { corners, rings, jitter, even = false } = options
   const outline = Math.round(corners * figure.girth)
   const bands = [1, ...rings].map((rho, ring) => {
     const count = even
@@ -155,6 +176,20 @@ function cutFacets(figure: Figure, options: FacetOptions): Float32Array {
     triangles.push([last[i]!.at, last[(i + 1) % last.length]!.at, [center.x, center.y, center.z]])
   }
 
+  return triangles
+}
+
+/** Cut the front of a body into flat triangles. Drawings add the dye of each one. */
+function cutFacets(figure: Figure, options: FacetOptions): Float32Array {
+  const { corners, jitter, opening } = options
+  const { clay, y: middle } = figure
+  const random = createRng(0xfa)
+  const facets = clay ? cutRelief(clay.relief, GIRTH / corners, jitter) : null
+  const triangles = facets
+    ? facets.map(
+        (facet) => facet.corners.map(({ x, y, z }): Point => [x, y + middle, z]) as [Point, Point, Point],
+      )
+    : cutRings(figure, options, random)
   const kinds: number[] = triangles.map((triangle) =>
     opening && isOpen(figure, opening, triangle) ? FACET_KINDS.opening : FACET_KINDS.body,
   )
@@ -167,7 +202,8 @@ function cutFacets(figure: Figure, options: FacetOptions): Float32Array {
     }
   }
 
-  const data = new Float32Array(triangles.length * 3 * FACET_STRIDE)
+  const stride = clay ? FACET_STRIDE + DYE_STRIDE : FACET_STRIDE
+  const data = new Float32Array(triangles.length * 3 * stride)
   let at = 0
 
   for (const [n, [a, b, c]] of triangles.entries()) {
@@ -190,10 +226,11 @@ function cutFacets(figure: Figure, options: FacetOptions): Float32Array {
           (a[1] + b[1] + c[1]) / 3,
           kinds[n]!,
           seams[n] ?? 0,
+          ...(clay ? [facets?.[n]?.dye ?? clay.head] : []),
         ],
         at,
       )
-      at += FACET_STRIDE
+      at += stride
     }
   }
 
@@ -210,8 +247,55 @@ interface BlockOptions {
 }
 
 /** Height of the floor below the middle of a body, where the lowest row of blocks stands. */
-function findFloor({ radii, y }: Figure): number {
-  return y + radiusAtAngle(radii, TAU / 4)
+function findFloor({ clay, contour, radii, y }: Figure): number {
+  return y + (clay ? Math.max(...contour.map((point) => point.y)) : radiusAtAngle(radii, TAU / 4))
+}
+
+/** Most layers of blocks in front of the middle one. The front ends in a wall that fits the eyes. */
+function countLayers(depth: number): number {
+  let wall = 1
+
+  while ((((wall + 1) * depth) / DEPTH) ** 3.6 < 0.66) {
+    wall++
+  }
+
+  return wall
+}
+
+/** Middle of the column of blocks that holds the face. It is 0 on all bodies but drawings. */
+function findColumn({ face }: Figure): number {
+  return face.drawn?.x ?? 0
+}
+
+/** Stack a drawing from blocks. */
+function stackColumns(figure: Figure, [width, height, depth]: BlockOptions['cell']) {
+  const { clay, face, y } = figure
+  const x = findColumn(figure)
+
+  return stackRelief(
+    clay!.relief,
+    {
+      x,
+      y: findFloor(figure) - height / 2 - y,
+      width,
+      height,
+      depth,
+      wall: countLayers(depth),
+    },
+    {
+      x,
+      y: face.y - y,
+      width: 0.292 * face.width + 0.115 * face.eyes,
+      height: 0.18 * face.eyes,
+    },
+  )
+}
+
+/** Depth of the wall of a drawing that the eyes are on. */
+function findWall(figure: Figure, { cell }: BlockOptions): number {
+  const front = [...stackColumns(figure, cell).values()].find(({ isFace }) => isFace)?.layers ?? 0
+
+  return (front + 0.5) * cell[2]
 }
 
 /** Middle of the hole that a blast leaves: a point on the outline at the upper right. */
@@ -228,17 +312,13 @@ function findBlast({ radii, y }: Figure): [x: number, y: number] {
  */
 function stackBlocks(figure: Figure, { cell: [w, h, d], blast = 0 }: BlockOptions): Float32Array {
   const random = createRng(0xb1)
-  const { radii, y: middle } = figure
-  const right = Math.ceil(Math.max(...radii) / w) + 1
+  const { clay, radii, y: middle } = figure
+  const columns = clay ? stackColumns(figure, [w, h, d]) : null
+  const start = findColumn(figure)
+  const right = Math.ceil((Math.max(...radii) + Math.abs(start)) / w) + 1
   const reach = Math.ceil(Math.max(...radii) / h) + 1
   const deep = Math.ceil(DEPTH / d) + 1
-
-  // The front ends in one wall that is wide enough for the eyes.
-  let wall = 1
-
-  while ((((wall + 1) * d) / DEPTH) ** 3.6 < 0.66) {
-    wall++
-  }
+  const wall = countLayers(d)
 
   // Rows sit on the floor, so the lowest one is whole.
   const lowest = findFloor(figure) - h / 2
@@ -248,17 +328,21 @@ function stackBlocks(figure: Figure, { cell: [w, h, d], blast = 0 }: BlockOption
   /** How deep a block lies in the hole, from 1 in its middle to 0 at its torn edge. */
   function lost(i: number, j: number, k: number) {
     // The eyes need the front wall.
-    if (!blast || k === wall) {
+    if (!blast || (columns ? columns.get(nameColumn(i, j))?.isFace : k === wall)) {
       return -1
     }
 
-    const from = Math.hypot(i * w - blastX, lowest - j * h - blastY, (k * d - 0.2) * 0.7)
+    const from = Math.hypot(start + i * w - blastX, lowest - j * h - blastY, (k * d - 0.2) * 0.7)
     const torn = Math.abs(Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5) % 1
 
     return 1 - from / (blast * (0.82 + 0.3 * torn))
   }
 
   function whole(i: number, j: number, k: number) {
+    if (columns) {
+      return Math.abs(k) <= (columns.get(nameColumn(i, j))?.layers ?? -1)
+    }
+
     const x = i * w
     const y = lowest - j * h - middle
     const z = k * d
@@ -313,7 +397,7 @@ function stackBlocks(figure: Figure, { cell: [w, h, d], blast = 0 }: BlockOption
         const second = (((i + j + k) % 2) + 2) % 2
         const joints = second + (solid(i + 1, j, k) ? 0 : 2) + (solid(i - 1, j, k) ? 0 : 4)
         blocks.push([
-          i * w,
+          start + i * w,
           lowest - j * h,
           k * d,
           random(),
@@ -321,6 +405,7 @@ function stackBlocks(figure: Figure, { cell: [w, h, d], blast = 0 }: BlockOption
           corners,
           joints,
           lost(i, j, k) > -0.42 ? BLOCK_KINDS.break : BLOCK_KINDS.body,
+          ...(columns ? [columns.get(nameColumn(i, j))!.dye, 0, 0, 0] : []),
         ])
       }
     }
@@ -340,6 +425,7 @@ function stackBlocks(figure: Figure, { cell: [w, h, d], blast = 0 }: BlockOption
         0,
         0.42 + 0.5 * random(),
         BLOCK_KINDS.debris,
+        ...(clay ? [clay.head, 0, 0, 0] : []),
       ])
     }
   }
@@ -347,5 +433,15 @@ function stackBlocks(figure: Figure, { cell: [w, h, d], blast = 0 }: BlockOption
   return new Float32Array(blocks.flat())
 }
 
-export { BLOCK_STRIDE, FACET_STRIDE, cutFacets, findBlast, findFloor, stackBlocks }
+export {
+  BLOCK_STRIDE,
+  DYE_STRIDE,
+  FACET_STRIDE,
+  cutFacets,
+  findBlast,
+  findColumn,
+  findFloor,
+  findWall,
+  stackBlocks,
+}
 export type { BlockOptions, FacetOptions }

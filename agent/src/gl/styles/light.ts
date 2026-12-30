@@ -114,7 +114,7 @@ float scanning(vec2 v) {
 
 // Lines of a model that computers show while they build it.
 vec2 wrapGrid(Body b) {
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   return q * (1.0 + 0.5 * pow(1.0 - b.z, 1.4)) / 0.21 + vec2(uTime * 0.12, 0.0);
 }
 #endif
@@ -366,7 +366,7 @@ vec4 drawBody() {
   paint = drawEyes(b, paint);
   return over(ink(uInk, cover(blades(vAt), 0.006)), paint);
 #elif defined(FOREST)
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   q -= uTurn * 0.4;
   float t = clamp((q.y + 0.95) / 1.5, 0.0, 1.0);
   vec3 c = mix(uGlow, uAccent, smoothstep(0.0, 1.0, t));
@@ -405,7 +405,7 @@ vec4 drawBody() {
   c *= mix(0.8, 1.03, smoothstep(-0.75, 0.3, lit));
   paint = ink(c * uDim, cover(b.d));
 #elif defined(NEON)
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   vec3 c = mix(uInk, uDeep, (1.0 - smoothstep(0.0, 0.7, height)) * 0.75);
 
   // A striped sun behind the horizon.

@@ -101,10 +101,12 @@ const avatar = new PlushBot({
   <img src="./agent/icons/stills/success.png" width="120" alt="It smiles under a check mark." />
 </p>
 
-[`agent/`](./agent/README.md) contains a separate character for personal agents. It has ten states, from listening to asking for approval, comes in 12 shapes, 6 materials and 90 art styles, and has packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. It is part of this repository and not published to npm.
+[`agent/`](./agent/README.md) contains a separate character for personal agents. It has ten states, from listening to asking for approval, comes in 12 shapes, 6 materials and 91 art styles, and has packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. It is part of this repository and not published to npm.
 
 ## License and credits
 
 The [MIT License](./LICENSE) covers Bloub and all bundled artwork.
 
 Bloub adapts [Bloub v0.7.0](https://github.com/NorbertBodziony/bloub/tree/4194610ee60664a7497c1055d2215e8f0f65b92f), including Jérémy Perret’s animation engine and Synthetify Labs’ plush code and artwork. Fur contrast, edge fading, and eye sizing follow the [MIT-licensed v0.7.1 update](https://github.com/NorbertBodziony/bloub/tree/220137d3522afa3e9b54c3c808b01c8c3f6b013a).
+
+The drawings of the agent avatar adapt [claymation](https://github.com/jbqvibecoding/claymation) by Narinthon Yangngam under the MIT License. See the [notices](./agent/THIRD_PARTY_NOTICES.md).

@@ -312,7 +312,7 @@ vec4 drawBody() {
   float faint = 0.35 * smoothstep(0.35, 0.65, grain(vec2(b.lap * 6.0, 1.0)));
   paint = over(paint, ink(uBase, cover(loose) * faint));
 #elif defined(PULP)
-  vec2 q = turned(-0.38) * (b.at - vec2(0.0, uCenter));
+  vec2 q = turned(-0.38) * (b.at - MIDDLE);
   float stir = 0.05 * sin(q.x * 3.6 + 1.0) + 0.03 * sin(q.x * 7.0 + q.y * 4.0);
   stir += 0.1 * (fbm(b.at * 3.0) - 0.5);
   float level = (q.y + stir) * 4.4 + 0.2;

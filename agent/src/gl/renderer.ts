@@ -1,7 +1,10 @@
 import { TAU, clamp, createRng, radiusAtAngle } from '@meowsora/bloub-core/internal'
-import { FIBER_STRIDE, SKIN_STRIDE, createSkin, growFur } from '../body.js'
+import { SKIN_STRIDE, createSkin, growFur } from '../body.js'
+import { dyePalette } from '../doodle/dyes.js'
 import { WIRE_POINTS } from '../pose.js'
+import { Atlas } from './atlas.js'
 import { RecentCache } from './cache.js'
+import { adaptToClay } from './clay.js'
 import { fiberVertex, skinVertex } from './fibers.js'
 import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
 import { link } from './program.js'
@@ -22,7 +25,7 @@ import { StyleStage } from './stage.js'
 import { ROD_VERTEX, SPOTS, SURFACES, SURFACE_VERTEX } from './surface.js'
 import type { Figure } from '../figure.js'
 import type { InkName } from '../looks.js'
-import type { AgentMaterial, Pile } from '../materials.js'
+import type { Pile } from '../materials.js'
 import type { Pose, WirePose } from '../pose.js'
 import type { Ramp, Rgb } from '../ramp.js'
 import type { Locate } from './pass.js'
@@ -53,6 +56,8 @@ interface Palette {
   inks: Readonly<Partial<Record<InkName, Rgb>>>
   /** Whether the app chose the coat. The art style brings its own colors otherwise. */
   chosen: boolean
+  /** Shades of every dye of a drawing. */
+  dyes?: readonly Ramp[]
 }
 
 /** Programs that differ between materials. */
@@ -77,35 +82,49 @@ interface SkinMesh extends Mesh {
   spots: Float32Array
 }
 
+interface CoatMesh extends Mesh {
+  /** Fibers that the default body would have. Their width depends on it. */
+  density: number
+}
+
 /** Fiber counts of long fur to choose from as the avatar grows. */
 const FUR_LEVELS = [900, 1800, 3600, 6500, 11000, 17000] as const
 
 const WIRE_LEVELS = [220, 500, 1100, 2200] as const
 
+/** Point on the way from the middle of a body to its edge. A drawing uses the largest ball in it. */
+function placeInside({ clay, radii, y }: Figure, angle: number, share: number): [x: number, y: number] {
+  const radius = (clay ? clay.disc.radius : radiusAtAngle(radii, angle)) * share
+
+  return [
+    Math.cos(angle) * radius + (clay?.disc.x ?? 0),
+    Math.sin(angle) * radius + (clay?.disc.y ?? 0) + y,
+  ]
+}
+
 /** Leave fingerprints on the brow, the cheek and the foot: place, size and angle. */
-function placeMarks({ radii, y }: Figure) {
+function placeMarks(figure: Figure) {
   return [
     { angle: -2.35, share: 0.68, size: 0.17, turn: 0.7 },
     { angle: 0.62, share: 0.7, size: 0.15, turn: -0.5 },
     { angle: 2.25, share: 0.72, size: 0.13, turn: 1.9 },
-  ].flatMap(({ angle, share, size, turn }) => {
-    const radius = radiusAtAngle(radii, angle) * share
-
-    return [Math.cos(angle) * radius, Math.sin(angle) * radius + y, size, turn]
-  })
+  ].flatMap(({ angle, share, size, turn }) => [
+    ...placeInside(figure, angle, share),
+    size * Math.min(1, (figure.clay?.disc.radius ?? 1) / 0.75),
+    turn,
+  ])
 }
 
 /** Scatter bubbles inside the body and away from the outline: place, depth and radius. */
-function placeBubbles({ radii, y }: Figure) {
+function placeBubbles(figure: Figure) {
   const random = createRng(0xb0b)
 
   return Array.from({ length: SPOTS.jelly }, (_, i) => {
     const angle = TAU * ((i * 0.618 + 0.13) % 1)
     const share = Math.sqrt(random()) * 0.8
-    const radius = radiusAtAngle(radii, angle) * share
     const depth = Math.sqrt(1 - share * share) * 0.7 * (random() * 1.4 - 0.6)
 
-    return [Math.cos(angle) * radius, Math.sin(angle) * radius + y, depth, 0.018 + random() ** 2 * 0.05]
+    return [...placeInside(figure, angle, share), depth, 0.018 + random() ** 2 * 0.05]
   }).flat()
 }
 
@@ -154,13 +173,14 @@ class FurRenderer {
   #eye: Program
   #core: Program
   #wire: Program
+  #atlas: Atlas
   #stage: StyleStage
 
   /** Programs by material, or `null` for a material that the graphics driver rejects. */
-  #kits = new Map<AgentMaterial, Kit | null>()
+  #kits = new Map<string, Kit | null>()
 
   #skins = new RecentCache<SkinMesh>((mesh) => this.#delete(mesh))
-  #coats = new RecentCache<Mesh>((mesh) => this.#delete(mesh))
+  #coats = new RecentCache<CoatMesh>((mesh) => this.#delete(mesh))
   #wires = new RecentCache<Mesh>((mesh) => this.#delete(mesh))
   #empty: WebGLVertexArrayObject
 
@@ -172,7 +192,8 @@ class FurRenderer {
     this.#eye = link(gl, EYE_VERTEX, EYE_FRAGMENT)
     this.#core = link(gl, WIRE_CORE_VERTEX, WIRE_CORE_FRAGMENT)
     this.#wire = link(gl, WIRE_VERTEX, RIBBON_FRAGMENT)
-    this.#stage = new StyleStage(gl, (...frame) => this.#paint(...frame))
+    this.#atlas = new Atlas(gl)
+    this.#stage = new StyleStage(gl, this.#atlas, (...frame) => this.#paint(...frame))
     this.#empty = gl.createVertexArray()!
   }
 
@@ -215,8 +236,8 @@ class FurRenderer {
    * Start to build what a figure needs for its art style, and tell whether it is ready. Browsers do
    * this in the background, so ask again later instead of holding up a frame.
    */
-  prepare({ look }: Figure): boolean {
-    return !look || this.#stage.prepare(look)
+  prepare(figure: Figure): boolean {
+    return !figure.look || this.#stage.prepare(figure)
   }
 
   /**
@@ -234,9 +255,11 @@ class FurRenderer {
       canvas.height = Math.max(canvas.height, view.height)
     }
 
+    const colors = dyePalette(palette, pose.figure)
+
     return look
-      ? this.#stage.draw(pose, look, palette, view, detail)
-      : this.#paint(pose, palette, view, detail)
+      ? this.#stage.draw(pose, look, colors, view, detail)
+      : this.#paint(pose, colors, view, detail)
   }
 
   /** Wait until the last frame is ready. Browsers draw in the background otherwise. */
@@ -272,14 +295,8 @@ class FurRenderer {
       this.#drawShadow(pose, palette, view)
     }
 
-    for (const wire of pose.wires) {
-      if (isShown(wire)) {
-        if (figure.pile) {
-          this.#drawWire(wire, figure.pile, palette, view, detail)
-        } else {
-          this.#drawRod(wire, kit, palette, view)
-        }
-      }
+    if (!figure.clay?.isCrowded) {
+      this.#drawWires(pose, kit, palette, view, detail)
     }
 
     this.#drawBody(pose, kit, palette, view)
@@ -288,14 +305,32 @@ class FurRenderer {
       this.#drawCoat(pose, figure.pile, kit, palette, view, detail)
     }
 
+    if (figure.clay?.isCrowded) {
+      this.#drawWires(pose, kit, palette, view, detail)
+    }
+
     this.#drawEyes(pose, kit, palette, view)
     gl.bindVertexArray(null)
 
     return true
   }
 
-  #kit({ material, pile, surface }: Figure): Kit | null {
-    const known = this.#kits.get(material)
+  #drawWires({ figure: { pile }, wires }: Pose, kit: Kit, palette: Palette, view: View, detail: number) {
+    for (const wire of wires) {
+      if (isShown(wire)) {
+        if (pile) {
+          this.#drawWire(wire, pile, palette, view, detail)
+        } else {
+          this.#drawRod(wire, kit, palette, view)
+        }
+      }
+    }
+  }
+
+  #kit({ clay, material, pile, surface }: Figure): Kit | null {
+    const key = clay ? `${material} clay` : material
+    const adapt = (source: string) => (clay ? adaptToClay(source, 'material') : source)
+    const known = this.#kits.get(key)
 
     if (known !== undefined) {
       return known
@@ -307,20 +342,20 @@ class FurRenderer {
     try {
       kit = surface
         ? {
-            body: link(gl, SURFACE_VERTEX, SURFACES[surface].body),
+            body: link(gl, SURFACE_VERTEX, adapt(SURFACES[surface].body)),
             eye: link(gl, EYE_VERTEX, SURFACES[surface].eye),
             rod: link(gl, ROD_VERTEX, SURFACES[surface].rod),
           }
         : {
-            body: link(gl, skinVertex(pile), SKIN_FRAGMENT),
+            body: link(gl, adapt(skinVertex(pile)), SKIN_FRAGMENT),
             eye: this.#eye,
-            fiber: link(gl, fiberVertex(pile), RIBBON_FRAGMENT),
+            fiber: link(gl, adapt(fiberVertex(pile)), RIBBON_FRAGMENT),
           }
     } catch (error) {
       console.error(error)
     }
 
-    this.#kits.set(material, kit)
+    this.#kits.set(key, kit)
 
     return kit
   }
@@ -343,10 +378,10 @@ class FurRenderer {
   }
 
   #skin(figure: Figure): SkinMesh {
-    return this.#skins.get(`${figure.shape} ${figure.material}`, () => {
+    return this.#skins.get(`${figure.outline} ${figure.material}`, () => {
       const gl = this.#gl
-      const { data, indices } = createSkin(figure)
-      const stride = SKIN_STRIDE * Float32Array.BYTES_PER_ELEMENT
+      const { data, indices, ...skin } = createSkin(figure)
+      const stride = skin.stride * Float32Array.BYTES_PER_ELEMENT
       const array = gl.createVertexArray()!
       gl.bindVertexArray(array)
       const buffers = [this.#upload(gl.ARRAY_BUFFER, data), this.#upload(gl.ELEMENT_ARRAY_BUFFER, indices)]
@@ -354,6 +389,12 @@ class FurRenderer {
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, stride, 0)
       gl.enableVertexAttribArray(1)
       gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 16)
+
+      if (skin.stride > SKIN_STRIDE) {
+        gl.enableVertexAttribArray(2)
+        gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, SKIN_STRIDE * 4)
+      }
+
       gl.bindVertexArray(null)
 
       return {
@@ -387,14 +428,19 @@ class FurRenderer {
     }
   }
 
-  #coat(figure: Figure, pile: Pile, scale: number, detail: number): Mesh {
+  #coat(figure: Figure, pile: Pile, scale: number, detail: number): CoatMesh {
     const wanted = clamp(scale * scale * 0.8, FUR_LEVELS[0], FUR_LEVELS.at(-1)!) * detail
     const level = FUR_LEVELS.find((each) => each >= wanted * 0.8) ?? FUR_LEVELS.at(-1)!
-    const count = Math.round(level * pile.density)
+    const density = Math.round(level * pile.density)
 
-    return this.#coats.get(`${figure.shape} ${figure.material} ${count}`, () =>
-      this.#fibers(growFur(figure, pile, count).data, FIBER_STRIDE),
-    )
+    return this.#coats.get(`${figure.outline} ${figure.material} ${density}`, () => {
+      const { data, stride } = growFur(figure, pile, density)
+
+      return {
+        ...this.#fibers(data, stride),
+        density,
+      }
+    })
   }
 
   #shade(at: Locate, ramp: Ramp, { light }: Palette, exposure: number) {
@@ -429,6 +475,11 @@ class FurRenderer {
     passBody(gl, at, pose)
     this.#shade(at, palette.coat, palette, pose.fur.exposure)
 
+    if (pose.figure.clay) {
+      this.#atlas.passMap(at, pose.figure)
+      this.#atlas.passDyes(at, pose.figure, palette)
+    }
+
     if (pose.figure.surface) {
       passForces(gl, at, pose)
       gl.uniform4fv(at('uSpots'), spots)
@@ -441,14 +492,15 @@ class FurRenderer {
   #drawCoat(pose: Pose, pile: Pile, kit: Kit, palette: Palette, view: View, detail: number) {
     const gl = this.#gl
     const { fur, figure } = pose
-    const { array, count } = this.#coat(figure, pile, view.scale, detail)
+    const { array, count, density } = this.#coat(figure, pile, view.scale, detail)
     const at = useProgram(gl, kit.fiber!, view)
     passBody(gl, at, pose)
     passForces(gl, at, pose)
     this.#shade(at, palette.coat, palette, fur.exposure)
+    this.#atlas.passDyes(at, figure, palette)
 
     // Fewer fibers must each cover more of the skin.
-    const width = clamp(1.0 / Math.sqrt(count), 0.0082 / Math.sqrt(pile.density), 0.05) * pile.width
+    const width = clamp(1.0 / Math.sqrt(density), 0.0082 / Math.sqrt(pile.density), 0.05) * pile.width
     gl.uniform4f(at('uFur'), fur.length, fur.lay, fur.clump, width)
     gl.uniform4f(at('uSway'), fur.swayX, fur.swayY, fur.wind, fur.windPhase)
 
@@ -460,6 +512,7 @@ class FurRenderer {
 
   #drawEyes(pose: Pose, kit: Kit, palette: Palette, view: View) {
     const gl = this.#gl
+    const { deep } = palette.dyes?.[pose.figure.clay?.under ?? 0] ?? palette.coat
     gl.bindVertexArray(this.#empty)
 
     for (const program of [this.#eyeShadow, kit.eye]) {
@@ -468,7 +521,7 @@ class FurRenderer {
       passEyes(gl, at, pose)
       gl.uniform3fv(at('uLight'), palette.light)
       gl.uniform1f(at('uMargin'), program === this.#eyeShadow ? 0.18 : 0.04)
-      gl.uniform3fv(at('uDeep'), palette.coat.deep)
+      gl.uniform3fv(at('uDeep'), deep)
       gl.uniform4fv(at('uSocket'), pose.figure.socket)
       gl.uniform3fv(at('uFelt'), palette.felt)
       gl.uniform3fv(at('uFeltShade'), palette.feltShade)

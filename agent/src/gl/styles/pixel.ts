@@ -1,6 +1,7 @@
 import { DEPTH } from '../../body.js'
+import { DYES, DYE_AT, PALETTE_ROW } from '../clay.js'
 import { BODY, HEADER, NOISE } from '../shaders.js'
-import { CELL_EYES, PLACE, WIRES } from './scene.js'
+import { CELL_EYES, PLACE, SLIDE, SPOT, WIRES } from './scene.js'
 import { SCENERY, SKINS } from './sprites.js'
 
 const QUAD_VERTEX = `${HEADER}
@@ -64,6 +65,9 @@ uniform vec3 uLight;
 uniform vec3 uFelt;
 uniform vec3 uFeltShade;
 uniform vec3 uDeep;
+uniform vec3 uBase;
+uniform vec3 uTip;
+uniform vec3 uRim;
 uniform vec3 uColors[9];
 uniform int uCount;
 out vec4 color;
@@ -71,7 +75,14 @@ out vec4 color;
 #ifndef VOLUME
 #define VOLUME 0.3
 #endif
-${SKINS}
+
+#ifdef DOODLE
+uniform highp sampler2D uLap;
+#define COLOR_OF(i) texelFetch(uDyes, ivec2(dye, ${PALETTE_ROW} + i), 0).rgb
+#else
+#define COLOR_OF(i) uColors[i]
+#endif
+${DYES}${DYE_AT}${SLIDE}${SPOT}${SKINS}
 void main() {
   ivec2 cell = ivec2(gl_FragCoord.xy);
   vec4 sum = vec4(0.0);
@@ -86,7 +97,19 @@ void main() {
   float bulk = luma(sum.rgb);
   vec2 v = (gl_FragCoord.xy * uCellSize - uOrigin) * vec2(1.0, -1.0) / uPx;
 
+#ifdef DOODLE
+  // Every cell has the colors of one dye.
+  vec2 seen = slide(undeform(v));
+  int dye = dyeAt(seen - vec2(0.0, uCenter));
+  wear(dye);
+#endif
+
   float unit = uPx / uCellSize;
+  bool framed = true;
+#ifdef DOODLE
+  // Dark eyes need no frame, and small ones would run together with it.
+  framed = luma(uFelt) > 0.5;
+#endif
 
   for (int i = 0; i < 2; i++) {
     if (uShape[i].y < 0.4) {
@@ -111,7 +134,7 @@ void main() {
     }
 
 #ifdef RING
-    if (d < 1.3) {
+    if (framed && d < 1.3) {
       color = vec4(uInk, 1.0);
       return;
     }
@@ -124,7 +147,7 @@ void main() {
     }
 #endif
 #ifdef SOCKET
-    if (cellEye(e, i, o - 1.0) < FULL) {
+    if (framed && cellEye(e, i, o - 1.0) < FULL) {
       color = vec4(uDeep, 1.0);
       return;
     }
@@ -155,21 +178,37 @@ void main() {
 #endif
 
   // Light the body as a ball. The material alone would look flat with so few colors.
+#ifdef DOODLE
+  vec4 form = lookUp(seen);
+#else
   vec2 p = undeform(v);
   vec4 form = lookUp(p);
+#endif
 
 #ifdef SKIN
   // The surface slides toward the side that the body turns to.
+#ifdef DOODLE
+  vec2 at = seen;
+  float front = sqrt(max(0.0, 1.0 - dot(form.zw, form.zw)));
+  float height = front * ${DEPTH.toFixed(4)};
+  height /= max(length(vec3(form.zw, height)), 1e-4);
+#else
   vec2 at = p - uTurn * form.y * form.y * ${(1 / DEPTH).toFixed(4)};
   form = lookUp(at);
   float front = sqrt(max(0.0, 1.0 - dot(form.zw, form.zw)));
-  color = vec4(drawSkin(cell, v, at, form.y * ${(1 / DEPTH).toFixed(4)}, dot(vec3(form.zw, front), uLight)), 1.0);
+  float height = form.y * ${(1 / DEPTH).toFixed(4)};
+#endif
+  color = vec4(drawSkin(cell, v, at, height, dot(vec3(form.zw, front), uLight)), 1.0);
   return;
 #endif
 
   if (form.x < 0.0) {
     float lit = dot(vec3(form.zw, sqrt(max(0.0, 1.0 - dot(form.zw, form.zw)))), uLight);
     c *= 1.0 + VOLUME * (smoothstep(-0.35, 0.85, lit) * 1.7 - 1.0);
+#if defined(DOODLE) && (defined(LCD) || defined(MONO))
+    // Without colors of their own, a line has to part two dyes.
+    c *= isBorder(seen - vec2(0.0, uCenter), dye, 1.0 / unit) ? 0.25 : 1.0;
+#endif
   }
 
   c += bayer(cell) * GRAIN;
@@ -181,13 +220,13 @@ void main() {
       break;
     }
 
-    vec3 d = c - uColors[i];
+    vec3 d = c - COLOR_OF(i);
     float l = luma(d);
     float size = dot(d * d, vec3(0.3, 0.45, 0.25)) + l * l * 1.4;
 
     if (size < least) {
       least = size;
-      best = uColors[i];
+      best = COLOR_OF(i);
     }
   }
 
@@ -252,11 +291,14 @@ void main() {
 const EDGE_FRAGMENT = `${HEADER}${EYE_ALPHA}${SHADED}${BAYER}
 uniform sampler2D uPicture;
 uniform vec2 uCells;
+uniform vec3 uBase;
+uniform vec3 uTip;
+uniform vec3 uRim;
 uniform vec3 uInk;
 uniform vec3 uPaper;
 uniform vec3 uShades[4];
 uniform float uCenter;
-${SCENERY}
+${SPOT}${SCENERY}
 out vec4 color;
 
 vec4 raw(ivec2 p) {
@@ -688,6 +730,7 @@ uniform vec3 uAccent;
 uniform vec3 uGlow;
 uniform float uTop;
 uniform float uPx;
+${SPOT}
 out vec4 color;
 
 void main() {
@@ -703,7 +746,7 @@ void main() {
   vec2 v = mix(uFrame.xw, uFrame.zy, gl_FragCoord.xy / uCanvas);
   vec2 block = floor(v / uCell.xy + 0.5);
   vec2 middle = block * uCell.xy;
-  vec2 torch = mix(vec2(0.0, uTop - 0.3), uPom.xy, uPom.w);
+  vec2 torch = mix((CROWN + vec2(0.0, -0.3)), uPom.xy, uPom.w);
   float far = floor(length(middle - torch) / uCell.x + 0.3 * hash(block + 9.0));
 
   // Only whole blocks that fit into the picture belong to the wall.

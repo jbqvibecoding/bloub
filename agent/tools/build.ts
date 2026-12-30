@@ -15,6 +15,9 @@ const embeds = [
   'native/flutter/assets',
 ]
 
+/** Credits and licenses that every copy of the code carries. */
+const notices = `/*!\n${readFileSync(resolve(root, 'THIRD_PARTY_NOTICES.md'), 'utf8').trim()}\n*/`
+
 const shared = {
   platform: 'browser',
   resolve: {
@@ -40,6 +43,7 @@ async function buildModules() {
       format: 'es',
       minify: true,
       chunkFileNames: 'chunk-[hash].js',
+      postBanner: ({ moduleIds }) => (moduleIds.some((id) => id.includes('/doodle/')) ? notices : ''),
     })
   } finally {
     await bundle.close()
@@ -66,7 +70,7 @@ async function buildEmbed() {
       throw new Error(`embed/index.html must contain ${tag}`)
     }
 
-    const html = page.replace(tag, () => `<script>${script}</script>`)
+    const html = page.replace(tag, () => `<script>\n${notices}\n${script}</script>`)
 
     for (const folder of [output, ...embeds.map((path) => resolve(root, path))]) {
       mkdirSync(folder, {
@@ -144,5 +148,6 @@ rmSync(output, {
 mkdirSync(output, {
   recursive: true,
 })
+cpSync(resolve(root, 'THIRD_PARTY_NOTICES.md'), resolve(output, 'THIRD_PARTY_NOTICES.md'))
 await Promise.all([buildModules(), buildEmbed(), buildElectron()])
 buildTypes()

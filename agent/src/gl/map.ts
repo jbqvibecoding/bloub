@@ -1,13 +1,19 @@
 import { TAU, clamp, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { surfaceAt } from '../body.js'
+import { RELIEF_SIZE } from '../doodle/relief.js'
 import type { Figure } from '../figure.js'
 
 /** Texture that tells a style shader where the body is, sampled around its center. */
 interface BodyMap {
   /** Distance to the outline, height, and the normal in x and y, for each cell. */
   form: Float32Array
-  /** Cosine and sine of the position along the outline, and the room for tufts there, for each cell. */
+  /**
+   * Cosine and sine of the position along the outline, the room for tufts there, and the dye of a
+   * drawing, for each cell.
+   */
   lap: Float32Array
+  /** Cells along each side. */
+  size: number
 }
 
 /** Cells along each side of the map. */
@@ -21,7 +27,16 @@ const MAP_REACH = 1.7
  * Distances are negative inside.
  */
 function createBodyMap(figure: Figure): BodyMap {
-  const { radii } = figure
+  const { clay, radii } = figure
+
+  if (clay) {
+    return {
+      form: clay.relief.form,
+      lap: clay.relief.lap,
+      size: RELIEF_SIZE,
+    }
+  }
+
   const count = radii.length
   const xs = radii.map((radius, i) => Math.cos((i / count) * TAU) * radius)
   const ys = radii.map((radius, i) => Math.sin((i / count) * TAU) * radius)
@@ -93,7 +108,11 @@ function createBodyMap(figure: Figure): BodyMap {
     }
   }
 
-  return { form, lap }
+  return {
+    form,
+    lap,
+    size: MAP_SIZE,
+  }
 }
 
 /** Room for tufts at a place of the outline: 1 on a bulge and 0 in a narrow corner. */
@@ -138,5 +157,5 @@ function hash(x: number, y: number) {
   return fract((a + dot + b + dot) * (c + dot))
 }
 
-export { MAP_REACH, MAP_SIZE, createBodyMap, measureHull }
+export { MAP_REACH, createBodyMap, measureHull }
 export type { BodyMap }

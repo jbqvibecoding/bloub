@@ -1,4 +1,5 @@
 import { PROFILE_SAMPLES, SHAPE_BY_ID, TAU, lerp, radiusAtAngle } from '@meowsora/bloub-core/internal'
+import type { Relief } from './doodle/relief.js'
 
 /** Outline of the body. */
 type AgentShape =
@@ -27,6 +28,17 @@ interface Point {
   y: number
 }
 
+/** How one eye of a drawing differs from that of the usual face. */
+interface EyeChange {
+  /** Shift in body units. */
+  x: number
+  y: number
+  /** Size compared with the eyes of the face. */
+  size: number
+  /** Clockwise turn in radians. */
+  turn: number
+}
+
 /** Where the eyes sit and how far they travel. The usual face fills a ball with a radius of 1. */
 interface Face {
   /** Height of the point that the eyes turn around, in body units. */
@@ -37,6 +49,41 @@ interface Face {
   height: number
   /** Scale of the eyes. */
   eyes: number
+  /** What a drawing changes about its face. */
+  drawn?: {
+    /** Middle between the eyes. */
+    x: number
+    /** How far the clay under the eyes slides as the body turns, compared with the closest point. */
+    rise: number
+    left: EyeChange
+    right: EyeChange
+    /** Whether only one eye shows, because the head is seen from the side. */
+    isSingle: boolean
+  }
+}
+
+/** What a drawing in clay has instead of a round outline. */
+interface Clay {
+  relief: Relief
+  /** Place of the top of the head from side to side. */
+  crown: number
+  /** How far the highest point near the head rises above that. */
+  ridge: number
+  /** Whether something there would hide the antenna, such as ears. It stands in front of them then. */
+  isCrowded: boolean
+  /** Middle of the contact shadow from side to side. */
+  foot: number
+  /** Width and height of the drawn eyes together, compared with those of the usual face. */
+  gauge: readonly [number, number]
+  /** Numbers of the dye of the head, and of the one right under the eyes. */
+  head: number
+  under: number
+  /** Largest circle that fits on the body: its middle, relative to the center, and its radius. */
+  disc: {
+    x: number
+    y: number
+    radius: number
+  }
 }
 
 /** Everything that depends on the outline alone. Lengths are in body units with y pointing down. */
@@ -61,6 +108,8 @@ interface Form {
    * does neither, which keeps its look.
    */
   refined: boolean
+  /** Set for drawings. The outline above is only the farthest one around it then. */
+  clay?: Clay
 }
 
 interface FormOptions extends Pick<Form, 'radii' | 'face' | 'base'> {
@@ -193,6 +242,9 @@ function spaceEvenly(radii: readonly number[], count: number): number[] {
   })
 }
 
+/** Length of the outline of the default body. */
+const GIRTH = sum(measure(place(ROUND)))
+
 /** Give an outline its size and stand it on the floor. */
 function createForm({ radii, width, height, face, base, trim = 1 }: FormOptions): Form {
   const points = place(radii)
@@ -215,7 +267,7 @@ function createForm({ radii, width, height, face, base, trim = 1 }: FormOptions)
     y,
     top: y - radiusAtAngle(refined, -TAU / 4),
     contour,
-    girth: sum(measure(contour)) / sum(measure(place(ROUND))),
+    girth: sum(measure(contour)) / GIRTH,
     face,
     base,
     trim,
@@ -386,5 +438,5 @@ function isAgentShape(value: unknown): value is AgentShape {
   return typeof value === 'string' && Object.hasOwn(FORMS, value)
 }
 
-export { FORMS, SHAPE_IDS, isAgentShape, spaceEvenly }
-export type { AgentShape, Face, Form }
+export { BASE, FORMS, GIRTH, SAMPLES, SHAPE_IDS, isAgentShape, spaceEvenly }
+export type { AgentShape, Clay, EyeChange, Face, Form, Point }

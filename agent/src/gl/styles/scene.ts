@@ -1,5 +1,6 @@
 import { DEPTH } from '../../body.js'
 import { WIRE_POINTS } from '../../pose.js'
+import { DRESS, DYES_AND_COAT, FEEL } from '../clay.js'
 import { MAP_REACH } from '../map.js'
 import { BODY, EYE_DISTANCE, HEADER, NOISE } from '../shaders.js'
 import { RELIEF } from '../surface.js'
@@ -171,6 +172,71 @@ vec3 wireNormal(Wire w) {
 }
 `
 
+/** Finds what shows at a place of a drawing whose parts lie at different depths. Needs `PLACE`. */
+const SLIDE = `
+#ifdef DOODLE
+// Find what shows at a place. Parts that stand out slide over the others as the body turns, so look
+// from the front to the back.
+vec2 slide(vec2 p) {
+  vec2 way = uTurn * ${(1 / DEPTH).toFixed(4)};
+  float hit = 0.0;
+  float miss = 1.0;
+
+  if (dot(way, way) < 1e-6) {
+    return p;
+  }
+
+  for (int i = 7; i > 0; i--) {
+    float s = float(i) * 0.125;
+
+    if (pow(lookUp(p - way * s).y, 2.0) >= s) {
+      hit = s;
+      break;
+    }
+
+    miss = s;
+  }
+
+  for (int i = 0; i < 3; i++) {
+    float s = (hit + miss) * 0.5;
+    bool found = pow(lookUp(p - way * s).y, 2.0) >= s;
+    hit = found ? s : hit;
+    miss = found ? miss : s;
+  }
+
+  return p - way * hit;
+}
+#endif
+`
+
+/**
+ * Names for places and sizes that styles need: the middle of the face, the middle of patterns, the top of
+ * the head, and how large something around the eyes has to be. `SCALE` is that size where a style never
+ * asked the shape, so it is 1 for everything but drawings.
+ */
+const SPOT = `
+uniform vec4 uFace; // height of the middle, reach to the side and up, scale of the eyes
+
+#ifdef DOODLE
+uniform vec4 uSpot; // the face and the head from side to side, and the size of the face
+#define FACE vec2(uSpot.x, uFace.x)
+#define MIDDLE vec2(uSpot.x, uFace.x)
+#define CROWN vec2(uSpot.y, uTop)
+#define WIDE uSpot.z
+#define TALL uSpot.w
+#define REACH uSpot.z
+#define SCALE uSpot.zw
+#else
+#define FACE vec2(0.0, uFace.x)
+#define MIDDLE vec2(0.0, uCenter)
+#define CROWN vec2(0.0, uTop)
+#define WIDE mix(1.0, uFace.y, 0.8)
+#define TALL 1.0
+#define REACH uFace.y
+#define SCALE vec2(1.0)
+#endif
+`
+
 // Everything a style needs to know about the character at one point. Colors are ready for display.
 const SCENE = `${HEADER}${BODY}${NOISE}${PLACE}${EYES}${WIRES}${RELIEF}
 #define TAU 6.2831853
@@ -199,7 +265,7 @@ uniform vec4 uFringe;
 uniform vec4 uShadow;
 in vec2 vAt;
 out vec4 color;
-
+${DYES_AND_COAT}${DRESS}${FEEL}${SPOT}${SLIDE}
 struct Body {
   vec2 p;     // place on the outline drawing, in body space
   vec2 at;    // point of the surface that shows there
@@ -223,6 +289,15 @@ float hull(vec2 p, float jitter, float seed) {
   }
 
   return d;
+}
+
+// Direction from the middle of the body to the closest edge.
+vec2 outward(vec2 at) {
+#ifdef DOODLE
+  return normalize(lookUp(at).zw + 1e-4);
+#else
+  return normalize(at - vec2(0.0, uCenter) + 1e-4);
+#endif
 }
 
 // Share of a pixel inside an edge.
@@ -309,16 +384,33 @@ Body body(vec2 v) {
   vec2 way = normalize(form.zw + 1e-5);
 
   // The surface slides toward the side that the body turns to.
+#ifdef DOODLE
+  b.at = slide(b.p);
+  Meeting pieces = meet(b.at - vec2(0.0, uCenter), uPx);
+  vec4 there = feel(pieces);
+  b.n = vec3(there.zw, sqrt(max(0.0, 1.0 - dot(there.zw, there.zw))));
+  float side = way.x;
+
+  // Every piece is as round as a ball, however small it is.
+  float front = b.n.z * ${DEPTH.toFixed(4)};
+  b.z = front / max(length(vec3(there.zw, front)), 1e-4);
+
+  if (uPart < 0.5) {
+    dress(pieces);
+  }
+#else
   b.at = b.p - uTurn * form.y * form.y * ${(1 / DEPTH).toFixed(4)};
   b.at = b.p - uTurn * pow(lookUp(b.at).y, 2.0) * ${(1 / DEPTH).toFixed(4)};
   vec4 there = lookUp(b.at);
   b.z = clamp(there.y * ${(1 / DEPTH).toFixed(4)}, 0.0, 1.0);
   b.n = vec3(there.zw, sqrt(max(0.0, 1.0 - dot(there.zw, there.zw))));
+  float side = normalize(b.p - vec2(0.0, uCenter - 0.01)).x;
+#endif
 
   vec3 bump = relief(b.at);
   b.n = normalize(b.n - vec3(bump.xy, 0.0));
   float slope;
-  float rise = fringe(b.lap, form.x, normalize(b.p - vec2(0.0, uCenter - 0.01)).x, slope) * lap.z;
+  float rise = fringe(b.lap, form.x, side, slope) * lap.z;
   float stretch = length(way * uSquash.xy);
   b.skin = (form.x - bump.z) * stretch;
 
@@ -331,6 +423,10 @@ Body body(vec2 v) {
 /** Lets a style draw the body, an antenna wire and the contact shadow on its own. */
 const SCENE_MAIN = `
 void main() {
+#ifdef DOODLE
+  undress();
+#endif
+
   if (uPart < 0.5) {
     color = drawBody();
   } else if (uPart < 1.5) {
@@ -406,8 +502,13 @@ Piece piece(vec2 p, float size, float loose) {
 
 // Let a flat pattern shrink toward the outline, as it does on a ball.
 vec2 wrapped(Body b) {
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
+#ifdef DOODLE
+  // Each piece of a drawing is round by itself.
+  return q + b.n.xy * 0.16 * pow(1.0 - b.z, 1.6);
+#else
   return q * (1.0 + 0.42 * pow(1.0 - b.z, 1.6));
+#endif
 }
 
 float gloss(vec3 n, float power) {
@@ -443,7 +544,9 @@ export {
   SCENE,
   SCENE_MAIN,
   SCENE_VERTEX,
+  SLIDE,
   SOFT_SHADOW,
+  SPOT,
   TOOLS,
   UNDEFORM,
   WIRES,

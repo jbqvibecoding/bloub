@@ -46,7 +46,8 @@ function touchArea(figure: Figure): TouchArea {
     return known
   }
 
-  const { look, pile, top, trim, y: center } = figure
+  const { look, pile, top, trim, clay, y: center } = figure
+  const { crown, ridge } = clay ?? { crown: 0, ridge: 0 }
   const frame = frameFull(figure)
   const fringe = (pile ? pile.length * trim * 0.8 : 0.02) + (look?.margin ?? 0)
   const outline: number[] = []
@@ -68,10 +69,11 @@ function touchArea(figure: Figure): TouchArea {
     if (sin < 0) {
       // A ray leaves the box around the antenna through its side or its top. Next to the head, only
       // the body counts.
-      const side = ANTENNA.width / Math.max(Math.abs(cos), 1e-6)
-      const exit = Math.min(side, (center - top + ANTENNA.height) / -sin)
+      const side = (ANTENNA.width + Math.sign(cos) * crown) / Math.max(Math.abs(cos), 1e-6)
+      const exit = Math.min(side, (center - top + ANTENNA.height + ridge) / -sin)
+      const passes = !crown || Math.abs(cos * exit - crown) < ANTENNA.width + 1e-6
 
-      if (exit * -sin > center - top) {
+      if (passes && exit * -sin > center - top) {
         radius = Math.max(radius, exit)
       }
     }

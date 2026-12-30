@@ -1,7 +1,8 @@
 import { DEPTH } from '../../body.js'
 import { WIRE_POINTS } from '../../pose.js'
+import { DYES, DYES_AND_COAT } from '../clay.js'
 import { BODY, HEADER, NOISE } from '../shaders.js'
-import { CELL_EYES, EYES } from './scene.js'
+import { CELL_EYES, EYES, SPOT } from './scene.js'
 
 const COMMON = `
 uniform vec3 uLight;
@@ -31,6 +32,10 @@ const FACET_VERTEX = `${HEADER}${BODY}${NOISE}${COMMON}
 layout(location = 0) in vec4 aCorner;
 layout(location = 1) in vec4 aNormal;
 layout(location = 2) in vec4 aCenter;
+#ifdef DOODLE
+layout(location = 3) in vec4 aPiece;
+flat out int vDye;
+#endif
 flat out vec4 vNormal;
 flat out vec2 vCenter;
 #ifdef CRYSTAL
@@ -40,6 +45,9 @@ out vec3 vEdge;
 out vec2 vAt;
 
 void main() {
+#ifdef DOODLE
+  vDye = int(aPiece.x);
+#endif
   vec2 p = aCorner.xy + uTurn * aCorner.z * aCorner.z * ${(1 / DEPTH).toFixed(4)};
   vec2 q = deform(p);
 #ifdef SNAP
@@ -130,9 +138,12 @@ void main() {
 }
 `
 
-const FACET_FRAGMENT = `${HEADER}${COMMON}
+const FACET_FRAGMENT = `${HEADER}${COMMON}${DYES}
 uniform float uPart;
 uniform float uPx;
+#ifdef DOODLE
+flat in int vDye;
+#endif
 flat in vec4 vNormal;
 flat in vec2 vCenter;
 #ifdef CRYSTAL
@@ -148,6 +159,9 @@ in vec2 vAt;
 out vec4 color;
 
 void main() {
+#ifdef DOODLE
+  wear(vDye);
+#endif
   vec3 n = vNormal.xyz;
   float lit = dot(n, uLight);
   float chance = vNormal.w - 0.5;
@@ -259,7 +273,13 @@ const BLOCK_SIDES = `${CORNER}
 #endif
 
 // Depth at which nothing moves when the view is tilted.
+#ifdef DOODLE
+uniform float uWall;
+flat out int vDye;
+#define LEAN_AT uWall
+#else
 #define LEAN_AT 0.32
+#endif
 
 uniform vec3 uCell;
 uniform vec2 uCorner;
@@ -288,8 +308,14 @@ vec3 cubeCorner(int face, vec2 c) {
 const BLOCK_VERTEX = `${HEADER}${BODY}${NOISE}${COMMON}${BLOCK_SIDES}
 layout(location = 0) in vec4 aBlock;
 layout(location = 1) in vec4 aInfo;
+#ifdef DOODLE
+layout(location = 2) in vec4 aPiece;
+#endif
 
 void main() {
+#ifdef DOODLE
+  vDye = int(aPiece.x);
+#endif
   int face = gl_VertexID / 6;
   vec2 c = cornerOf(gl_VertexID % 6);
   int open = int(aInfo.x + 0.5);
@@ -351,6 +377,9 @@ uniform vec4 uWire;
 uniform float uCount;
 
 void main() {
+#ifdef DOODLE
+  vDye = -1;
+#endif
   int face = gl_VertexID / 6;
   vec2 c = cornerOf(gl_VertexID % 6);
   float share = uCount < 1.5 ? 0.5 : float(gl_InstanceID) / (uCount - 1.0);
@@ -376,7 +405,10 @@ void main() {
 }
 `
 
-const BLOCK_FRAGMENT = `${HEADER}${NOISE}${COMMON}${CELL_EYES}
+const BLOCK_FRAGMENT = `${HEADER}${NOISE}${COMMON}${DYES_AND_COAT}${CELL_EYES}
+#ifdef DOODLE
+flat in int vDye; // -1 for the antenna
+#endif
 uniform vec3 uFelt;
 uniform vec3 uFeltShade;
 uniform float uPart;
@@ -388,8 +420,7 @@ uniform vec3 uBlast; // middle of the hole and its radius
 #ifdef TORCHLIGHT
 uniform vec4 uPom;
 uniform vec4 uMark;
-uniform vec4 uFace;
-
+${SPOT}
 // The stone that glitters in the dark. Nothing else has its color.
 const vec3 GEM = vec3(0.357, 0.227, 0.62);
 #endif
@@ -406,6 +437,14 @@ float luma(vec3 c) {
 }
 
 void main() {
+#ifdef DOODLE
+  if (vDye < 0) {
+    undress();
+  } else {
+    wear(vDye);
+  }
+#endif
+
   int face = vFace.x;
   vec3 c;
   float height = clamp((0.96 - vBlock.x) / (0.96 - uTop), 0.0, 1.0);
@@ -462,8 +501,8 @@ void main() {
   }
 
   // Light has whole steps, and each block gets one of them.
-  vec2 torch = mix(vec2(0.0, uTop - 0.3), uPom.xy, uPom.w);
-  float far = length(vec2(middle.x, vBlock.x) - torch) / uCell.x;
+  vec2 torch = mix(CROWN - vec2(0.0, 0.3), uPom.xy, uPom.w);
+  float far = length(vec2(middle.x + FACE.x, vBlock.x) - torch) / uCell.x;
   float level = rod ? 1.0 : max(1.08 - 0.075 * floor(max(far - 1.0, 0.0)), 0.5);
   c = local * tone;
   c *= face == 0 ? 1.16 : face == 1 ? 0.6 : 0.88;

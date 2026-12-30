@@ -23,7 +23,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   Stone s = Stone(mix(uBase, vec3(1.0), 0.6), mix(uBase, DUSK, 0.13), mix(uBase, DUSK, 0.46));
   float side = cut(b.n.x - 0.3 * b.n.y - 0.42);
   float top = cut(-0.5 - b.n.y - 0.12 * b.n.x);
@@ -235,7 +235,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
   float open = opened(e);
 
   // The white of an eye stays, and the pupil moves in it.
-  vec2 size = vec2(0.176, 0.29) * mix(1.0, uFace.y, 0.8) * vec2(1.0, mix(0.55, 1.0, open));
+  vec2 size = vec2(0.176, 0.29) * WIDE * vec2(1.0, mix(0.55, 1.0, open));
   vec2 p = e.q + 0.42 * gaze();
   float white = ellipse(p, size);
   float seen = smoothstep(0.1, 0.3, open) * e.alpha;
@@ -257,7 +257,7 @@ vec4 paintBody(Body b, float lit) {
   vec4 paint = inked(vec4(0.0), uBase, b.skin, width);
 
   // A bow tie in the second color.
-  vec2 q = (b.at - vec2(0.0, uFace.x)) / mix(1.0, uFace.y, 0.8) - vec2(0.0, 0.5);
+  vec2 q = (b.at - FACE) / WIDE - vec2(0.0, 0.5);
   float side = abs(q.x);
   float bow = max(abs(q.y) - 0.035 - 0.42 * side, side - 0.25 + 0.5 * q.y * q.y) * 0.9;
   paint = inked(paint, uAccent, bow, 0.026);
@@ -467,7 +467,7 @@ float visor(vec2 q) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = (b.at - vec2(0.0, uFace.x)) / mix(1.0, uFace.y, 0.8);
+  vec2 q = (b.at - FACE) / WIDE;
   vec2 way = normalize(vec2(0.8, 0.6));
   float side = dot(b.n.xy, way);
   float along = dot(b.at, vec2(-way.y, way.x));
@@ -699,7 +699,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   vec2 f = flow(b.at + 11.0);
 
   // Water carried the color down to the hem. The head stays almost bare.

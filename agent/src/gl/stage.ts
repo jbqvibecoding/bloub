@@ -1,20 +1,30 @@
 import { clamp } from '@meowsora/bloub-core/internal'
-import { countCells, measureEyes } from '../cells.js'
+import { countCells, measureEyes, partEyes } from '../cells.js'
 import { EXPOSURE, FIRST_SNORE, POM, STALK } from '../pose.js'
-import { fit, mixRgb, parseHex, toLch } from '../ramp.js'
 import { TONES } from '../states.js'
 import { RecentCache } from './cache.js'
-import { MAP_SIZE, createBodyMap, measureHull } from './map.js'
+import { display, listColors, listShades } from './colors.js'
 import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
 import { draftProgram, finishProgram, isBuilt } from './program.js'
-import { BLOCK_STRIDE, FACET_STRIDE, cutFacets, findBlast, findFloor, stackBlocks } from './solids.js'
+import {
+  BLOCK_STRIDE,
+  DYE_STRIDE,
+  FACET_STRIDE,
+  cutFacets,
+  findBlast,
+  findColumn,
+  findFloor,
+  findWall,
+  stackBlocks,
+} from './solids.js'
 import { listPrograms } from './styles/index.js'
-import { Targets, filterTexture } from './targets.js'
+import { Targets } from './targets.js'
 import type { EyeSpan } from '../cells.js'
 import type { Figure } from '../figure.js'
 import type { Look } from '../looks.js'
 import type { Pose, WirePose } from '../pose.js'
-import type { Ramp, Rgb } from '../ramp.js'
+import type { Ramp } from '../ramp.js'
+import type { Atlas } from './atlas.js'
 import type { Locate } from './pass.js'
 import type { Draft, Program } from './program.js'
 import type { Palette, View } from './renderer.js'
@@ -36,12 +46,6 @@ interface Shot {
   /** From 0 to 1. Thins the coat on slow devices. */
   detail: number
   kit: Kit
-}
-
-interface MapTextures {
-  form: WebGLTexture
-  lap: WebGLTexture
-  hull: Float32Array
 }
 
 interface Mesh {
@@ -76,25 +80,10 @@ const LEAN = {
   y: 0.26,
 } as const
 
-/** Colors that a coarse palette takes from the seven shades of a coat. */
-const SHADES = {
-  3: [1, 3, 5],
-  4: [1, 2, 3, 5],
-  5: [1, 2, 3, 4, 5],
-  7: [0, 1, 2, 3, 4, 5, 6],
-} as const
-
-/** Lightness of the four shades of an old display in a color that the app chooses. */
-const DISPLAY_SHADES = [0.84, 0.68, 0.46, 0.27] as const
-
-/** Style shaders work with colors as a screen shows them, not with linear light. */
-function display([r, g, b]: Rgb): Rgb {
-  return [r ** (1 / 2.2), g ** (1 / 2.2), b ** (1 / 2.2)]
-}
-
 /** Draws art styles. Some of them look at a picture of the character in its material. */
 class StyleStage {
   #gl: WebGL2RenderingContext
+  #atlas: Atlas
   #paint: PaintMaterial
   #targets: Targets
   #empty: WebGLVertexArrayObject
@@ -104,40 +93,42 @@ class StyleStage {
   #programs = new Map<string, Program>()
 
   /** What the browser still builds for a style. */
-  #waiting = new Map<Look, readonly Draft[]>()
+  #waiting = new Map<string, readonly Draft[]>()
 
   /** Programs by style, or `null` for a style that the graphics driver rejects. */
-  #kits = new Map<Look, Kit | null>()
+  #kits = new Map<string, Kit | null>()
 
-  #maps = new RecentCache<MapTextures>(({ form, lap }) => {
-    this.#gl.deleteTexture(form)
-    this.#gl.deleteTexture(lap)
-  })
   #meshes = new RecentCache<Mesh>(({ array, buffer }) => {
     this.#gl.deleteVertexArray(array)
     this.#gl.deleteBuffer(buffer)
   })
 
-  constructor(gl: WebGL2RenderingContext, paint: PaintMaterial) {
+  /** Depth of the blocks that hold the eyes of a drawing. */
+  #walls = new WeakMap<Figure, number>()
+
+  constructor(gl: WebGL2RenderingContext, atlas: Atlas, paint: PaintMaterial) {
     this.#gl = gl
+    this.#atlas = atlas
     this.#paint = paint
     this.#targets = new Targets(gl)
     this.#empty = gl.createVertexArray()!
   }
 
-  /** Start to build the programs of a style, and tell whether they are ready. */
-  prepare(look: Look): boolean {
-    if (this.#kits.has(look)) {
+  /** Start to build the programs for the style of a figure, and tell whether they are ready. */
+  prepare(figure: Figure): boolean {
+    const key = nameKit(figure)
+
+    if (this.#kits.has(key)) {
       return true
     }
 
-    let drafts = this.#waiting.get(look)
+    let drafts = this.#waiting.get(key)
 
     if (!drafts) {
-      drafts = Object.values(listPrograms(look))
+      drafts = Object.values(listPrograms(figure.look!, Boolean(figure.clay)))
         .filter((source) => !this.#programs.has(source.join('')))
         .map((source) => this.#draft(source))
-      this.#waiting.set(look, drafts)
+      this.#waiting.set(key, drafts)
     }
 
     return drafts.every((draft) => isBuilt(this.#gl, draft))
@@ -150,7 +141,7 @@ class StyleStage {
    */
   draw(pose: Pose, look: Look, palette: Palette, view: View, detail: number): boolean {
     const gl = this.#gl
-    const kit = this.#kit(look)
+    const kit = this.#kit(pose.figure)
 
     if (!kit) {
       return false
@@ -197,8 +188,9 @@ class StyleStage {
     return program
   }
 
-  #kit(look: Look): Kit | null {
-    const known = this.#kits.get(look)
+  #kit(figure: Figure): Kit | null {
+    const key = nameKit(figure)
+    const known = this.#kits.get(key)
 
     if (known !== undefined) {
       return known
@@ -208,16 +200,19 @@ class StyleStage {
 
     try {
       // Let the browser build all of them at once before waiting for the first one.
-      this.prepare(look)
+      this.prepare(figure)
       kit = Object.fromEntries(
-        Object.entries(listPrograms(look)).map(([step, source]) => [step, this.#program(source)]),
+        Object.entries(listPrograms(figure.look!, Boolean(figure.clay))).map(([step, source]) => [
+          step,
+          this.#program(source),
+        ]),
       )
     } catch (error) {
       console.error(error)
     }
 
-    this.#kits.set(look, kit)
-    this.#waiting.delete(look)
+    this.#kits.set(key, kit)
+    this.#waiting.delete(key)
 
     return kit
   }
@@ -256,15 +251,24 @@ class StyleStage {
       this.#box(at, ...whole)
     }
 
+    const isCrowded = pose.figure.clay?.isCrowded
+
     if (!picture) {
       this.#drawShadow(at, pose)
       this.#drawSheets(at, shot, whole)
+    }
+
+    if (!picture && !isCrowded) {
       this.#drawWires(at, shot, PARTS.wire)
       this.#shade(at, palette.coat)
     }
 
     gl.uniform1f(at('uPart'), PARTS.body)
     this.#box(at, ...whole)
+
+    if (!picture && isCrowded) {
+      this.#drawWires(at, shot, PARTS.wire)
+    }
 
     return true
   }
@@ -309,10 +313,12 @@ class StyleStage {
   }
 
   /** Draw the character in large pixels that all have a color of one small palette. */
-  #drawPixels(shot: Shot): boolean {
+  #drawPixels(whole: Shot): boolean {
     const gl = this.#gl
-    const { pose, look, palette, view, detail, kit } = shot
+    const { look, palette, view, detail, kit } = whole
     const cell = Math.max(1, Math.round(view.width / look.grid!))
+    const pose = whole.pose.figure.clay ? partEyes(whole.pose, view.scale / cell) : whole.pose
+    const shot: Shot = { ...whole, pose }
     const width = Math.ceil(view.width / cell)
     const height = Math.ceil(view.height / cell)
     const fine = cell > 2 ? 3 : 2
@@ -333,8 +339,12 @@ class StyleStage {
     }
 
     const cells = this.#targets.open('cells', width, height)
+    const isCrowded = pose.figure.clay?.isCrowded
     gl.disable(gl.BLEND)
-    this.#drawCellWires(shot, resize(view, width, height, 1 / cell))
+
+    if (!isCrowded) {
+      this.#drawCellWires(shot, resize(view, width, height, 1 / cell))
+    }
 
     // Average, and pick the closest color of the palette.
     let at = this.#use(kit.cells!, shot, view)
@@ -348,6 +358,10 @@ class StyleStage {
     gl.uniform1i(at('uCount'), colors.length)
     gl.uniform3fv(at('uColors'), colors.flat())
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+
+    if (isCrowded) {
+      this.#drawCellWires(shot, resize(view, width, height, 1 / cell))
+    }
 
     const edges = this.#targets.open('edges', width, height)
     at = this.#use(kit.edges!, shot, view)
@@ -460,6 +474,9 @@ class StyleStage {
     if (look.engine === 'block') {
       this.#drawBlocks(shot, small)
       this.#drawBlockWires(shot, small)
+    } else if (pose.figure.clay?.isCrowded) {
+      this.#drawFacets(shot, small)
+      this.#drawFacetWires(shot, small)
     } else {
       this.#drawFacetWires(shot, small)
       this.#drawFacets(shot, small)
@@ -488,7 +505,7 @@ class StyleStage {
     gl.drawArrays(gl.TRIANGLES, 0, count)
 
     const eyes = this.#use(kit.eyes!, shot, small)
-    this.#shade(eyes, palette.coat)
+    this.#shade(eyes, palette.dyes?.[pose.figure.clay?.under ?? 0] ?? palette.coat)
     this.#box(eyes, -1.2, pose.figure.top - 0.2, 1.2, 1)
   }
 
@@ -568,9 +585,11 @@ class StyleStage {
     }
   }
 
-  /** Upload corners, or blocks as instances, in groups of four numbers each. */
-  #mesh(figure: Figure, stride: number, instanced: boolean, create: () => Float32Array): Mesh {
-    return this.#meshes.get(`${figure.shape} ${figure.artStyle}`, () => {
+  /** Upload corners, or blocks as instances, in groups of four numbers each. Drawings have one more. */
+  #mesh(figure: Figure, numbers: number, instanced: boolean, create: () => Float32Array): Mesh {
+    const stride = figure.clay ? numbers + DYE_STRIDE : numbers
+
+    return this.#meshes.get(`${figure.outline} ${figure.artStyle}`, () => {
       const gl = this.#gl
       const data = create()
       const array = gl.createVertexArray()!
@@ -595,26 +614,12 @@ class StyleStage {
     })
   }
 
-  /** Measure a body once and upload the result. */
-  #map(figure: Figure): MapTextures {
-    return this.#maps.get(`${figure.shape} ${figure.material}`, () => {
-      const gl = this.#gl
-      const { form, lap } = createBodyMap(figure)
-      const upload = (data: Float32Array) => {
-        const texture = gl.createTexture()!
-        gl.bindTexture(gl.TEXTURE_2D, texture)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, MAP_SIZE, MAP_SIZE, 0, gl.RGBA, gl.FLOAT, data)
-        filterTexture(gl)
+  /** Find the depth at which nothing of a drawing moves as the view tilts: where its eyes are. */
+  #findWall(figure: Figure, look: Look): number {
+    const wall = this.#walls.get(figure) ?? findWall(figure, look.blocks!)
+    this.#walls.set(figure, wall)
 
-        return texture
-      }
-
-      return {
-        form: upload(form),
-        lap: upload(lap),
-        hull: measureHull(figure),
-      }
-    })
+    return wall
   }
 
   /** Empty the canvas and draw on it from now on. */
@@ -681,31 +686,26 @@ class StyleStage {
 
     if (look.blocks) {
       gl.uniform3fv(at('uCell'), look.blocks.cell)
-      gl.uniform2f(at('uCorner'), -look.blocks.cell[0] / 2, findFloor(figure))
+      gl.uniform2f(at('uCorner'), findColumn(figure) - look.blocks.cell[0] / 2, findFloor(figure))
       gl.uniform2f(at('uLean'), LEAN.x, LEAN.y)
+
+      if (figure.clay) {
+        gl.uniform1f(at('uWall'), this.#findWall(figure, look))
+      }
+
       gl.uniform3f(at('uBlast'), ...findBlast(figure), look.blocks.blast ?? 0)
     }
 
     if (at('uMap')) {
-      this.#passMap(at, pose, look)
+      this.#atlas.passMap(at, figure)
+      gl.uniform4fv(at('uFringe'), measureFringe(figure, look))
     }
+
+    this.#atlas.passDyes(at, figure, palette)
 
     gl.bindVertexArray(this.#empty)
 
     return at
-  }
-
-  #passMap(at: Locate, { figure }: Pose, look: Look) {
-    const gl = this.#gl
-    gl.activeTexture(gl.TEXTURE0)
-    const { form, lap, hull } = this.#map(figure)
-    gl.bindTexture(gl.TEXTURE_2D, form)
-    gl.activeTexture(gl.TEXTURE1)
-    gl.bindTexture(gl.TEXTURE_2D, lap)
-    gl.uniform1i(at('uMap'), 0)
-    gl.uniform1i(at('uLap'), 1)
-    gl.uniform4fv(at('uHull'), hull)
-    gl.uniform4fv(at('uFringe'), measureFringe(figure, look))
   }
 
   /** Let the current program read a picture. */
@@ -736,6 +736,11 @@ class StyleStage {
     this.#gl.uniform4f(at('uBox'), left, top, right, bottom)
     this.#gl.drawArrays(this.#gl.TRIANGLE_STRIP, 0, 4)
   }
+}
+
+/** Name the programs that draw a figure. Drawings need others than the usual bodies. */
+function nameKit({ artStyle, clay }: Figure): string {
+  return clay ? `${artStyle} clay` : artStyle
 }
 
 /** Show the same part of the scene on a picture of another size. Its lower left corner stays. */
@@ -772,41 +777,6 @@ function measureFringe({ pile, girth }: Figure, { fringe }: Look): [number, numb
   const count = Math.round((long ? 25 : 38) * (fringe?.count ?? 1) * girth)
 
   return [1, count, (long ? 0.16 : 0.09) * (fringe?.height ?? 1), count / (6.1 * girth)]
-}
-
-/** Colors that the cells of the body may have. */
-function listColors({ tones = 7 }: Look, { coat, felt, feltShade }: Palette): Rgb[] {
-  const ramp = [
-    mixRgb(coat.deep, [0, 0, 0], 0.45),
-    coat.deep,
-    mixRgb(coat.deep, coat.base, 0.45),
-    coat.base,
-    mixRgb(coat.base, coat.tip, 0.5),
-    coat.tip,
-    coat.rim,
-  ]
-  const colors = [...SHADES[tones].map((i) => ramp[i]!), felt]
-
-  if (tones > 4) {
-    colors.push(feltShade)
-  }
-
-  return colors.map(display)
-}
-
-/** The four shades of an old display, in the chosen color if there is one. */
-function listShades(shades: readonly string[], { coat, chosen }: Palette): Rgb[] {
-  if (!chosen) {
-    return shades.map((shade) => display(parseHex(shade)))
-  }
-
-  const [, chroma, hue] = toLch(coat.base)
-
-  return DISPLAY_SHADES.map((lightness) => {
-    const pale = 1 - Math.abs(lightness - 0.6) * 0.7
-
-    return display(fit([lightness, Math.min(chroma, 0.16) * pale, hue]))
-  })
 }
 
 export { StyleStage }

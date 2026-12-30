@@ -12,7 +12,7 @@ float collar(vec2 q) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   vec2 sun = normalize(vec2(-0.72, -0.7));
 
   // The sun stands behind it, so the front has two flat shades. Cloth hangs straight below the scarf.
@@ -324,7 +324,7 @@ float mask(vec2 q) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = (b.at - vec2(0.0, uFace.x)) / mix(1.0, uFace.y, 0.8);
+  vec2 q = (b.at - FACE) / WIDE;
   float rough = 0.02 * (grain(b.at * 7.0) - 0.5) + 0.012 * (grain(b.at * 19.0) - 0.5);
 
   // The cloak is one dark shape. Its hem is torn.
@@ -488,7 +488,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   vec2 sun = normalize(vec2(0.78, -0.62));
   float rise = dot(b.n.xy, sun);
   vec3 dark = mix(uBase, uInk, 0.6);
@@ -647,7 +647,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float light = dot(b.n.xy, SKY);
 
   // Three shades, and their borders are hard. Cloth bends them a little.

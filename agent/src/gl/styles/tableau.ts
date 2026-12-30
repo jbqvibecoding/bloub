@@ -34,7 +34,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   vec2 bent = q * 1.5 + 0.8 * vec2(fbm(q * 1.8 + 3.0), fbm(q * 1.8 + 40.0));
   float wide = abs(fbm(bent * 1.2) - 0.5);
   float thin = abs(fbm(bent * 1.9 + 20.0) - 0.49);
@@ -51,8 +51,8 @@ vec4 paintBody(Body b, float lit) {
 
   // A fan on the crown, a stepped frame around the lamps and scales below, the same on both sides.
   float w = 0.0095;
-  float size = mix(1.0, uFace.y, 0.8);
-  vec2 g = (b.at - vec2(0.0, uFace.x)) / size;
+  float size = WIDE;
+  vec2 g = (b.at - FACE) / size;
   vec2 f = g - vec2(0.0, -0.36);
   float r = length(f);
   float angle = atan(abs(f.x), -f.y);
@@ -131,7 +131,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   float rough = grain(q * 46.0);
 
   // Iron hoops around the fire, closer together near it.
@@ -288,7 +288,7 @@ struct Slab {
 
 Slab slab(vec2 q) {
   Slab s;
-  vec2 wide = vec2(0.52 * mix(1.0, uFace.y, 0.8), 0.31);
+  vec2 wide = vec2(0.52 * WIDE, 0.31);
   vec2 far = abs(q - vec2(0.0, 0.02)) - wide;
   vec2 side = vec2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.02 ? -1.0 : 1.0);
   vec2 tile = vec2(0.5, 0.5);
@@ -308,7 +308,7 @@ Slab slab(vec2 q) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = wrapped(b) - vec2(0.0, uFace.x - uCenter);
+  vec2 q = wrapped(b) - (FACE - MIDDLE);
   float px = pixel(q);
   Slab s = slab(q);
   float chance = hash(s.cell * 2.0 + 11.0);
@@ -438,7 +438,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   vec2 u = normalize(vec3(q, b.z * 0.95 + 0.01)).xy;
   u += 0.02 * (vec2(grain(q * 3.0), grain(q * 3.0 + 9.0)) - 0.5);
   vec4 cutting = carved(u);
@@ -506,7 +506,7 @@ const vec2 BEAM = vec2(-0.8, -0.6);
 
 // How much of the beam reaches a place on the body: the edge that faces it, and nothing else.
 float touched(vec2 at, vec4 form) {
-  vec2 away = normalize(at - vec2(0.0, uCenter) + 1e-4);
+  vec2 away = outward(at);
   float thin = 1.0 - clamp(form.y * ${(1 / DEPTH).toFixed(4)}, 0.0, 1.0);
   return smoothstep(0.1, 0.72, thin) * smoothstep(-0.25, 0.85, dot(away, BEAM));
 }
@@ -570,7 +570,7 @@ vec4 paintBody(Body b, float lit) {
   stroke(c, thick, b.at, 0.12, 40.0, 0.62);
 
   // A breath of the cold mist on the side that faces away.
-  vec2 q = normalize(b.at - vec2(0.0, uCenter) + 1e-4);
+  vec2 q = outward(b.at);
   float cold = smoothstep(0.42, 0.95, 1.0 - b.z) * smoothstep(0.35, 1.0, dot(q, vec2(0.85, 0.35)));
   c = blend(c, uAccent, cold * 0.75, 0.3);
   c *= 1.0 + 0.16 * thick;
@@ -672,7 +672,7 @@ struct Board {
 
 Board board(vec2 q) {
   Board b;
-  vec2 far = abs(q - vec2(-0.02, 0.0)) - vec2(0.6 * mix(1.0, uFace.y, 0.8), 0.335);
+  vec2 far = abs(q - vec2(-0.02, 0.0)) - vec2(0.6 * WIDE, 0.335);
   float face = max(far.x, far.y);
 
   if (face < 0.0) {
@@ -736,8 +736,8 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uCenter);
-  vec2 v = wrapped(b) - vec2(0.0, uFace.x - uCenter);
+  vec2 q = b.at - MIDDLE;
+  vec2 v = wrapped(b) - (FACE - MIDDLE);
   float px = pixel(v);
   Board wall = board(v);
   float chance = hash(vec2(wall.id, 4.0));
@@ -862,7 +862,7 @@ vec4 paintBody(Body b, float lit) {
   float edge = 1.0 - b.z;
 
   // Warm light from the left, cold light from the right.
-  vec2 way = normalize(b.at - vec2(0.0, uCenter) + 1e-4);
+  vec2 way = outward(b.at);
   c = mix(c, uGlow, 0.42 * smoothstep(0.35, 0.95, edge) * smoothstep(0.1, 0.9, dot(way, vec2(-0.86, -0.5))));
   float cold = smoothstep(0.5, 0.95, edge) * smoothstep(0.25, 0.9, dot(way, vec2(0.98, -0.1)));
   c = blend(c, uAccent, 0.8 * cold, 0.25);
@@ -916,7 +916,7 @@ vec4 drawBack() {
   float soft = 0.022;
 
   // The screen that everyone watches hangs above the middle.
-  vec2 s = vAt - vec2(0.0, uTop - 0.3);
+  vec2 s = vAt - (CROWN + vec2(0.0, -0.3));
   float screen = box(s, vec2(0.86, 0.46), 0.07);
   paint = ink(uAccent, 0.34 * smoothstep(0.34, 0.0, screen) * room(vAt));
   paint = over(ink(uAccent * 0.26, cover(screen, 0.05)), paint);
@@ -980,7 +980,7 @@ float houses(float x, float k, out float cell, out float inside) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uCenter);
+  vec2 q = b.at - MIDDLE;
   float wash = fbm(turned(0.6) * q * vec2(2.0, 9.0) + 3.0);
 
   // Ink green above, held by dark red below.
@@ -1075,7 +1075,6 @@ const TABLEAU = `
 
 uniform vec4 uFrame;
 uniform vec4 uPom;
-uniform vec4 uFace; // height of the middle, reach to the side and up, scale of the eyes
 ${TOOLS}
 ${ROOM}
 // Distance to a rectangle with round corners.

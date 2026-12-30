@@ -1,7 +1,10 @@
 import { clamp, closedPath, lerp, r2, radiusAtAngle } from '@meowsora/bloub-core/internal'
 import { countCells } from './cells.js'
+import { dyePalette } from './doodle/dyes.js'
+import { tracePatches } from './doodle/patches.js'
 import { blendRamp, difference, mixRgb, parseHex, toHex, toLch } from './ramp.js'
 import { EXPOSURE, WIRE_POINTS, deform } from './pose.js'
+import { GIRTH } from './shapes.js'
 import type { Point } from '@meowsora/bloub-core/internal'
 import type { Figure } from './figure.js'
 import type { FlatColor, InkName, Opening } from './looks.js'
@@ -22,6 +25,8 @@ interface FlatPalette {
   felt: Rgb
   /** Further colors of the art style. */
   inks: Readonly<Partial<Record<InkName, Rgb>>>
+  /** Shades of every dye of a drawing. */
+  dyes?: readonly Ramp[]
 }
 
 /** Two CSS colors with the heights at which they are pure. */
@@ -43,6 +48,17 @@ interface FlatShape {
   hollow?: boolean
   /** Left, top, right and bottom of an eye. It covers whole pixels when they are large. */
   box?: readonly [number, number, number, number]
+  /** Path that the shape stays inside of. */
+  clip?: string
+}
+
+/** Closed line of the outline. */
+interface Rim {
+  points: Point[]
+  /** Length compared with that of the default body. */
+  girth: number
+  /** Share of the usual height that tufts have at a share of the line. */
+  room: (share: number) => number
 }
 
 /** Part of the character that can have a border. Lengths are in body units. */
@@ -110,6 +126,9 @@ const CONTRAST = 0.24
 /** Difference between two colors that look the same in a small picture. */
 const ALIKE = 0.1
 
+/** Share of its own color that a dye keeps in styles that draw every body in one color. */
+const STAIN = 0.55
+
 /** Show the whole character with everything that its art style puts around it. */
 function frameFull({ look }: Figure): Framing {
   const zoom = look?.zoom ?? 1
@@ -126,6 +145,7 @@ function frameFull({ look }: Figure): Framing {
  * a wider head or a lower face shows more of itself.
  */
 function framePeek({ top, face, y: center, contour }: Figure): Framing {
+  const x = face.drawn?.x ?? 0
   const y = r2(top - 1.1)
   const chin = face.y - face.height * 0.33 + 0.42
   let size = chin - y
@@ -133,14 +153,14 @@ function framePeek({ top, face, y: center, contour }: Figure): Framing {
   // Only what the frame shows has to fit, such as the head of an octopus without its feet.
   for (const point of [...contour].sort((a, b) => a.y - b.y)) {
     if (point.y + center < y + size) {
-      size = Math.max(size, (Math.abs(point.x) + 0.09) * 2)
+      size = Math.max(size, (Math.abs(point.x - x) + 0.09) * 2)
     }
   }
 
   size = r2(size)
 
   return {
-    x: -size / 2,
+    x: x - size / 2,
     y,
     size,
   }
@@ -176,11 +196,31 @@ function follow(points: readonly Point[]) {
   }
 }
 
+/** The lines around a body. Those of a drawing keep their place, and others can move in or out. */
+function listRims(pose: Pose, inset: number): Rim[] {
+  const { clay, girth } = pose.figure
+
+  if (!clay) {
+    return [
+      {
+        points: outline(pose, inset),
+        girth,
+        room: () => 1,
+      },
+    ]
+  }
+
+  return tracePatches(clay.relief).rings.map(({ points, room, length }) => ({
+    points: points.map(({ x, y }) => place(pose, x, y)),
+    girth: length / GIRTH,
+    room: (share) => room[Math.floor(share * room.length) % room.length]!,
+  }))
+}
+
 // Curve from one tuft to the next, with each tip leaning along the coat.
-function tuftedPath(pose: Pose): string {
-  const { fur, figure } = pose
-  const count = Math.round(TUFTS * figure.girth)
-  const along = follow(outline(pose, 1.02))
+function tuftedPath({ body, fur }: Pose, { points, girth, room }: Rim): string {
+  const count = Math.max(Math.round(TUFTS * girth), 5)
+  const along = follow(points)
   const start = along(0)
   let d = `M${r2(start.x)} ${r2(start.y)}`
 
@@ -191,11 +231,11 @@ function tuftedPath(pose: Pose): string {
     const nx = (to.y - from.y) / size
     const ny = -(to.x - from.x) / size
     const wave = Math.sin(i * 2.4) * 0.5 + Math.sin(i * 5.1 + 1) * 0.5
-    const height = fur.length * UNIT * (0.52 + 0.2 * wave)
+    const height = fur.length * UNIT * (0.52 + 0.2 * wave) * room((i + 0.5) / count)
     const lean = 0.55 + 0.25 * Math.sin(i * 1.7 + fur.windPhase * 1.6)
     const x = lerp(from.x, to.x, lean) + nx * height + fur.swayX * 6
     const y = lerp(from.y, to.y, lean) + ny * height + fur.swayY * 6
-    const floor = Math.min(y, pose.body.y * UNIT + 100)
+    const floor = Math.min(y, body.y * UNIT + 100)
     d += `Q${r2(from.x + nx * height * 0.55)} ${r2(from.y + ny * height * 0.55)} ${r2(x)} ${r2(floor)}`
     d += `Q${r2(to.x + nx * height * 0.3)} ${r2(Math.min(to.y + ny * height * 0.3, 100))} ${r2(to.x)} ${r2(to.y)}`
   }
@@ -204,10 +244,9 @@ function tuftedPath(pose: Pose): string {
 }
 
 // Bulge from one curl to the next.
-function curledPath(pose: Pose): string {
-  const { figure } = pose
-  const count = Math.round(CURLS * figure.girth)
-  const along = follow(outline(pose, 0.985))
+function curledPath({ points, girth, room }: Rim): string {
+  const count = Math.max(Math.round(CURLS * girth), 5)
+  const along = follow(points)
   const start = along(0)
   let d = `M${r2(start.x)} ${r2(start.y)}`
 
@@ -218,7 +257,7 @@ function curledPath(pose: Pose): string {
     const dy = to.y - from.y
 
     // The handles lean apart, which makes each bulge wider than its base.
-    const height = 0.74 + 0.1 * Math.sin(i * 2.4) + 0.08 * Math.sin(i * 5.1 + 1)
+    const height = (0.74 + 0.1 * Math.sin(i * 2.4) + 0.08 * Math.sin(i * 5.1 + 1)) * room((i + 0.5) / count)
     const x1 = from.x + dy * height - dx * 0.2
     const y1 = from.y - dx * height - dy * 0.2
     const x2 = to.x + dy * height + dx * 0.2
@@ -234,15 +273,22 @@ function bodyPath(pose: Pose, detail: boolean): string {
   const flow = detail ? pose.figure.pile?.flow : undefined
 
   if (flow === 'fall' || flow === 'wisps') {
-    return tuftedPath(pose)
+    return listRims(pose, 1.02)
+      .map((rim) => tuftedPath(pose, rim))
+      .join('')
   }
 
-  return flow === 'ringlets' ? curledPath(pose) : closedPath(outline(pose, 1.045))
+  return flow === 'ringlets'
+    ? listRims(pose, 0.985).map(curledPath).join('')
+    : listRims(pose, 1.045)
+        .map(({ points }) => closedPath(points))
+        .join('')
 }
 
 /** Reflections on the brow of a glossy body. */
 function drawGloss(pose: Pose): FlatShape[] {
-  const { radii } = pose.figure
+  const { radii, clay } = pose.figure
+  const { x: left, y: top, radius: reach } = clay?.disc ?? { x: 0, y: 0, radius: 1 }
 
   return [
     [-2.62, -2.05],
@@ -250,8 +296,8 @@ function drawGloss(pose: Pose): FlatShape[] {
   ].map(([from, to]) => {
     const points = Array.from({ length: 7 }, (_, i) => {
       const angle = lerp(from!, to!, i / 6)
-      const radius = radiusAtAngle(radii, angle) * 0.76
-      const { x, y } = place(pose, Math.cos(angle) * radius, Math.sin(angle) * radius)
+      const radius = (clay ? reach : radiusAtAngle(radii, angle)) * 0.76
+      const { x, y } = place(pose, left + Math.cos(angle) * radius, top + Math.sin(angle) * radius)
 
       return `${r2(x)} ${r2(y)}`
     })
@@ -260,17 +306,20 @@ function drawGloss(pose: Pose): FlatShape[] {
       d: `M${points.join('L')}`,
       color: '#ffffff',
       alpha: 0.62,
-      width: 11,
+      width: r2(11 * Math.min(reach, 1)),
     }
   })
 }
 
 /** Opening around the eyes. It follows them, but not all the way. */
-function openingPath({ body, eyes: [left, right], figure: { face } }: Pose, form: Opening): string {
-  const x = (left.x + right.x) * 0.3
+function openingPath({ body, eyes: [left, right], figure }: Pose, form: Opening): string {
+  const { face, clay } = figure
+  const [width, height] = clay?.gauge ?? [face.width, face.eyes]
+  const middle = face.drawn?.x ?? 0
+  const x = middle + (left.x + right.x - middle * 2) * 0.3
   const y = lerp(face.y, (left.y + right.y) / 2, 0.6)
   const corners = OPENINGS[form].map(([u, v]) => {
-    const [px, py] = deform(body, x + u * face.width * 0.74, y + v * face.eyes * 0.52)
+    const [px, py] = deform(body, x + u * width * 0.74, y + v * height * 0.52)
 
     return `${r2(px * UNIT)} ${r2(py * UNIT)}`
   })
@@ -386,9 +435,11 @@ function drawTile({ inks }: FlatPalette): FlatShape[] {
 }
 
 /** Describe a pose as a short list of shapes from back to front. */
-function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): FlatShape[] {
+function drawFlat(pose: Pose, colors: FlatPalette, options: FlatOptions = {}): FlatShape[] {
   const { mono, detail = false } = options
   const { figure } = pose
+  const { clay } = figure
+  const palette = dyePalette(colors, figure)
   const { coat } = palette
   const look = mono ? null : figure.look
   const style = look?.flat ?? {}
@@ -437,19 +488,28 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
     }
   }
 
+  function drawWires() {
+    for (const wire of wires) {
+      surround(wire, wire.edge, line)
+      shapes.push({
+        d: wire.d,
+        color: wire.color,
+        alpha: wire.alpha,
+        width: r2(wire.width * UNIT),
+      })
+    }
+  }
+
   // The paper lies behind the whole drawing. Otherwise it would cut the antenna off the body.
   for (const part of [...wires, body]) {
     surround(part, part.edge + SHEET * thickness, sheet)
   }
 
-  for (const wire of wires) {
-    surround(wire, wire.edge, line)
-    shapes.push({
-      d: wire.d,
-      color: wire.color,
-      alpha: wire.alpha,
-      width: r2(wire.width * UNIT),
-    })
+  // Ears would hide an antenna that starts behind them.
+  const isCrowded = clay?.isCrowded && !mono
+
+  if (!isCrowded) {
+    drawWires()
   }
 
   const eyes = pose.eyes.map((eye) => traceEye(pose, eye))
@@ -467,24 +527,52 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
 
   // The little light of a dark room comes from above.
   const gloom = style.dim ?? 0
-  const light = toHex(mixRgb(mixRgb(coat.base, coat.tip, 0.34), BLACK, gloom * 0.7))
   const dim = clamp(EXPOSURE - pose.fur.exposure) * 1.2
-  const dark = toHex(mixRgb(mixRgb(coat.base, coat.deep, 0.12 + dim), BLACK, gloom))
   const isClear = figure.surface === 'jelly'
   const fill = pick(style.body, palette)
+
+  /** Shade a color from the top of the body down to its foot. */
+  function pour({ base, tip, deep }: Ramp): Gradient {
+    const light = toHex(mixRgb(mixRgb(base, tip, 0.34), BLACK, gloom * 0.7))
+    const dark = toHex(mixRgb(mixRgb(base, deep, 0.12 + dim), BLACK, gloom))
+
+    return {
+      // Light gathers at the bottom of a clear body.
+      colors: isClear ? [dark, light] : [light, dark],
+      from: r2((figure.top - 0.12) * UNIT),
+      to: 96,
+    }
+  }
+
+  const { ground: main = 0, patches = [] } = clay ? tracePatches(clay.relief) : {}
+  const dyes = palette.dyes ?? [coat]
   surround(body, edge, line)
   shapes.push({
     d: body.d,
-    color: fill
-      ? toHex(fill)
-      : {
-          // Light gathers at the bottom of a clear body.
-          colors: isClear ? [dark, light] : [light, dark],
-          from: r2((figure.top - 0.12) * UNIT),
-          to: 96,
-        },
+    color: fill ? toHex(fill) : pour(dyes[main]!),
     alpha: 1,
   })
+
+  for (const { dye, loops } of patches) {
+    const d = loops.map((loop) => closedPath(loop.map(({ x, y }) => place(pose, x, y)))).join('')
+
+    if (line) {
+      shapes.push({
+        d,
+        color: toHex(line),
+        alpha: 1,
+        width: r2(edge * UNIT),
+        clip: body.d,
+      })
+    }
+
+    shapes.push({
+      d,
+      color: fill ? toHex(mixRgb(fill, dyes[dye]!.base, STAIN)) : pour(dyes[dye]!),
+      alpha: 1,
+      clip: body.d,
+    })
+  }
 
   if ((isClear || style.gloss) && detail) {
     shapes.push(...drawGloss(pose))
@@ -500,7 +588,14 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
     })
   }
 
-  const ground = inside ?? fill ?? mixRgb(coat.base, BLACK, gloom)
+  if (isCrowded) {
+    drawWires()
+  }
+
+  const under = clay && clay.under !== main ? dyes[clay.under]!.base : null
+  const base =
+    fill && under ? mixRgb(fill, under, STAIN) : (fill ?? mixRgb(under ?? dyes[main]!.base, BLACK, gloom))
+  const ground = inside ?? base
   const felt = look ? pickFelt(palette.felt, ground) : palette.felt
 
   for (const eye of eyes) {
@@ -518,9 +613,14 @@ function drawFlat(pose: Pose, palette: FlatPalette, options: FlatOptions = {}): 
 }
 
 /** Paint one shape with the transform that the canvas has. */
-function paintShape(context: CanvasRenderingContext2D, { d, color, width, hollow }: FlatShape) {
+function paintShape(context: CanvasRenderingContext2D, { d, color, width, hollow, clip }: FlatShape) {
   const path = new Path2D(d)
   let paint: string | CanvasGradient
+
+  if (clip) {
+    context.save()
+    context.clip(new Path2D(clip))
+  }
 
   if (typeof color === 'string') {
     paint = color
@@ -539,6 +639,10 @@ function paintShape(context: CanvasRenderingContext2D, { d, color, width, hollow
     context.strokeStyle = paint
     context.lineWidth = width
     context.stroke(path)
+  }
+
+  if (clip) {
+    context.restore()
   }
 }
 
@@ -653,17 +757,24 @@ function flatSvg(shapes: readonly FlatShape[], framing: Framing, size: number): 
     return `url(#${id})`
   }
 
+  // Drawings with several colors have the same clip path many times.
+  const clips = [...new Set(shapes.flatMap(({ clip }) => clip ?? []))]
+  defs.push(...clips.map((d, i) => `<clipPath id="c${i}"><path d="${d}"/></clipPath>`))
+
   const body = shapes
-    .map(({ d, color, alpha, width, hollow }) => {
+    .map(({ d, color, alpha, width, hollow, clip }) => {
       const opacity = alpha < 0.995 ? ` opacity="${r2(alpha)}"` : ''
+      const inside = clip ? ` clip-path="url(#c${clips.indexOf(clip)})"` : ''
 
       if (width === undefined) {
-        return `<path d="${d}" fill="${paint(color)}"${hollow ? ' fill-rule="evenodd"' : ''}${opacity}/>`
+        const rule = hollow ? ' fill-rule="evenodd"' : ''
+
+        return `<path d="${d}" fill="${paint(color)}"${rule}${opacity}${inside}/>`
       }
 
       return (
         `<path d="${d}" fill="none" stroke="${paint(color)}" stroke-width="${width}" ` +
-        `stroke-linecap="round" stroke-linejoin="round"${opacity}/>`
+        `stroke-linecap="round" stroke-linejoin="round"${opacity}${inside}/>`
       )
     })
     .join('')

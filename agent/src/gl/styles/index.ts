@@ -1,3 +1,4 @@
+import { adaptToClay } from '../clay.js'
 import { SHADOW_FRAGMENT, SHADOW_VERTEX } from '../shaders.js'
 import { CRAFT } from './craft.js'
 import { LIGHT, POOL } from './light.js'
@@ -52,12 +53,19 @@ function withSettings(source: string, { settings = {} }: Look): string {
   return `${source.slice(0, at)}${lines.join('')}${source.slice(at)}`
 }
 
-/** List the programs that draw a style. */
-function listPrograms(look: Look): Partial<Record<Step, Source>> {
+/** List the programs that draw a style. Drawings have a relief and colors of their own. */
+function listPrograms(look: Look, isDrawing = false): Partial<Record<Step, Source>> {
   const adapt = (vertex: string, fragment: string): Source => [
     withSettings(vertex, look),
     withSettings(fragment, look),
   ]
+
+  /** Like `adapt`, for everything that looks at the body. */
+  function mold(vertex: string, fragment: string): Source {
+    const [a, b] = adapt(vertex, fragment)
+
+    return isDrawing ? [adaptToClay(a, 'style'), adaptToClay(b, 'style')] : [a, b]
+  }
 
   switch (look.engine) {
     case 'pixel':
@@ -65,8 +73,8 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
         wires: look.settings?.LOGBOOK
           ? adapt(SCENE_VERTEX, CELL_WIRE_FRAGMENT)
           : [SCENE_VERTEX, CELL_WIRE_FRAGMENT],
-        cells: adapt(QUAD_VERTEX, CELLS_FRAGMENT),
-        edges: adapt(QUAD_VERTEX, EDGE_FRAGMENT),
+        cells: mold(QUAD_VERTEX, CELLS_FRAGMENT),
+        edges: mold(QUAD_VERTEX, EDGE_FRAGMENT),
         show: adapt(QUAD_VERTEX, PIXEL_FRAGMENT),
       }
 
@@ -74,7 +82,7 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
       return {
         shadow: [SHADOW_VERTEX, SHADOW_FRAGMENT],
         wires: adapt(ROD_FACET_VERTEX, FACET_FRAGMENT),
-        body: adapt(FACET_VERTEX, FACET_FRAGMENT),
+        body: mold(FACET_VERTEX, FACET_FRAGMENT),
         eyes: adapt(FACET_EYE_VERTEX, FACET_EYE_FRAGMENT),
         show: look.settings?.ALARM
           ? adapt(QUAD_VERTEX, DITHER_FRAGMENT)
@@ -84,12 +92,11 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
     case 'block':
       return {
         shadow: [SHADOW_VERTEX, SHADOW_FRAGMENT],
-        wires: adapt(ROD_BLOCK_VERTEX, BLOCK_FRAGMENT),
-        body: adapt(BLOCK_VERTEX, BLOCK_FRAGMENT),
-        show: [
-          QUAD_VERTEX,
-          look.settings?.TORCHLIGHT ? CAVE_FRAGMENT : look.blocks?.blast ? SMOKE_FRAGMENT : COPY_FRAGMENT,
-        ],
+        wires: mold(ROD_BLOCK_VERTEX, BLOCK_FRAGMENT),
+        body: mold(BLOCK_VERTEX, BLOCK_FRAGMENT),
+        show: look.settings?.TORCHLIGHT
+          ? mold(QUAD_VERTEX, CAVE_FRAGMENT)
+          : [QUAD_VERTEX, look.blocks?.blast ? SMOKE_FRAGMENT : COPY_FRAGMENT],
       }
 
     default: {
@@ -97,7 +104,7 @@ function listPrograms(look: Look): Partial<Record<Step, Source>> {
       const shadow = own ? '' : look.pool ? POOL : SOFT_SHADOW
 
       return {
-        scene: adapt(SCENE_VERTEX, `${SCENE}${shadow}${SCENES[look.engine]}${SCENE_MAIN}`),
+        scene: mold(SCENE_VERTEX, `${SCENE}${shadow}${SCENES[look.engine]}${SCENE_MAIN}`),
       }
     }
   }

@@ -156,6 +156,18 @@ function mixInks({ inks = {}, follow = {} }: Look, coat: Ramp, chosen: boolean) 
   return colors
 }
 
+/** Mix the colors of the eyes. The lower side of light ones takes on a warm shade, or a gray one. */
+function createFelt(color: string, isPure: boolean): Pick<Palette, 'felt' | 'feltShade'> {
+  const felt = createRamp(color, undefined, isPure)
+  const dark = toLch(felt.base)[0] < 0.5
+  const [red, green, blue] = isPure ? PURE_SHADE : WARM_SHADE
+
+  return {
+    felt: felt.base,
+    feltShade: dark ? felt.deep : [felt.base[0] * red, felt.base[1] * green, felt.base[2] * blue],
+  }
+}
+
 /** Prepare the colors that both renderers draw with. `chosen` tells that the app picked the coat. */
 function createPalette(coat: Coat, look: Look | null = null, chosen = false): Palette & FlatPalette {
   const signals = look?.signals
@@ -173,15 +185,11 @@ function createPalette(coat: Coat, look: Look | null = null, chosen = false): Pa
     failed: () => signal('failed'),
     success: () => signal('success'),
   }
-  const felt = createRamp(coat.eyes, undefined, isPure)
-  const dark = toLch(felt.base)[0] < 0.5
-  const [red, green, blue] = isPure ? PURE_SHADE : WARM_SHADE
 
   return {
     coat: ramp,
     tones: TONES.map((tone) => shades[tone]()),
-    felt: felt.base,
-    feltShade: dark ? felt.deep : [felt.base[0] * red, felt.base[1] * green, felt.base[2] * blue],
+    ...createFelt(coat.eyes, isPure),
     light: LIGHT,
     inks: look ? mixInks(look, ramp, chosen) : {},
     chosen,
@@ -229,5 +237,5 @@ function pickPalette(look: Look | null, color: string | Coat | undefined): Palet
   return createPalette(coat, look, chosen !== null)
 }
 
-export { ACCENTS, COATS, COAT_IDS, createPalette, isCoatId, pickPalette, resolveCoat }
+export { ACCENTS, COATS, COAT_IDS, createFelt, createPalette, isCoatId, pickPalette, resolveCoat }
 export type { Coat, CoatId }

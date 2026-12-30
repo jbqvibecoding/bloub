@@ -11,6 +11,9 @@ interface EyeSpan {
 /** Difference in cells below which both eyes get the same size. */
 const ALIKE = 0.75
 
+/** Cells from the middle of one eye to that of the other. */
+const LEAST_GAP = 2
+
 /** Step along an axis of an eye that shows how the body stretches it there. */
 const STEP = 0.02
 
@@ -27,6 +30,24 @@ function measureEyes({ body, eyes }: Pose, scale: number): EyeSpan[] {
       height: (Math.hypot(downX - fromX, downY - fromY) / STEP) * height * scale,
     }
   })
+}
+
+/** Move the eyes of a small face apart, so a free cell fits between them. */
+function partEyes(pose: Pose, scale: number): Pose {
+  const [left, right] = pose.eyes
+  const { x, width } = left
+  const least = Math.max(LEAST_GAP, Math.round((width + right.width) * 0.5 * scale) + 1) / scale
+  const missing = least - (right.x - x)
+
+  return pose.figure.face.drawn?.isSingle || missing <= 0
+    ? pose
+    : {
+        ...pose,
+        eyes: [
+          { ...left, x: x - missing / 2 },
+          { ...right, x: right.x + missing / 2 },
+        ],
+      }
 }
 
 /**
@@ -54,5 +75,5 @@ function countCells(eyes: readonly EyeSpan[], growth = 0): [number, number][] {
   })
 }
 
-export { countCells, measureEyes }
+export { countCells, measureEyes, partEyes }
 export type { EyeSpan }

@@ -6,9 +6,6 @@ const SPRITE_INPUTS = `
 uniform float uTop;
 uniform float uTime;
 uniform float uBeat;
-uniform vec3 uBase;
-uniform vec3 uTip;
-uniform vec3 uRim;
 uniform vec3 uAccent;
 uniform vec3 uGlow;
 uniform vec4 uPom;
@@ -58,7 +55,7 @@ uniform vec3 uPaper;
 ${SPRITE_INPUTS}
 // Ribbons of paint that turn around the face.
 vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
-  vec2 q = at - vec2(0.0, uCenter - 0.02);
+  vec2 q = at - (MIDDLE - vec2(0.0, 0.02));
   q += 0.1 * sin(q.yx * 4.3 + vec2(uTime * 0.5, 2.0 - uTime * 0.4));
   q += 0.05 * sin(q.yx * 9.1 + vec2(1.0 - uTime * 0.7, uTime * 0.6));
   float far = length(q);
@@ -178,7 +175,7 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   }
 
   // The antenna is the lamp of the street.
-  vec2 lamp = mix(vec2(0.35, uTop - 0.3), uPom.xy, uPom.w);
+  vec2 lamp = mix((CROWN + vec2(0.35, -0.3)), uPom.xy, uPom.w);
   float away = length((v - lamp) * vec2(1.0, 0.9)) + bayer(cell) * 0.08;
   bool seam = !tube && (inside.x < unit * 1.05 || inside.y < unit * 1.05);
   vec2 corner = min(inside, size - inside);
@@ -237,7 +234,6 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
 uniform vec3 uInk;
 uniform vec3 uPaper;
 ${SPRITE_INPUTS}
-uniform vec4 uFace;
 // A cask of dark staves between two ropes. Returns how light a cell is. Only a narrow band next to
 // the lit side is neither black nor white, so few cells need a pattern of dots.
 vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
@@ -260,19 +256,25 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
 
   // Staves follow the bulge of the body. A single wide one holds the face.
   float bulge = sqrt(max(1.0 - pow((at.y - uCenter) / 1.5, 2.0), 0.1)) * 1.12;
-  float turn = asin(clamp(abs(at.x) / bulge, 0.0, 1.0));
+  float turn = asin(clamp(abs(at.x - FACE.x) / bulge, 0.0, 1.0));
   float own = abs(rope) == abs(upper) && upper < 0.0 || abs(rope) == abs(lower) && lower > 0.0 ? 0.0 : 0.5;
-  float first = own > 0.0 ? 0.62 * uFace.y : 0.135;
+  float first = own > 0.0 ? 0.62 * REACH : 0.135;
   float pitch = max(0.27, 8.0 * unit);
   float away = turn < first ? first - turn : abs(fract((turn - first) / pitch + 0.5) - 0.5) * pitch;
   bool line = away * cos(turn) * bulge < 0.62 * unit && turn > 0.05;
+#ifdef DOODLE
+  // Light dyes turn all of it around, with black lines on white.
+  vec2 middle = vec2(0.0, uCenter);
+  float pale = step(0.5, luma(uBase));
+  line = line || isBorder(at - middle, dyeAt(at - middle), unit);
+  return vec3(abs(pale - (line ? 1.0 - step(0.75, level) : pale > 0.5 ? step(0.8, -light) : level)));
+#endif
   return vec3(line ? 1.0 - step(0.75, level) : level);
 }
 #elif defined(BOKEH)
 #define SKIN
 uniform vec3 uInk;
 uniform vec3 uPaper;
-uniform vec4 uFace;
 ${SPRITE_INPUTS}
 // A hooded traveler in few large pixels. The lantern on the antenna lights the side that faces it.
 vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
@@ -281,8 +283,8 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   vec3 n = vec3(form.zw, sqrt(max(0.0, 1.0 - dot(form.zw, form.zw))));
 
   // The cloak opens around the face and hangs in folds below it.
-  vec2 q = at - vec2(0.0, uFace.x - 0.02);
-  float face = length(q / vec2(0.62 * uFace.y, 0.36)) - 1.0;
+  vec2 q = at - vec2(FACE.x, FACE.y - 0.02);
+  float face = length(q / vec2(0.62 * REACH, 0.36 * TALL)) - 1.0;
 
   if (face < 0.0) {
     return face > -0.2 && q.y < 0.08 ? mix(uAccent, uInk, 0.42) : mix(uInk, uAccent, 0.2);
@@ -303,7 +305,7 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   }
 
   // Warm light catches the edge that looks toward the lantern.
-  vec2 lamp = mix(vec2(0.35, uTop - 0.3), uPom.xy, uPom.w);
+  vec2 lamp = mix((CROWN + vec2(0.35, -0.3)), uPom.xy, uPom.w);
   vec2 way = lamp - v;
   float warm = dot(normalize(form.zw + 1e-4), normalize(way)) * pow(1.0 - height, 1.4) - 0.3 * length(way);
   warm += bayer(cell) * 0.07;
@@ -313,7 +315,6 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
 #define SKIN
 uniform vec3 uInk;
 uniform vec3 uPaper;
-uniform vec4 uFace;
 ${SPRITE_INPUTS}${STRAW}
 // A round farmer in overalls. Every surface has three shades and few parts.
 vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
@@ -335,7 +336,7 @@ vec3 drawSkin(ivec2 cell, vec2 v, vec2 at, float height, float lit) {
   }
 
   // Trousers with a patch, and two braces with their buttons.
-  vec2 q = at - vec2(0.0, uFace.x);
+  vec2 q = at - FACE;
   float waist = 0.46 + 0.07 * q.x * q.x;
   float brace = abs(abs(q.x) - 0.64 + 0.12 * q.y * q.y) / unit;
   vec2 button = vec2(brace, abs(q.y - waist - 1.6 * unit) / unit);
@@ -690,7 +691,7 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
   float front = 0.985;
   float deep = clamp((v.y - back) / (front - back), 0.0, 1.0);
   float wide = mix(0.98, 1.26, deep);
-  vec2 lamp = mix(vec2(0.35, uTop - 0.3), uPom.xy, uPom.w);
+  vec2 lamp = mix((CROWN + vec2(0.35, -0.3)), uPom.xy, uPom.w);
 
   if (v.y < back || v.y > 1.1 || abs(v.x) > wide) {
     return vec4(0.0);
@@ -724,7 +725,6 @@ vec4 drawScenery(ivec2 cell, vec2 v) {
 #define COVER
 uniform vec2 uOrigin;
 uniform float uCellSize;
-uniform vec4 uFace;
 ${BODY}${UNDEFORM}${SPRITE_INPUTS}${STRAW}
 // Everything stands on tiles of 16 by 16 cells, seen from above. Places are counted in cells from the
 // upper left corner of a field of 80 by 80.

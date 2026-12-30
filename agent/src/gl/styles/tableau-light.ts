@@ -349,7 +349,7 @@ float quad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
 }
 
 vec2 findLamp() {
-  return mix(vec2(0.2, uTop - 0.35), uPom.xy, uPom.w);
+  return mix((CROWN + vec2(0.2, -0.35)), uPom.xy, uPom.w);
 }
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
@@ -363,7 +363,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   vec2 lamp = findLamp();
   float key = dot(b.n, normalize(vec3(lamp - b.at, 0.6)));
   float cold = smoothstep(0.35, 1.0, b.n.x) * smoothstep(-0.9, 0.2, -b.n.y);
@@ -533,14 +533,14 @@ vec3 sprayed(vec3 c, float light, float noise) {
 
 // The dark window of the cockpit. It follows the eyes a little.
 float visor(vec2 q) {
-  vec2 size = vec2(0.66 * mix(1.0, uFace.y, 0.8), 0.34);
+  vec2 size = vec2(0.66 * WIDE, 0.34);
   vec2 g = q - 0.55 * gaze();
   return box(g + vec2(0.0, 0.1 * g.x * g.x), size, 0.27);
 }
 
 vec4 paintEye(Body b, Eye e, vec4 under) {
   // Lights on the board of the ship.
-  float glass = visor(b.at - vec2(0.0, uFace.x));
+  float glass = visor(b.at - FACE);
   under.rgb *= 1.0 + 1.1 * exp(-max(e.far, 0.0) * 13.0) * e.alpha * cover(glass);
   vec2 u = e.q / max(e.extent, vec2(0.02));
   vec3 c = mix(uFelt, uFeltShade, 0.75 * smoothstep(-0.2, 1.1, u.y + 0.5 * speckle(vAt)));
@@ -548,7 +548,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float noise = speckle(b.at);
   float light = dot(b.n, normalize(vec3(-0.52, -0.62, 0.6)));
 

@@ -1,6 +1,6 @@
 # Agent avatar
 
-A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color, or redraw it in one of 90 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
+A small character that shows what your personal agent is doing. Give it one of 12 shapes, one of 6 materials and any color, or redraw it in one of 91 art styles. One renderer draws it on macOS, Windows, iOS, Android and the web, so your agent looks and moves the same everywhere.
 
 <p>
   <img src="./icons/stills/idle.png" width="140" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
@@ -96,11 +96,11 @@ This is a coral ghost made of clay in each package:
 
 ## Art styles
 
-An art style redraws the whole character, for example in large pixels, with ink or as knitted yarn. 40 styles are known from games and crafts, 10 are general techniques, and 40 more follow the colors and the light of further games. The shape, the states and the gestures stay the same.
+An art style redraws the whole character, for example in large pixels, with ink or as knitted yarn. 40 styles are known from games and crafts, 11 are general techniques, and 40 more follow the colors and the light of further games. The shape, the states and the gestures stay the same.
 
 <img src="./docs/art-styles-game.webp" width="800" alt="The avatar in 40 game styles, such as country pixels, heavy ink, a rubber hose cartoon, neon synthwave, knitted yarn and stained glass." />
 
-<img src="./docs/art-styles-general.webp" width="500" alt="The avatar in 10 general styles: detailed pixels, pixel diorama, voxels, low poly, retro 3D, isometric miniature, watercolor, comic ink, paper cutout and claymation." />
+<img src="./docs/art-styles-general.webp" width="500" alt="The avatar in 11 general styles: detailed pixels, pixel diorama, voxels, low poly, retro 3D, isometric miniature, watercolor, comic ink, paper cutout, claymation and hand-thumbed clay." />
 
 <img src="./docs/art-styles-more.webp" width="800" alt="The avatar in 40 more game styles, such as a swirling card table, a sunken ballroom, candy-colored summit pixels, a handmade puppet, a foggy harbor in oil, a black figure before a waterwheel, a gilded manuscript page, a circus on worn film, impossible stairs in the clouds and a small farm in pixels." />
 
@@ -269,6 +269,7 @@ The last 40 styles take their colors from practice palettes by [Game Design Map]
 | `comic`       | Comic ink              | Printed comics                          |
 | `papercut`    | Paper cutout           | Paper Mario                             |
 | `claymation`  | Claymation             | The Neverhood                           |
+| `thumbprint`  | Hand-thumbed clay      | Figures pressed from plasticine         |
 | `vortex`      | Swirling card table    | Balatro                                 |
 | `marble`      | Sunken ballroom        | BioShock                                |
 | `summit`      | Candy summit pixels    | Celeste                                 |

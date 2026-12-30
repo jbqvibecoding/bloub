@@ -110,7 +110,7 @@ describe('createStylePicker', () => {
     )
     expect(
       [...root.querySelectorAll('.group')].map((group) => group.querySelectorAll('.card').length),
-    ).toEqual([40, 10, 40])
+    ).toEqual([40, 11, 40])
     expect(picker.artStyle).toBe('sumi')
     expect(chosen()).toEqual(['sumi'])
     expect(entries()).toEqual(['sumi'])
@@ -236,7 +236,7 @@ describe('createStylePicker', () => {
     // The original spans a row of its own. The others stand in rows of three below their heading.
     function place(this: HTMLElement) {
       const index = cards.indexOf(this as HTMLButtonElement)
-      const start = [51, 41, 1].find((first) => index >= first) ?? 0
+      const start = [52, 41, 1].find((first) => index >= first) ?? 0
       const at = index - start
       const top = start * 40 + Math.floor(at / 3) * 100 + (index === 0 ? 0 : 100)
       const left = (at % 3) * 100
@@ -258,7 +258,7 @@ describe('createStylePicker', () => {
     expect(press('Home')).toBe('original')
     expect(press('a')).toBe('original')
 
-    // Ten general styles leave one in the last row, and the further ones follow below it. So do
+    // Eleven general styles leave two in the last row, and the further ones follow below it. So do
     // the general ones below forty styles of games.
     card('claymation').focus()
     expect(press('ArrowDown')).toBe('vortex')
@@ -286,7 +286,7 @@ describe('createStylePicker', () => {
     const { card } = look(picker)
     const sight = FakeObserver.latest
     const drawn = () => draw.mock.calls.map(([{ figure }]) => `${figure.shape} ${figure.artStyle}`)
-    expect(sight.observe).toHaveBeenCalledTimes(91)
+    expect(sight.observe).toHaveBeenCalledTimes(92)
     clock.tick(5)
     expect(draw).not.toHaveBeenCalled()
 

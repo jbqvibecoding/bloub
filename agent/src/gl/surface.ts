@@ -1,5 +1,6 @@
 import { DEPTH, GROUND } from '../body.js'
 import { MAX_STROKES, WIRE_POINTS } from '../pose.js'
+import { DRESS, DYES } from './clay.js'
 import { BODY, COLOR, EYE_DISTANCE, HEADER, NOISE } from './shaders.js'
 import type { Surface } from '../materials.js'
 
@@ -12,6 +13,13 @@ interface SurfaceShaders {
 
 /** Turns a height on the body into the height on a ball with a radius of 1. */
 const RISE = (1 / DEPTH).toFixed(4)
+
+/** What a drawing needs to find the colors of a place. */
+const WARDROBE = `
+#ifdef DOODLE
+uniform highp sampler2D uLap;
+#endif
+${DYES}${DRESS}`
 
 /** Fingerprints in clay and bubbles in jelly. */
 const SPOTS: Readonly<Record<Surface, number>> = {
@@ -83,7 +91,7 @@ uniform vec3 uDeep;
 uniform vec3 uBase;
 uniform vec3 uTip;
 uniform vec3 uRim;
-
+${WARDROBE}
 vec3 shadeClay(vec3 n, float ambient) {
   float wrap = clamp(dot(n, uLight) * 0.5 + 0.5, 0.0, 1.0);
   float lit = smoothstep(0.12, 0.98, wrap);
@@ -125,6 +133,9 @@ void main() {
     discard;
   }
 
+#ifdef DOODLE
+  dress(meet(vAt.xy - vec2(0.0, uRipple.w), uPx));
+#endif
   vec3 bump = relief(vAt.xy);
   vec2 slope = bump.xy + lumps(vAt.xy);
   float fine = clamp((uPx - 90.0) / 130.0, 0.0, 1.0);
@@ -171,7 +182,7 @@ uniform vec3 uDeep;
 uniform vec3 uBase;
 uniform vec3 uTip;
 uniform vec3 uRim;
-
+${WARDROBE}
 vec4 shadeJelly(vec3 n, float depth) {
   float edge = 1.0 - clamp(n.z, 0.0, 1.0);
   vec2 sun = normalize(uLight.xy);
@@ -219,6 +230,9 @@ void main() {
     discard;
   }
 
+#ifdef DOODLE
+  dress(meet(vAt.xy - vec2(0.0, uRipple.w), uPx));
+#endif
   vec3 bump = relief(vAt.xy);
   vec3 n = normalize(vNormal - vec3(bump.xy * 1.15, 0.0));
   vec4 jelly = shadeJelly(n, max(vAt.z * 1.5 + bump.z * 3.0, 0.0));
@@ -241,10 +255,14 @@ void main() {
   }
 
   // Reflections follow a rounder body, or the corners of the outline would tear them apart.
+#ifdef DOODLE
+  vec3 ball = normalize(vNormal - vec3(bump.xy * 0.8, 0.0));
+#else
   float rise = max(vAt.z * ${RISE}, 0.0);
   vec2 ahead = vAt.xy - vec2(0.0, uRipple.w);
   vec2 lean = ahead / max(length(ahead), 1e-4) * sqrt(max(0.0, 1.0 - rise * rise));
   vec3 ball = normalize(vec3(lean - bump.xy * 0.8, rise + 1e-3));
+#endif
   vec3 halfway = normalize(uLight + vec3(0.0, 0.0, 1.0));
   float gloss = window(ball, normalize(halfway + vec3(sun * 0.22, 0.0)), vec2(0.2, 0.13)) * 0.8;
   gloss += pow(max(dot(ball, halfway), 0.0), 60.0) * 0.2;

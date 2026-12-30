@@ -1,4 +1,5 @@
 import { clamp } from '@meowsora/bloub-core/internal'
+import { partEyes } from './cells.js'
 import { drawFlat, frameFull, paintFlat, paintPixels } from './flat.js'
 import type { FlatPalette } from './flat.js'
 import type { FurRenderer, Palette } from './gl/renderer.js'
@@ -63,12 +64,14 @@ function paintPose(
 ) {
   const { figure } = pose
   const grid = figure.look?.grid
-  const shapes = drawFlat(pose, palette, { detail: displaySize >= TUFT_SIZE })
+  const frame = frameFull(figure)
+  const still = grid && figure.clay ? partEyes(pose, grid / frame.size) : pose
+  const shapes = drawFlat(still, palette, { detail: displaySize >= TUFT_SIZE })
 
   if (grid) {
-    paintPixels(context, shapes, frameFull(figure), size, grid)
+    paintPixels(context, shapes, frame, size, grid)
   } else {
-    paintFlat(context, shapes, frameFull(figure), size)
+    paintFlat(context, shapes, frame, size)
   }
 }
 

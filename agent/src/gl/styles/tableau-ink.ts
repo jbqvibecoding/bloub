@@ -13,7 +13,7 @@ vec2 rim(vec2 from, vec2 way) {
 
 // How far the eyes are from where they rest. Openings around them follow a part of the way.
 vec2 gaze() {
-  return 0.5 * (uPlace[0].xy + uPlace[1].xy) - vec2(0.0, uFace.x);
+  return 0.5 * (uPlace[0].xy + uPlace[1].xy) - FACE;
 }
 
 float ellipse(vec2 p, vec2 size) {
@@ -127,9 +127,9 @@ float border(Plate s) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = wrapped(b) - vec2(0.0, uFace.x - uCenter);
+  vec2 q = wrapped(b) - (FACE - MIDDLE);
   float bent = 0.016 * (grain(q * 9.0) - 0.5);
-  float wide = 0.6 * mix(1.0, uFace.y, 0.8);
+  float wide = 0.6 * WIDE;
 
   // Plates that were put on later. One of them carries the eyes.
   Plate s = plate(q + vec2(0.1, 0.03));
@@ -291,13 +291,13 @@ float rune(vec2 q, float size) {
 
 // The outline of the hood. It hangs a little lower on both sides of the face.
 float opening(vec2 q) {
-  vec2 size = vec2(0.67 * mix(1.0, uFace.y, 0.8), 0.43);
+  vec2 size = vec2(0.67 * WIDE, 0.43);
   float r = pow(dot(pow(abs(q / size), vec2(2.5)), vec2(1.0)), 0.4);
   return (r - 1.0) * 0.4;
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   vec2 f = q - 0.7 * gaze() - vec2(0.0, 0.01);
   float face = opening(f) + 0.008 * (grain(q * 7.0) - 0.5);
 
@@ -435,7 +435,7 @@ vec4 drawShadow(vec2 q) {
 const CRYPT = `
 // Light of the torch on the body, from -1 to 1.
 float torchlight(Body b) {
-  vec2 torch = mix(vec2(0.35, uTop - 0.35), uPom.xy, uPom.w);
+  vec2 torch = mix((CROWN + vec2(0.35, -0.35)), uPom.xy, uPom.w);
   return dot(b.n, normalize(vec3(torch - b.at + vec2(0.25, 0.0), 0.62)));
 }
 
@@ -452,7 +452,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float level = torchlight(b);
 
   // Planes with straight borders catch the light as a whole.
@@ -461,7 +461,7 @@ vec4 paintBody(Body b, float lit) {
 
   // Bone around the sockets stays clear of the shade.
   vec2 f = q - 0.8 * gaze();
-  vec2 size = vec2(0.6 * mix(1.0, uFace.y, 0.8), 0.33);
+  vec2 size = vec2(0.6 * WIDE, 0.33);
   vec2 a = abs(f - vec2(0.0, 0.02)) / size;
   float mask = max(max(a.x, a.y), (a.x + a.y) * 0.68) - 1.0;
   mask += 0.1 * (grain(q * 9.0) - 0.5);
@@ -627,7 +627,7 @@ float bolt(vec2 q, float size) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float form = dot(b.n, normalize(vec3(-0.5, -0.62, 0.6)));
 
   // Two tones with a hard border. Dots of the dark one run a little into the light.
@@ -638,7 +638,7 @@ vec4 paintBody(Body b, float lit) {
   vec3 c = mix(uBase, shade, dark);
 
   // Shine is a shape too: a wide streak and a thin one.
-  vec2 r = b.at - vec2(0.0, uCenter);
+  vec2 r = b.at - MIDDLE;
   float curve = abs(-b.skin - 0.15);
   float angle = atan(r.y, r.x);
   float streak = max(curve - 0.045, max(angle + 1.95, -2.62 - angle) * 0.9);
@@ -656,17 +656,17 @@ vec4 paintBody(Body b, float lit) {
 // Headphones follow the outline of any body.
 vec4 drawFront(vec4 under) {
   vec2 p = undeform(vAt);
-  float side = p.x < 0.0 ? -1.0 : 1.0;
+  float side = p.x < FACE.x ? -1.0 : 1.0;
   float d = lookUp(p).x;
   float level = uFace.x + 0.02;
-  vec2 ear = rim(vec2(0.0, level), vec2(side, 0.0));
+  vec2 ear = rim(vec2(FACE.x, level), vec2(side, 0.0));
   ear.x = clamp(ear.x, -1.1, 1.1);
   float band = max(abs(d - 0.052) - 0.042, p.y - level);
   vec3 c = mix(uAccent, uAccent * vec3(0.7, 0.72, 0.86), cut(-(d - 0.045)));
   vec4 paint = lay(c, cover(band), lay(uInk, cover(band - 0.03), under));
 
   // Cups with a pad on the inner side. They press a little on every beat.
-  vec2 q = (p - ear) * vec2(side, 1.0) - vec2(0.06 + 0.02 * beat(), 0.0);
+  vec2 q = (p - ear) * vec2(side, 1.0) / SCALE.y - vec2(0.06 + 0.02 * beat(), 0.0);
   float pad = box(q + vec2(0.085, 0.0), vec2(0.062, 0.235), 0.055);
   float cup = box(q - vec2(0.03, 0.0), vec2(0.09, 0.2), 0.08);
   paint = lay(uInk, cover(min(pad, cup) - 0.032), paint);
@@ -760,7 +760,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float cloud = fbm(q * 2.3 + 3.0);
   vec3 c = mix(uPaper, vec3(1.0), 0.55);
 
@@ -921,7 +921,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float side = dot(b.n, normalize(vec3(0.75, 0.42, 0.5)));
 
   // Flat pigment. A little parchment shows where the brush was dry.
@@ -1073,7 +1073,7 @@ vec4 paintEye(Body b, Eye e, vec4 under) {
 }
 
 vec4 paintBody(Body b, float lit) {
-  vec2 q = b.at - vec2(0.0, uFace.x);
+  vec2 q = b.at - FACE;
   float form = dot(b.n, normalize(vec3(-0.62, -0.6, 0.5)));
 
   // Shine is a red shape that ends in points. The rest is one block of black.

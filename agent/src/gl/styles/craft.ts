@@ -1,4 +1,6 @@
+import { DEPTH } from '../../body.js'
 import { TOOLS } from './scene.js'
+import { THUMBED } from './thumbed.js'
 
 /** Things made by hand: paper, clay, yarn, cloth, glass, brass, ice, plastic and stone. */
 const CRAFT = `
@@ -57,6 +59,11 @@ vec3 stitch(vec2 q, vec3 c, out float lift) {
 }
 #endif
 
+#if defined(THUMBED)
+#define THICKNESS ${(1 / DEPTH).toFixed(4)}
+${THUMBED}
+#endif
+
 vec4 drawEyes(Body b, vec4 under) {
   for (int i = 0; i < 2; i++) {
     Eye e = eye(b.p, i);
@@ -82,6 +89,30 @@ vec4 drawEyes(Body b, vec4 under) {
     c = mix(c, uInk * (0.8 + 0.6 * clamp(-p.y / r, 0.0, 1.0)), cover(ball) * open);
     c = mix(c, vec3(1.0), cover(length(p + vec2(0.024, 0.034)) - 0.0165) * open * 0.85);
     under = over(ink(c, cover(e.d - 0.012 + 0.012 * (grain(e.q * 14.0 + uBeat) - 0.5))) * e.alpha, under);
+#elif defined(THUMBED)
+    // A pellet of white clay with a dark one pressed into it.
+    vec2 fall = -uLight.xy * 0.035;
+    Eye s = eye(b.p - fall, i);
+    vec3 shade = uDeep * 0.55;
+    under = over(ink(shade, cover(s.d - 0.012, 0.05) * 0.6 * under.a) * e.alpha, under);
+    vec2 core = max(e.extent - r, vec2(0.0));
+    vec2 away = (e.q - clamp(e.q, -core, core)) / r;
+    float lump = 0.05 * clayNoise(vec3(e.q / r * 1.3, float(i) * 5.0));
+    vec3 n = normalize(vec3(away, 0.8 * sqrt(max(1.0 - dot(away, away), 0.02))));
+    vec3 q = vec3(e.q * 6.0, float(i) * 9.0 + 3.0);
+    n = normalize(n + 0.12 * vec3(clayNoise(q), clayNoise(q + 20.0), 0.0));
+    vec3 c = light(toLight(uFelt), n, 0.57, 1.0, 1.0);
+    vec2 p = (e.q - vec2(-0.05 * e.side, 0.1) * e.extent) / (r * 0.56);
+    float far = length(p);
+    c *= 1.0 - 0.5 * cover((length(p - vec2(0.1, 0.16)) - 1.0) * r * 0.56, r * 0.2) * open;
+
+    // The dark clay is polished. A window shows in it.
+    vec3 m = normalize(vec3(p * 0.95, sqrt(max(1.0 - far * far * 0.9, 0.02))));
+    vec3 black = light(toLight(uInk), m, 0.36, 1.0, 1.0);
+    vec2 pane = (p + vec2(0.34, 0.4)) * vec2(1.0, 1.25);
+    black += 0.75 * (1.0 - smoothstep(0.14, 0.34, length(pane)));
+    c = mix(c, black, cover((far - 1.0) * r * 0.56) * open);
+    under = over(ink(toScreen(c) * uDim, cover(e.d - 0.01 - lump * r)) * e.alpha, under);
 #elif defined(YARN)
     // A button, sewn on with two crossed threads.
     Eye s = eye(b.p - vec2(0.014, 0.024), i);
@@ -313,6 +344,17 @@ vec4 drawBody() {
   c += 0.16 * gloss(n, 14.0);
   c *= mix(0.72, 1.0, (1.0 - smoothstep(0.45, 0.98, b.p.y)));
   paint = ink(c * uDim, cover(d));
+#elif defined(THUMBED)
+  vec3 p = vec3(b.at - vec2(0.0, uCenter), front(b.at));
+  Marks m = thumb(p);
+  vec3 n = dent(b.n, m);
+  vec2 open = reach(b.at, b.n);
+  float rough = 0.645 + 0.14 * clayFbm(p * 1.54 + 1.3);
+  vec3 c = light(tint(toLight(uBase), p, m), n, rough, open.x, open.y);
+
+  // The table takes light away from the lowest part.
+  c *= mix(0.62, 1.0, smoothstep(-0.02, 0.5, 0.985 - b.p.y));
+  paint = ink(toScreen(c) * uDim, cover(b.skin + 0.3 * m.fine));
 #elif defined(YARN)
   vec2 q = wrapped(b);
   float row = floor(q.y / 0.082);
@@ -579,6 +621,12 @@ vec4 drawWire() {
   vec3 c = mix(mix(uDeep, uBase, 0.3), uBase, smoothstep(-0.3, 0.5, light));
   c = mix(c, uTip, 0.5 * smoothstep(0.4, 1.0, light)) + 0.14 * gloss(n, 14.0);
   return ink(c, cover(d - 0.008));
+#elif defined(THUMBED)
+  vec3 p = vec3(w.side * uWire.y * 2.0, w.along, n.z * uWire.y * 2.0) + 4.0;
+  Marks m = thumb(p * 1.6);
+  n = dent(n, m);
+  vec3 c = light(tint(toLight(uBase), p, m), n, 0.645, 1.0, 1.0);
+  return ink(toScreen(c) * uDim, cover(d + 0.012 * clayNoise(vec3(w.along * 5.0, side, 2.0))));
 #elif defined(YARN)
   bool ball = uWire.x < uWire.y;
   float twist = ball ? w.n.x * 2.2 + 1.3 * w.n.y : w.along / (uWire.y * 0.95) + side * 0.42;

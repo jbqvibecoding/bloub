@@ -89,18 +89,18 @@ function findDerivatives(source: string): RegExp {
 }
 
 describe('ART_STYLES', () => {
-  it('lists the original look, 40 styles of games, 10 general ones and 40 further ones', () => {
+  it('lists the original look, 40 styles of games, 11 general ones and 40 further ones', () => {
     const groups = ART_STYLE_IDS.map((id) => ART_STYLES[id].group)
 
     expect(groups).toEqual([
       'original',
       ...Array(40).fill('game'),
-      ...Array(10).fill('general'),
+      ...Array(11).fill('general'),
       ...Array(40).fill('more'),
     ])
     expect(ART_STYLE_IDS[0]).toBe('original')
     expect(Object.keys(LOOKS)).toEqual(ART_STYLE_IDS.slice(1))
-    expect(Object.keys(PALETTES)).toEqual(ART_STYLE_IDS.slice(51))
+    expect(Object.keys(PALETTES)).toEqual(ART_STYLE_IDS.slice(52))
   })
 
   it('names every style once and finds it by further words', () => {

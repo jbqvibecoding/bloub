@@ -105,6 +105,8 @@ type AgentArtStyle =
   | 'papercut'
   /** Clay with fingerprints, shot in twelve pictures per second. */
   | 'claymation'
+  /** Clay pressed into shape by hand, with a shallow cup under every thumb. */
+  | 'thumbprint'
   /** Black-edged pixels of paint that swirls under the lines of an old screen. */
   | 'vortex'
   /** Dark marble with stepped brass, amber lamps and water stains. */
@@ -453,6 +455,11 @@ const ART_STYLES: Readonly<Record<AgentArtStyle, ArtStyle>> = {
     label: 'Claymation',
     group: 'general',
     keywords: ['The Neverhood', 'stop motion', 'plasticine'],
+  },
+  thumbprint: {
+    label: 'Hand-thumbed clay',
+    group: 'general',
+    keywords: ['plasticine', 'handmade', 'sculpture', 'fingerprint', 'doodle'],
   },
   vortex: {
     label: 'Swirling card table',

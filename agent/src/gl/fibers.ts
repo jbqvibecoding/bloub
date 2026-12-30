@@ -1,5 +1,6 @@
 import { DEPTH, GROUND } from '../body.js'
 import { MAX_STROKES } from '../pose.js'
+import { DYES } from './clay.js'
 import { BODY, COLOR, HEADER } from './shaders.js'
 import type { Pile } from '../materials.js'
 
@@ -82,9 +83,13 @@ const WISPS: Weave = {
   float wrap = clamp(dot(normalize(normal + strand * 0.25), uLight) * 0.5 + 0.5, 0.0, 1.0);
 
   // How far this point lies outside the outline of the skin. The fur is thin there.
+#ifdef DOODLE
+  float outside = dot(p - origin, normalize(normal.xy + 1e-5)) - aPiece.y;
+#else
   float rise = aRoot.z * ${(1 / DEPTH).toFixed(4)};
   float rho = sqrt(clamp(1.0 - rise * rise, 0.04, 1.0));
   float outside = dot(p - origin, normalize(normal.xy + 1e-5)) - ring * (1.0 / rho - 1.0);
+#endif
   float thin = smoothstep(-0.07, 0.1, outside) * (1.0 - 0.75 * smoothstep(0.35, 1.0, normal.y));
 
   // Wisps that lean toward the light catch more of it.
@@ -218,6 +223,9 @@ layout(location = 0) in vec4 aRoot;
 layout(location = 1) in vec4 aNormal;
 layout(location = 2) in vec4 aComb;
 layout(location = 3) in vec4 aRandom;
+#ifdef DOODLE
+layout(location = 4) in vec4 aPiece; // its dye, the distance to its edge, and half of its width there
+#endif
 uniform vec4 uFur;
 uniform vec4 uSway;
 uniform vec4 uRipple;
@@ -233,8 +241,11 @@ uniform float uExposure;
 uniform float uSoft;
 out vec3 vColor;
 out vec3 vEdge;
-${shared}
+${DYES}${shared}
 void main() {
+#ifdef DOODLE
+  wear(int(aPiece.x));
+#endif
   float s = float(gl_VertexID >> 1) / ${segments.toFixed(1)};
   float side = float(gl_VertexID & 1) * 2.0 - 1.0;
   vec2 at = aRoot.xy;
@@ -309,13 +320,23 @@ uniform vec3 uBase;
 uniform vec3 uTip;
 uniform vec3 uRim;
 uniform float uExposure;
+#ifdef DOODLE
+layout(location = 2) in float aDye;
+#endif
 out vec4 vColor;
-${shared}
+${DYES}${shared}
 void main() {
-  vec2 p = aRoot.xy * 0.99 + uTurn * aRoot.z;
   float wrap = dot(aNormal, uLight) * 0.5 + 0.5;
+#ifdef DOODLE
+  vec2 p = aRoot.xy + uTurn * aRoot.z;
+  float open = smoothstep(-0.002, 0.012, aRoot.w);
+  wear(int(aDye + 0.5));
+#else
+  vec2 p = aRoot.xy * 0.99 + uTurn * aRoot.z;
+  float open = smoothstep(0.0, 0.07, aNormal.z);
+#endif
   vec3 color = ${skin} * uExposure;
-  vColor = vec4(toDisplay(color), smoothstep(0.0, 0.07, aNormal.z));
+  vColor = vec4(toDisplay(color), open);
   gl_Position = project(deform(p));
 }
 `
