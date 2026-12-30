@@ -7,6 +7,24 @@ import type { Palette, View } from './renderer.js'
 /** Looks up a uniform of the current program. Unused ones have no location. */
 type Locate = (uniform: string) => WebGLUniformLocation | null
 
+/** Empty the corner of the current framebuffer that a picture takes, and draw only there from now on. */
+function openCorner(gl: WebGL2RenderingContext, { width, height }: View) {
+  gl.viewport(0, 0, width, height)
+  gl.enable(gl.SCISSOR_TEST)
+  gl.clearColor(0, 0, 0, 0)
+
+  // Enlarging the picture later blends its edge with what lies beyond, so empty that as well.
+  gl.scissor(0, 0, width + 2, height + 2)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  gl.scissor(0, 0, width, height)
+}
+
+/** Lay each part of a picture over the ones before. */
+function overlay(gl: WebGL2RenderingContext) {
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+}
+
 /** Make a program current and tell it how body units map to the picture. */
 function useProgram(gl: WebGL2RenderingContext, program: Program, view: View): Locate {
   const at: Locate = (uniform) => program.uniforms.get(uniform) ?? null
@@ -101,5 +119,5 @@ function blendTones(wire: WirePose, palette: Palette): Ramp {
   return ramp
 }
 
-export { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram }
+export { blendTones, isShown, measureWire, openCorner, overlay, passBody, passEyes, passForces, useProgram }
 export type { Locate }

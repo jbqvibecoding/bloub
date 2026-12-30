@@ -4,7 +4,17 @@ import { EXPOSURE, FIRST_SNORE, POM, STALK } from '../pose.js'
 import { TONES } from '../states.js'
 import { RecentCache } from './cache.js'
 import { display, listColors, listShades } from './colors.js'
-import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
+import {
+  blendTones,
+  isShown,
+  measureWire,
+  openCorner,
+  overlay,
+  passBody,
+  passEyes,
+  passForces,
+  useProgram,
+} from './pass.js'
 import { draftProgram, finishProgram, isBuilt } from './program.js'
 import {
   BLOCK_STRIDE,
@@ -461,7 +471,7 @@ class StyleStage {
     const height = Math.ceil(view.height / cell) * fine
     const small = resize(view, width, height, fine / cell)
     const picture = this.#targets.open(look.grid ? 'cells' : 'solid', width, height, !look.grid)
-    this.#overlay()
+    overlay(gl)
 
     if (pose.shadow.alpha > 0.002) {
       const at = this.#use(kit.shadow!, shot, small)
@@ -623,25 +633,11 @@ class StyleStage {
   }
 
   /** Empty the canvas and draw on it from now on. */
-  #open({ width, height }: View) {
+  #open(view: View) {
     const gl = this.#gl
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, width, height)
-    gl.enable(gl.SCISSOR_TEST)
-    gl.clearColor(0, 0, 0, 0)
-
-    // Enlarging the picture later blends its edge with what lies beyond, so empty that as well.
-    gl.scissor(0, 0, width + 2, height + 2)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.scissor(0, 0, width, height)
-    this.#overlay()
-  }
-
-  /** Lay each part of the picture over the ones before. */
-  #overlay() {
-    const gl = this.#gl
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    openCorner(gl, view)
+    overlay(gl)
   }
 
   /** Make a program current and pass everything that a style can ask for. */

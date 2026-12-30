@@ -6,7 +6,17 @@ import { Atlas } from './atlas.js'
 import { RecentCache } from './cache.js'
 import { adaptToClay } from './clay.js'
 import { fiberVertex, skinVertex } from './fibers.js'
-import { blendTones, isShown, measureWire, passBody, passEyes, passForces, useProgram } from './pass.js'
+import {
+  blendTones,
+  isShown,
+  measureWire,
+  openCorner,
+  overlay,
+  passBody,
+  passEyes,
+  passForces,
+  useProgram,
+} from './pass.js'
 import { link } from './program.js'
 import {
   EYE_FRAGMENT,
@@ -289,13 +299,8 @@ class FurRenderer {
       return false
     }
 
-    gl.viewport(0, 0, view.width, view.height)
-    gl.enable(gl.SCISSOR_TEST)
-    gl.scissor(0, 0, view.width, view.height)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    openCorner(gl, view)
+    overlay(gl)
 
     if (pose.shadow.alpha > 0.002) {
       this.#drawShadow(pose, palette, view)
