@@ -1,4 +1,10 @@
-import type { AgentMaterial, AgentShape, AgentState, StylePickerLabels } from '../src/index.js'
+import type {
+  AgentMaterial,
+  AgentShape,
+  AgentState,
+  DoodlePadLabels,
+  StylePickerLabels,
+} from '../src/index.js'
 
 interface StateText {
   name: string
@@ -99,6 +105,9 @@ const COAT_NAMES: Record<string, string> = {
 /** Texts of the list of art styles. It brings its own in English, so only translations go here. */
 const PICKER_LABELS: Partial<StylePickerLabels> = {}
 
+/** Translations of the drawing pad. */
+const PAD_LABELS: Partial<DoodlePadLabels> = {}
+
 const TEXT = {
   agent: 'Agent',
   request: 'Book a table for four on Friday evening.',
@@ -106,6 +115,9 @@ const TEXT = {
   deny: 'Not now',
   run: 'Run a sample task',
   stop: 'Stop',
+  draw: 'Draw your own',
+  edit: 'Change the drawing',
+  done: 'Done',
 }
 
 /** Name of the agent with its state, for notifications and screen readers. */
@@ -113,4 +125,4 @@ function describe(state: AgentState) {
   return `${TEXT.agent}: ${STATES[state].name}`
 }
 
-export { COAT_NAMES, MATERIAL_NAMES, PICKER_LABELS, SHAPE_NAMES, STATES, TEXT, describe }
+export { COAT_NAMES, MATERIAL_NAMES, PAD_LABELS, PICKER_LABELS, SHAPE_NAMES, STATES, TEXT, describe }

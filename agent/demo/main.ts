@@ -6,13 +6,23 @@ import {
   MATERIAL_IDS,
   SHAPE_IDS,
   STATE_IDS,
+  createDoodlePad,
   createStylePicker,
 } from '../src/index.js'
 import { createPalette, pickPalette } from '../src/coats.js'
 import { createFigure } from '../src/figure.js'
 import { drawFlat, flatSvg, framePeek } from '../src/flat.js'
 import { Rig } from '../src/rig.js'
-import { COAT_NAMES, MATERIAL_NAMES, PICKER_LABELS, SHAPE_NAMES, STATES, TEXT, describe } from './labels.js'
+import {
+  COAT_NAMES,
+  MATERIAL_NAMES,
+  PAD_LABELS,
+  PICKER_LABELS,
+  SHAPE_NAMES,
+  STATES,
+  TEXT,
+  describe,
+} from './labels.js'
 import type {
   AgentArtStyle,
   AgentAvatarOptions,
@@ -20,6 +30,7 @@ import type {
   AgentShape,
   AgentState,
   CoatId,
+  DoodlePad,
   Gesture,
 } from '../src/index.js'
 import type { Figure } from '../src/figure.js'
@@ -31,6 +42,8 @@ interface Demo {
   progress: number | null
   level: number | null
   shape: AgentShape
+  /** A drawing that replaces the shape. */
+  doodle: string | undefined
   material: AgentMaterial
   /** A preset coat, or `style` for the colors that the art style brings. */
   coat: CoatId | 'style'
@@ -42,7 +55,7 @@ interface Choices<T extends string> {
   /** Names the buttons. The element that holds them has the same id with an `s`. */
   id: string
   values: readonly T[]
-  getChosen: () => T
+  getChosen: () => T | null
   choose: (value: T) => void
   fill: (button: HTMLButtonElement, value: T) => void
 }
@@ -95,6 +108,7 @@ const demo: Demo = {
   progress: null,
   level: null,
   shape: 'round',
+  doodle: undefined,
   material: 'fur',
   coat: 'style',
   artStyle: 'original',
@@ -119,10 +133,11 @@ function create<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', t
 
 /** Collect the options that decide what the avatar looks like. */
 function getLook() {
-  const { shape, material, coat, artStyle } = demo
+  const { shape, doodle, material, coat, artStyle } = demo
 
   return {
     shape,
+    doodle,
     material,
     color: coat === 'style' ? undefined : coat,
     artStyle,
@@ -131,7 +146,7 @@ function getLook() {
 
 /** Prepare the chosen look for a drawing without an avatar. */
 function getFigure() {
-  return createFigure(demo.shape, demo.material, demo.artStyle)
+  return createFigure(demo.shape, demo.material, demo.artStyle, demo.doodle)
 }
 
 function mount(target: Element, options: Partial<AgentAvatarOptions> = {}) {
@@ -359,8 +374,8 @@ function setUpLook() {
   setUpChoices({
     id: 'shape',
     values: SHAPE_IDS,
-    getChosen: () => demo.shape,
-    choose: (shape) => show({ shape }),
+    getChosen: () => (demo.doodle ? null : demo.shape),
+    choose: (shape) => show({ shape, doodle: undefined }),
     fill(button, shape) {
       button.innerHTML = drawShape(shape)
       setName(button, SHAPE_NAMES[shape])
@@ -418,6 +433,41 @@ function setUpLook() {
   views.push(() => picker.update(getLook()))
 }
 
+/** Let the drawing pad take the place of the avatar for a while. */
+function setUpPad() {
+  const stage = get('stage')
+  const target = get('pad')
+  const button = get<HTMLButtonElement>('draw')
+  let pad: DoodlePad | null = null
+  let isDrawing = false
+
+  button.addEventListener('click', () => {
+    isDrawing = !isDrawing
+    stage.classList.toggle('drawing', isDrawing)
+    target.hidden = !isDrawing
+    get('avatar').hidden = isDrawing
+
+    if (!isDrawing) {
+      show({ doodle: pad?.doodle })
+      hero.play('hello')
+
+      return
+    }
+
+    // After a visit to the shapes, the last drawing is still on the paper.
+    pad ??= createDoodlePad({ target, labels: PAD_LABELS })
+    stage.scrollIntoView({ block: 'nearest' })
+    show({})
+  })
+
+  views.push(() => {
+    const { material, color, artStyle } = getLook()
+    pad?.update({ material, color, artStyle })
+    button.textContent = isDrawing ? TEXT.done : demo.doodle ? TEXT.edit : TEXT.draw
+    button.classList.toggle('primary', isDrawing)
+  })
+}
+
 function setUpControls() {
   setUpChoices({
     id: 'state',
@@ -433,6 +483,7 @@ function setUpControls() {
     },
   })
   setUpLook()
+  setUpPad()
 
   const run = get<HTMLButtonElement>('run')
   run.addEventListener('click', () => {

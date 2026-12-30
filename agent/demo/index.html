@@ -10,10 +10,15 @@
       <section class="hero" aria-label="Avatar">
         <h1>Agent avatar</h1>
 
-        <div class="stage">
+        <div id="stage" class="stage">
           <div id="avatar"></div>
-          <p class="hint mouse">Stroke it, press it, or let it follow your cursor.</p>
-          <p class="hint touch">Stroke it or press it.</p>
+          <div id="pad" class="pad" hidden></div>
+
+          <div class="below">
+            <p class="hint mouse">Stroke it, press it, or let it follow your cursor.</p>
+            <p class="hint touch">Stroke it or press it.</p>
+            <button id="draw" type="button">Draw your own</button>
+          </div>
         </div>
 
         <div class="panel">
