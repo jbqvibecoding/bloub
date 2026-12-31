@@ -1,0 +1,17 @@
+{
+  "name": "agent-avatar-react-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Animated furry avatar for React Native that shows what a personal agent is doing.",
+  "license": "MIT",
+  "files": [
+    "src"
+  ],
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": "*",
+    "react-native-webview": ">=13"
+  }
+}

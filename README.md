@@ -92,8 +92,21 @@ const avatar = new PlushBot({
 - [Server rendering](./docs/ssr.md) — render the first frame and serve textures from your app.
 - [Animation engine](./packages/core/README.md) — sample a frame at a specific time for a custom renderer.
 
+## Show what an AI agent is doing
+
+<p>
+  <img src="./agent/icons/stills/idle.png" width="120" alt="A blue fur ball with cream-colored eyes and a bent antenna." />
+  <img src="./agent/icons/stills/thinking.png" width="120" alt="It looks up at three dots." />
+  <img src="./agent/icons/stills/asking.png" width="120" alt="It tilts its head under a question mark." />
+  <img src="./agent/icons/stills/success.png" width="120" alt="It smiles under a check mark." />
+</p>
+
+[`agent/`](./agent/README.md) contains a separate character for personal agents. It has ten states, from listening to asking for approval, comes in 12 shapes, 6 materials and 91 art styles, and has packages for macOS, Windows, iOS, Android, Electron, React Native and Flutter. It is part of this repository and not published to npm.
+
 ## License and credits
 
 The [MIT License](./LICENSE) covers Bloub and all bundled artwork.
 
 Bloub adapts [Bloub v0.7.0](https://github.com/NorbertBodziony/bloub/tree/4194610ee60664a7497c1055d2215e8f0f65b92f), including Jérémy Perret’s animation engine and Synthetify Labs’ plush code and artwork. Fur contrast, edge fading, and eye sizing follow the [MIT-licensed v0.7.1 update](https://github.com/NorbertBodziony/bloub/tree/220137d3522afa3e9b54c3c808b01c8c3f6b013a).
+
+The drawings of the agent avatar adapt [claymation](https://github.com/jbqvibecoding/claymation) by Narinthon Yangngam under the MIT License. See the [notices](./agent/THIRD_PARTY_NOTICES.md).

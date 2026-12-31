@@ -25,11 +25,13 @@
     }
   },
   "include": [
+    "agent",
     "packages/*/src",
     "playground",
     "tools",
     "tests/helpers",
     "tests/integration",
     "vitest.config.ts"
-  ]
+  ],
+  "exclude": ["**/node_modules", "agent/native"]
 }
